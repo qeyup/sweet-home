@@ -1,8 +1,9 @@
 // Model tests: run with `node test/model.test.mjs` (part of `npm test`). No browser needed.
+import { roofEdge } from '../src/roofart.js';
 import assert from 'node:assert/strict';
 import { DOOR_MATERIALS, PIECE_MATERIALS, pieceColor, pieceMaterial, topColor, doorMaterial, doorColor, grain, grainUV } from '../src/doormat.js';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
-import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
+import { VIEW_MODES, CARD_ORDER, tankRate, movePiece } from '../src/model.js';
 import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
 import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEntityId, dashKey, similarEntity } from '../src/repairs.js';
 import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
@@ -2192,6 +2193,23 @@ test('heating pieces take their room\'s thermostat, which then is no AC unit', (
     const m = room([{ type, x: 1, z: 1 }]);
     assert.deepEqual(m.furniture.find(f => f.type === type).entities, ['climate.salon']); assert.ok(!m.rooms[0].ac, type);
   }
+});
+test('underfloor heating along its own pipes: moved with the plan, bad points left out', () => {
+  const pipes = v => buildModel({ house: { rooms: [{ id: 'a', rects: [[2, 3, 7, 7]], furniture: [{ type: 'floorheat', x: 3, z: 4, pipes: v }] }] } }, { states: {}, entities: {}, devices: {}, areas: {}, floors: {} });
+  const m = pipes([[3, 4], [6, 4], null, ['x', 1], [6, 6]]), f = m.furniture.find(q => q.type === 'floorheat'), r = m.rooms[0].rects[0];
+  assert.deepEqual(f.pipes, [[[r[0] + 1, r[1] + 1], [r[0] + 4, r[1] + 1], [r[0] + 4, r[1] + 3]]]);
+  assert.equal(pipes([[[3, 4], [6, 4]], [[3, 5], [6, 5]]]).furniture[0].pipes.length, 2);
+  for (const v of [undefined, 'x', [], [[3, 4]]]) assert.deepEqual(pipes(v).furniture[0].pipes, []);
+  const p = { type: 'floorheat', x: 3, z: 4, pipes: [[3, 4], [6, 4]] }; movePiece(p, 1, 0.5); assert.deepEqual(p.pipes, [[[4, 4.5], [7, 4.5]]]);
+});
+test('sloped roofs: heights, skylights, and which walls end at the eaves', () => {
+  const roofs = v => buildModel({ house: { roofs: v, rooms: [{ id: 'a', rects: [[0, 0, 8, 5]] }] } }, { states: {}, entities: {}, devices: {}, areas: {}, floors: {} }).roofs;
+  const [R] = roofs([{ from: [0, 0], to: [8, 5], eave: 0.5, windows: [{ side: 'n', from: 1, to: 2, low: 1, high: 2 }, { side: 'e', from: 1, to: 2 }] }]);
+  assert.equal(R.ridge, 'x'); assert.ok(Math.abs(R.y0 - 3) < 1e-9, 'half of 5 m up at 45 degrees, over 0.5 m');
+  assert.equal(R.windows.length, 1, 'a skylight sits on a slope'); assert.ok(Math.abs(R.windows[0].d[0] - 1) < 1e-9 && Math.abs(R.windows[0].d[1] - 2) < 1e-9);
+  const z = v => v - 2.5 + R.mid;
+  assert.equal(roofEdge(R, R.lo, z(0), R.hi, z(0)), 'eave'); assert.equal(roofEdge(R, R.lo, z(0), R.lo, z(5)), 'gable'); assert.equal(roofEdge(R, R.lo, z(2), R.hi, z(2)), null);
+  assert.deepEqual(roofs([null, {}, { from: [0, 0] }, { from: [0, 0], to: [0, 5] }]), []); assert.deepEqual(roofs(undefined), []);
 });
 console.log('\nall model tests passed');
 

@@ -56,6 +56,17 @@ export function pipeRuns(room, area = null, gap = 0.28, pad = 0.2) {
   return [...done, ...open.map(c => c.pts)];
 }
 
+// the same way with its corners rounded, `r` at most
+export function roundCorners(P, r = 0.13) {
+  const out = [P[0]];
+  for (let i = 1; i < P.length - 1; i++) {
+    const [a, b, c] = [P[i - 1], P[i], P[i + 1]], la = Math.hypot(a[0] - b[0], a[1] - b[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]), q = Math.min(r, la / 2, lc / 2); if (q < 1e-6) continue;
+    const p = [b[0] + (a[0] - b[0]) * q / la, b[1] + (a[1] - b[1]) * q / la], s = [b[0] + (c[0] - b[0]) * q / lc, b[1] + (c[1] - b[1]) * q / lc];
+    for (let k = 0; k <= 5; k++) { const t = k / 5, u = 1 - t; out.push([u * u * p[0] + 2 * u * t * b[0] + t * t * s[0], u * u * p[1] + 2 * u * t * b[1] + t * t * s[1]]); }
+  }
+  out.push(P[P.length - 1]); return out;
+}
+
 // light and dark along the pipe, moving while it heats
 function flowTexture(T) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 2;
@@ -81,15 +92,26 @@ function pipeGeometry(T, lines, r) {
   return g;
 }
 
-// Underfloor heating of a room (or of `area`, [x1, z1, x2, z2] on the plan). `w` turns plan metres into the scene's.
-export function buildFloorHeat(T, room, area, w, color) {
-  const g = new T.Group(), lines = pipeRuns(room, area).map(P => P.map(([x, z]) => w(x, z)));
+// the warm floor along the pipes, soft at its edges: one picture, so it never adds up where pipes run close together
+function warmPlane(T, lines, mat) {
+  const all = lines.flat(), xs = all.map(p => p[0]), zs = all.map(p => p[1]), m = 0.35, x0 = Math.min(...xs) - m, z0 = Math.min(...zs) - m, W = Math.max(...xs) + m - x0, D = Math.max(...zs) + m - z0;
+  const s = Math.min(64, 1024 / Math.max(W, D)), c = document.createElement('canvas'); c.width = Math.ceil(W * s); c.height = Math.ceil(D * s);
+  const g = c.getContext('2d'); g.strokeStyle = '#fff'; g.lineCap = g.lineJoin = 'round'; g.shadowColor = '#fff'; g.shadowBlur = 0.12 * s; g.lineWidth = 0.34 * s;
+  for (const P of lines) { g.beginPath(); P.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo']((x - x0) * s, (z - z0) * s)); g.stroke(); }
+  mat.map = new T.CanvasTexture(c);
+  const o = new T.Mesh(new T.PlaneGeometry(W, D), mat); o.rotation.x = -Math.PI / 2; o.position.set(x0 + W / 2, 0.004, z0 + D / 2); o.raycast = () => {}; return o;
+}
+
+// Underfloor heating of a room (or of `area`, [x1, z1, x2, z2] on the plan), or along its own `pipes`. `w` turns plan metres into the scene's.
+export function buildFloorHeat(T, room, area, w, color, pipes = []) {
+  const g = new T.Group(), lines = (pipes.length ? pipes.map(P => roundCorners(P)) : pipeRuns(room, area)).map(P => P.map(([x, z]) => w(x, z)));
   const flow = flowTexture(T);
   const mat = new T.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.25, emissive: 0xffffff, emissiveMap: flow, emissiveIntensity: 0, side: T.DoubleSide });
   const pipe = new T.Mesh(pipeGeometry(T, lines, 0.032), mat); pipe.position.y = 0.006; pipe.receiveShadow = true; g.add(pipe);
   // the warm floor itself, in the room's own shape
   const glow = new T.MeshBasicMaterial({ color: HEAT, transparent: true, opacity: 0, depthWrite: false }), shapes = [];
-  if (room.poly && !area) {
+  if (pipes.length) g.add(warmPlane(T, lines, glow));
+  else if (room.poly && !area) {
     const s = new T.Shape(room.poly.map(([x, z]) => { const [a, b] = w(x, z); return new T.Vector2(a, -b); }));
     for (const [x1, z1, x2, z2] of room.holes || []) { const [a, b] = w(x1, z1), [c, d] = w(x2, z2); s.holes.push(new T.Path([new T.Vector2(a, -b), new T.Vector2(c, -b), new T.Vector2(c, -d), new T.Vector2(a, -d)])); }
     shapes.push(s);

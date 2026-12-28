@@ -8,6 +8,7 @@ import { outerWalls, bulbsAlong, treeSpot, BULB_COLORS } from './christmas.js';
 import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon, liteGL, lightsCss } from './core.js';
 import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildFloorHeat, buildRadiator, tendHeat, heatOfAll } from './heatart.js';
+import { buildRoof, roofEdge, tendRoof } from './roofart.js';
 import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
 // a device set to show less movement: the flames stand still
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -723,6 +724,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const kerbMat = new T.MeshStandardMaterial({ color: 0xaeb6c0, roughness: 0.95 });
     const glassWall = new T.MeshPhysicalMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.08, depthWrite: false });
     for (const [x1, z1, x2, z2, type, lvl, opt] of WALLS) {
+      const eave = (MODEL.roofs || []).find(R => R.level === (lvl ?? 0) && roofEdge(R, x1, z1, x2, z2))?.eave; // under a sloped roof the walls end at its eaves
       const o = type === 'win' ? null : opt, win = type === 'win' ? opt : null; // a window's options are its size, not a separate wall's
       this._cl = lvl ?? 0;
       const len = Math.hypot(x2 - x1, z2 - z1) || 1, nx = -(z2 - z1) / len * 0.3, nz = (x2 - x1) / len * 0.3, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
@@ -770,7 +772,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         if (top < WALL_H - 0.02) { add(frameMat, x1, z1, x2, z2, top - 0.04, 0.04, t + 0.02, true, 0); add(wallMat, x1, z1, x2, z2, top, WALL_H - top, t); }
         add(capMat, x1, z1, x2, z2, WALL_H, 0.04, t);
       } else {
-        const h = o?.h ? Math.min(WALL_H, o.h) : WALL_H;
+        const h = o?.h ? Math.min(WALL_H, o.h) : eave ?? WALL_H;
         add(wallMat, x1, z1, x2, z2, 0, h, t, true, over);
         add(capMat, x1, z1, x2, z2, h, 0.04, t + 0.005, false, over);
       }
@@ -786,6 +788,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       }
     }
     cur = null; cut = null;
+    this.roofs3 = (MODEL.roofs || []).map(R => { // sloped roofs (roofart.js)
+      this._cl = R.level; const A = buildRoof(T, R, (x, z) => this.w(x, z), toColor(R.color, 0x9a5540)); this._at().add(A.g); return A;
+    });
   }
 
   // see-through walls (`wall_fade`): an outer wall fades while its outside faces the camera, and comes back as the view
@@ -806,6 +811,11 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       }
     }
     return mv;
+  }
+
+  _fadeRoofs(k) {
+    const o = this.orbit, sp = Math.sin(o.phi), v = [sp * Math.sin(o.theta), Math.cos(o.phi), sp * Math.cos(o.theta)];
+    return (this.roofs3 || []).reduce((a, R) => a + (R.level === this.level ? tendRoof(R, v, k) : 0), 0);
   }
 
   _cutWalls(k) {
@@ -1124,10 +1134,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             }
             break;
           }
-          case 'floorheat': { // underfloor heating (heatart.js): pipes through the whole room (or `from`-`to` only) that glow and flow while it heats
+          case 'floorheat': { // underfloor heating (heatart.js): pipes through the whole room (or `from`-`to` only, or along `pipes`) that glow and flow while it heats
             const R = ROOM[rm]; if (!R) break;
             const area = f.x0 != null && f.x1 != null ? [Math.min(f.x0, f.x1), Math.min(f.z0, f.z1), Math.max(f.x0, f.x1), Math.max(f.z0, f.z1)] : null;
-            const H = buildFloorHeat(T, R, area, (x, z) => this.w(x, z), C(f.color, 0xa8a29e));
+            const H = buildFloorHeat(T, R, area, (x, z) => this.w(x, z), C(f.color, 0xa8a29e), f.pipes);
             this._at().add(H.g); H.pipe.userData.room = rm; this.pick.push(H.pipe); tag(H.pipe);
             H.ents = f.entities; H.rl = f.level ?? 0; this.heats.push(H);
             break;
@@ -1827,6 +1837,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     for (const R of list) { const [a, b, c, d] = R.box; x0 = Math.min(x0, a, c); z0 = Math.min(z0, b, d); x1 = Math.max(x1, a, c); z1 = Math.max(z1, b, d); }
     if (!isFinite(x0)) return null;
     const pts = []; for (const x of [x0, x1]) for (const z of [z0, z1]) for (const y of [0, WALL_H + 0.3]) pts.push(new T.Vector3(x, y, z));
+    if (phi > 0.3 && !whole) for (const R of MODEL.roofs || []) if (R.level === this.level) for (const e of [R.lo, R.hi]) { const [x, z] = R.ridge === 'x' ? this.w(e, R.mid) : this.w(R.mid, e); pts.push(new T.Vector3(x, R.y0 + 0.2, z)); } // the ridge of its roof
     const cam = this.cam.clone(), tgt = new T.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), tv = Math.tan(this.cam.fov * Math.PI / 360), a = this.cam.aspect;
     // where the house may go, in screen units (-1 … 1): clear of the floor buttons on the right (only with several floors)
     // and of the room labels above the top rooms
@@ -2134,7 +2145,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const sp = Math.sin(o.phi);
     this.cam.position.set(o.target.x + o.radius * sp * Math.sin(o.theta), o.target.y + o.radius * Math.cos(o.phi), o.target.z + o.radius * sp * Math.cos(o.theta));
     this.cam.lookAt(o.target);
-    mv += this._fadeWalls(k);
+    mv += this._fadeWalls(k) + this._fadeRoofs(k);
 
     const day = this.day ?? 0.6;
     this.hemi.intensity = 1.05 + 0.5 * day;

@@ -17,6 +17,7 @@ import { cameraSensors } from './cameras.js';
 import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
 import { placeAppliances } from './appliances.js';
+import { roofOf } from './roofart.js';
 import { appliancesIn, pieceLinks, rootOf, CLOSED, PIECE_KINDS, keyOf } from './devcard.js';
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
@@ -842,7 +843,7 @@ export function cleanConfig(cfg) {
   const H = c.house = { ...c.house };
   const objs = k => { if (H[k] !== undefined) H[k] = arr(H[k]).filter(isObj); };
   const segs = k => { if (Array.isArray(H[k])) H[k] = H[k].filter(segOk); else if (H[k] !== undefined && H[k] !== 'none' && H[k] !== 'auto') delete H[k]; };
-  objs('doors'); objs('lock_badges'); objs('door_info'); objs('levels'); objs('furniture');
+  objs('doors'); objs('lock_badges'); objs('door_info'); objs('levels'); objs('furniture'); objs('roofs');
   segs('openings'); segs('windows');
   if (H.walls !== undefined) H.walls = arr(H.walls).filter(segOk);
   if (H.extra_walls !== undefined) H.extra_walls = arr(H.extra_walls).filter(w => segOk(w) || (isObj(w) && ptOk(w.from) && ptOk(w.to)));
@@ -1043,6 +1044,7 @@ export function buildModel(cfg = {}, hass) {
     const o = { ...f, type: String(f.type || 'box').toLowerCase() };
     for (const k of ['x', 'x0', 'x1']) if (o[k] != null) o[k] = sx(o[k]);
     for (const k of ['z', 'z0', 'z1']) if (o[k] != null) o[k] = sz(o[k]);
+    if (o.type === 'floorheat') o.pipes = pipeList(f.pipes).map(P => P.map(([x, z]) => [sx(x), sz(z)]));
     if (o.from) { o.x0 = sx(o.from[0]); o.z0 = sz(o.from[1]); }
     if (o.to) { o.x1 = sx(o.to[0]); o.z1 = sz(o.to[1]); }
     // centre + size → extents for the extent-based pieces
@@ -1595,6 +1597,7 @@ export function buildModel(cfg = {}, hass) {
     E, rooms, walls, doors, doorInfo, furniture, badges, levels,
     plan: { W, D, CX: W / 2, CZ: D / 2 },
     wallH: num(house.wall_height, 1.35),
+    roofs: arr(house.roofs).map(f => roofOf(f, sx, sz, f.level != null ? lvOf(f.level) : levels[levels.length - 1]?.level ?? 0)).filter(Boolean),
     title: cfg.title || 'My Home', auto, has, hasMS,
     gltf: house.type === 'gltf' ? { url: house.url, scale: num(house.scale, 1), rotation: num(house.rotation, 0), offset: house.offset || [0, 0, 0], rooms: house.mesh_rooms || {} } : null,
     // the tab bar's order (`tab_order`: tab keys; the tabs it doesn't name keep their place after the named ones)
@@ -1613,10 +1616,17 @@ export function buildModel(cfg = {}, hass) {
 
 // move a furniture piece by dx, dz (metres; a piece drawn from → to moves both ends). Used by the editor and by the
 // card when a piece is dragged in the 3D view.
+// `pipes` from the YAML: one way through the house as [[x, z], …], or several. Points that make no line are left out.
+export function pipeList(v) {
+  const ok = p => Array.isArray(p) && p.length > 1 && p[0] !== null && p[1] !== null && Number.isFinite(Number(p[0])) && Number.isFinite(Number(p[1]));
+  if (!Array.isArray(v)) return [];
+  return (v.some(ok) ? [v] : v.filter(Array.isArray)).map(P => P.filter(ok).map(p => [Number(p[0]), Number(p[1])])).filter(P => P.length > 1);
+}
 export function movePiece(f, dx, dz) {
   const r2 = v => Math.round(v * 100) / 100, N = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v));
   if (f.from && f.to) { f.from = [r2(f.from[0] + dx), r2(f.from[1] + dz)]; f.to = [r2(f.to[0] + dx), r2(f.to[1] + dz)]; }
   else { f.x = r2(N(f.x, 0) + dx); f.z = r2(N(f.z, 0) + dz); }
+  if (f.type === 'floorheat' && f.pipes) f.pipes = pipeList(f.pipes).map(P => P.map(([x, z]) => [r2(x + dx), r2(z + dz)])); // its own pipes move with it
 }
 
 // Tank trend: % per hour from [time ms, level %] points (oldest first), fitted only over the latest run — since the last
