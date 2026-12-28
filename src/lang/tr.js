@@ -1794,6 +1794,7 @@ export default {
   'Bark': 'Ağaç kabuğu',
   'Soil': 'Toprak',
   'Decking': 'Ahşap deck',
+  'Terracotta tiles': 'Terakota karolar',
   'Surface': 'Yüzey',
   'Filled with': 'Dolgu',
   'Border thickness': 'Kenar kalınlığı',

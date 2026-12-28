@@ -1794,6 +1794,7 @@ export default {
   'Bark': 'Rindenmulch',
   'Soil': 'Erde',
   'Decking': 'Holzdielen',
+  'Terracotta tiles': 'Terrakottafliesen',
   'Surface': 'Oberfläche',
   'Filled with': 'Gefüllt mit',
   'Border thickness': 'Randstärke',

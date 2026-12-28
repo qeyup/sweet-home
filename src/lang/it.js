@@ -1794,6 +1794,7 @@ export default {
   'Bark': 'Corteccia',
   'Soil': 'Terra',
   'Decking': 'Decking',
+  'Terracotta tiles': 'Piastrelle in cotto',
   'Surface': 'Superficie',
   'Filled with': 'Riempita con',
   'Border thickness': 'Spessore del bordo',

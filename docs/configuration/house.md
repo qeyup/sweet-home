@@ -48,7 +48,7 @@ Each item of `house.rooms`:
   # points: [[0, 7, 2], [4, 7, 2]]                              # two bent corners make a round room
   icon: mdi:bed
   floor: carpet               # wood, tile, marble, carpet, stone, grass, asphalt (parking), and for gardens patio,
-                              # slabs, gravel, bark, soil, decking
+                              # slabs, gravel, bark, soil, decking, terracotta (red clay tiles)
   outdoor: false
   elevation: -0.3             # an outdoor area lower (or higher) than the house's floor, in metres; its furniture stands on it.
                               # Areas at different heights side by side make steps. rail_elevation: its railing's own height
@@ -177,7 +177,7 @@ furniture:
 | `hedge` | `from to h color` |
 | `pool` | `from to color` |
 | `sprinkler` | `x z radius entity`: sprays water in 3D while its valve or switch is on |
-| `path` | `from to` (or `x z w d`) `surface h`: a path, paving or a patio, a thin slab of its `surface`: `patio`, `slabs`, `stone`, `gravel`, `bark`, `soil`, `decking` or `grass` |
+| `path` | `from to` (or `x z w d`) `surface h`: a path, paving or a patio, a thin slab of its `surface`: `patio`, `slabs`, `stone`, `gravel`, `bark`, `soil`, `decking`, `terracotta` or `grass` |
 | `planter` | `from to` (or `x z w d`) `h edge fill color`: a raised bed, a timber border (`color`, `edge` thick) round a bed of `fill` (a surface, default bark), `h` high (0.45 m). Plants and garden lights in it sit on top |
 | `bench` | `from to` (or `x z w d`) `h back (n/s/e/w/none) back_h color`: a built-in timber bench with slats, its back on the `back` side |
 | `picnic` | `from to` (or `x z w d`) `color`: a picnic table with a bench along each long side |

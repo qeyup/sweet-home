@@ -14,7 +14,7 @@ import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // metres of floor one texture repeat covers, by surface
 const N0 = (v, d) => (v == null || isNaN(Number(v)) ? d : Number(v));
-const SURF_REP = { marble: 1.6, tile: 1.2, wood: 2.2, asphalt: 4, patio: 2.4, slabs: 1.8, gravel: 1.2, bark: 1.4, soil: 1.4, decking: 2.2 };
+const SURF_REP = { marble: 1.6, tile: 1.2, wood: 2.2, asphalt: 4, patio: 2.4, slabs: 1.8, gravel: 1.2, bark: 1.4, soil: 1.4, decking: 2.2, terracotta: 1.3 };
 
 export class HouseScene {
   constructor(THREE, card) {
@@ -358,6 +358,12 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     } else if (kind === 'soil') {
       g.fillStyle = '#4a3627'; g.fillRect(0, 0, 256, 256);
       for (let i = 0; i < 6000; i++) { const v = rnd(0.6, 1.3); g.fillStyle = `rgba(${92 * v | 0},${68 * v | 0},${48 * v | 0},.6)`; g.fillRect(rnd(0, 256), rnd(0, 256), 2, 2); }
+    } else if (kind === 'terracotta') { // red clay tiles, about 33 cm, each fired a little differently, with pale joints
+      g.fillStyle = '#a99a8c'; g.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+        const v = rnd(0.86, 1.1); g.fillStyle = `rgb(${168 * v | 0},${74 * v | 0},${50 * v | 0})`; g.fillRect(i * 64 + 1.5, j * 64 + 1.5, 61, 61);
+        for (let k = 0; k < 160; k++) { const u = rnd(0.8, 1.2) * v; g.fillStyle = `rgba(${168 * u | 0},${74 * u | 0},${50 * u | 0},.5)`; g.fillRect(i * 64 + rnd(2, 60), j * 64 + rnd(2, 60), 2, 2); }
+      }
     } else if (kind === 'decking') { // decking boards, about 14 cm wide
       g.fillStyle = '#5a3d27'; g.fillRect(0, 0, 256, 256);
       for (let y = 0; y < 256; y += 16) { const v = rnd(0.85, 1.1); g.fillStyle = `rgb(${170 * v | 0},${118 * v | 0},${78 * v | 0})`; g.fillRect(0, y + 1, 256, 14); for (let k = 0; k < 6; k++) { g.fillStyle = 'rgba(70,45,25,.18)'; g.fillRect(0, y + rnd(2, 14), 256, 1); } }

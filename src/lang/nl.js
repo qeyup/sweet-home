@@ -1794,6 +1794,7 @@ export default {
   'Bark': 'Boomschors',
   'Soil': 'Aarde',
   'Decking': 'Vlonder',
+  'Terracotta tiles': 'Terracottategels',
   'Surface': 'Oppervlak',
   'Filled with': 'Gevuld met',
   'Border thickness': 'Dikte van de rand',

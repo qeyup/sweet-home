@@ -1794,6 +1794,7 @@ export default {
   'Bark': 'Casca de árvore',
   'Soil': 'Terra',
   'Decking': 'Deck',
+  'Terracotta tiles': 'Ladrilhos de terracota',
   'Surface': 'Superfície',
   'Filled with': 'Preenchido com',
   'Border thickness': 'Espessura da borda',
