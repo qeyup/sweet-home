@@ -10,6 +10,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Changed
 
 ### Added
+- 3D view: underfloor heating, whose pipes fill the whole room (any shape) and glow and flow while it heats, and radiators with warm air rising from them. Card editor: Furniture → Lights & devices.
 
 ## v0.6.92 — 2026-12-28
 

@@ -19,6 +19,7 @@ import { fireList, appliancesIn, readDevice, pieceDevice, pieceLinks, kindOf, na
 import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUnder } from '../src/appliances.js';
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
+import { heatOf, heatOfAll, pipeRuns } from '../src/heatart.js';
 import { dashNames, setDashName, oneName } from '../src/names.js';
 import { t, setLang, uiLang, isRTL, DICTS, LANGS } from '../src/i18n.js';
 import { HOUR, MIN5, chargeMeter, gridPrice, pricePicked, priceFactor, powerFactor, kwhBy, meanBy, ratioBy, joinRows, sumRows, findCharges, monthsBack, yearsBack } from '../src/carcost.js';
@@ -2156,6 +2157,42 @@ test('door, cabinet and counter materials: the list, default colors, grain that 
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
+
+test('heating: glows only while it heats, waits faintly, and reads thermostats, valves, switches and power', () => {
+  const s = (state, attributes = {}) => ({ state, attributes });
+  assert.equal(heatOf('climate.a', s('heat', { hvac_action: 'heating' })), 2);
+  assert.equal(heatOf('climate.a', s('heat', { hvac_action: 'idle' })), 1);
+  assert.equal(heatOf('climate.a', s('off', { hvac_action: 'off' })), 0);
+  assert.equal(heatOf('climate.a', s('cool', { hvac_action: 'cooling' })), 0);
+  assert.equal(heatOf('climate.a', s('heat')), 2); assert.equal(heatOf('climate.a', s('cool')), 0);
+  assert.equal(heatOf('climate.a', s('unavailable')), 0); assert.equal(heatOf('climate.a', undefined), 0);
+  assert.equal(heatOf('valve.a', s('open')), 2); assert.equal(heatOf('valve.a', s('closed')), 0);
+  assert.equal(heatOf('switch.a', s('on')), 2); assert.equal(heatOf('switch.a', s('off')), 0);
+  assert.equal(heatOf('sensor.a', s('40', { unit_of_measurement: '%' })), 2); assert.equal(heatOf('sensor.a', s('0', { unit_of_measurement: '%' })), 0);
+  const all = { 'climate.a': s('heat', { hvac_action: 'idle' }), 'switch.b': s('on') };
+  assert.equal(heatOfAll(['climate.a', 'switch.b'], id => all[id]), 2); assert.equal(heatOfAll([], id => all[id]), 0);
+});
+test('underfloor heating: the pipes stay inside rooms of any shape and reach all of them', () => {
+  const inR = ([x, z], R) => R.some(([a, b, c, d]) => x >= a && x <= c && z >= b && z <= d);
+  const L = [[0, 0, 5, 5], [5, 3, 7, 5]], runsL = pipeRuns({ rects: L }), all = runsL.flat();
+  assert.ok(all.length > 40 && all.every(p => inR(p, L)), 'an L-shaped room');
+  assert.ok(all.some(([x]) => x > 6.5) && all.some(([x, z]) => x < 0.5 && z < 0.5), 'both arms of the L');
+  const poly = [[0, 0], [3, 0], [5, 2], [5, 4], [0, 4]], cut = pipeRuns({ poly }).flat();
+  assert.ok(cut.length > 30 && cut.every(([x, z]) => x > 0 && x < 5 && z > 0 && z < 4 && x - z < 3), 'a cut corner');
+  const hole = pipeRuns({ rects: [[0, 0, 5, 5]], holes: [[2, 2, 3, 3]] }).flat();
+  assert.ok(hole.length && !hole.some(([x, z]) => x > 2 && x < 3 && z > 2 && z < 3), 'round a stairwell');
+  assert.deepEqual(pipeRuns({ rects: [[0, 0, 0.3, 0.3]] }), [], 'a tiny room');
+});
+test('heating pieces take their room\'s thermostat, which then is no AC unit', () => {
+  const st = { 'climate.salon': { entity_id: 'climate.salon', state: 'heat', attributes: { hvac_action: 'heating' } } };
+  const hass = { states: st, entities: { 'climate.salon': { entity_id: 'climate.salon', area_id: 'salon' } }, devices: {}, areas: { salon: { area_id: 'salon', name: 'Salon' } }, floors: {} };
+  const room = furniture => buildModel({ house: { rooms: [{ area: 'salon', rects: [[0, 0, 5, 4]], furniture }] } }, hass);
+  assert.ok(room([]).rooms[0].ac, 'without a heating piece: an AC unit, as before');
+  for (const type of ['floorheat', 'radiator']) {
+    const m = room([{ type, x: 1, z: 1 }]);
+    assert.deepEqual(m.furniture.find(f => f.type === type).entities, ['climate.salon']); assert.ok(!m.rooms[0].ac, type);
+  }
+});
 console.log('\nall model tests passed');
 
 test('Charging card: the car from the side, drawn from its body style and color', () => {

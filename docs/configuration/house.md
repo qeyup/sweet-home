@@ -168,6 +168,8 @@ furniture:
 | `kettle` | `x z h y color entity`: a lit ring and steam while it heats |
 | `fireplace` | `x z w d h y facing style fuel color top lit entity`: `style` is `mantel` (a mantelpiece, the default; `top` is its shelf's color), `linear` (wide and modern, on the wall) or `stove`; `fuel` is `logs`, `crystals` or `stones`. Its flames and the light they throw follow its device's settings, see [Fireplaces](#fireplaces). `lit: true`: burns all the time, for a real fire with nothing to link |
 | `towel` | `x z w y facing color entity`: a towel warmer whose rails glow warm while it is on |
+| `radiator` | `x z w d h y facing color entity`: a column radiator that glows, with warm air rising from it, while its thermostat is heating (`hvac_action`) or its switch or valve is on; a thermostat that waits glows faintly |
+| `floorheat` | `entity color` (or `from to` for a part of the room): underfloor heating. Its pipes fill the whole room, whatever its shape, and glow and flow while it heats, as for `radiator` |
 | `tree` | `x z size color trunk` |
 | `hedge` | `from to h color` |
 | `pool` | `from to color` |

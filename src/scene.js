@@ -7,6 +7,7 @@ import { plantParts } from './plants.js';
 import { outerWalls, bulbsAlong, treeSpot, BULB_COLORS } from './christmas.js';
 import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon, liteGL, lightsCss } from './core.js';
 import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
+import { buildFloorHeat, buildRadiator, tendHeat, heatOfAll } from './heatart.js';
 import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
 // a device set to show less movement: the flames stand still
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -966,7 +967,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const surfMat = (kind, w, d) => { const base = surfTex[kind] ||= this._tex(kind), map = base.clone(), rep = SURF_REP[kind] || 2.5; map.needsUpdate = true; map.repeat.set(w / rep, d / rep); return new T.MeshStandardMaterial({ map, roughness: 0.95 }); };
 
     // pieces from the config (house.furniture / room.furniture, or the automatic set for automatic rooms)
-    this.tvs = []; this.chargers = []; this.lamps = []; this.fans = []; this.markers = []; this.fpieces = []; this.blinds = []; this.vacuums = []; this.cars = []; this.pools = []; this.sprinklers = []; this.washers = []; this.steams = []; this.appls = []; this.fires = [];
+    this.tvs = []; this.chargers = []; this.lamps = []; this.fans = []; this.markers = []; this.fpieces = []; this.blinds = []; this.vacuums = []; this.cars = []; this.pools = []; this.sprinklers = []; this.washers = []; this.steams = []; this.appls = []; this.fires = []; this.heats = [];
     const N = (v, d) => (v == null || isNaN(Number(v)) ? d : Number(v));
     const C = (v, d) => toColor(v, d);
     const opt = f => ({ r: N(f.roughness, 0.75), m: N(f.metalness, 0), op: f.opacity != null ? N(f.opacity, 1) : undefined, e: f.emissive, ei: f.emissive ? N(f.emissive_intensity, 0.6) : 0 });
@@ -1121,6 +1122,24 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
               const l = A.light, pool = l && floorGlow(N(f.x, 0), N(f.z, 0), l.r, l.color, l.y); if (pool) { [pool.position.x, pool.position.z] = spot(l.x, l.z); pool.material.map = this._softSpot(); }
               this.appls.push({ type: f.type, glow: A.glow, door: A.door, pool, poolDoor: !!l?.door, ents: own.length ? own : ents, t: 0, a: 0, openT: 0, o: 0 });
             }
+            break;
+          }
+          case 'floorheat': { // underfloor heating (heatart.js): pipes through the whole room (or `from`-`to` only) that glow and flow while it heats
+            const R = ROOM[rm]; if (!R) break;
+            const area = f.x0 != null && f.x1 != null ? [Math.min(f.x0, f.x1), Math.min(f.z0, f.z1), Math.max(f.x0, f.x1), Math.max(f.z0, f.z1)] : null;
+            const H = buildFloorHeat(T, R, area, (x, z) => this.w(x, z), C(f.color, 0xa8a29e));
+            this._at().add(H.g); H.pipe.userData.room = rm; this.pick.push(H.pipe); tag(H.pipe);
+            H.ents = f.entities; H.rl = f.level ?? 0; this.heats.push(H);
+            break;
+          }
+          case 'radiator': { // a column radiator (heatart.js): it glows and warm air rises from it while it heats
+            const fc = f.facing || 's', ew = fc === 'e' || fc === 'w', len = N(ew ? f.d : f.w, 1), [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), y = N(f.y, 0.1);
+            const H = buildRadiator(T, len, Math.max(0.2, Math.min(N(f.h, 0.6), WALL_H - y)), y, C(f.color, 0xf1f5f9));
+            H.g.position.set(gx, 0, gz); H.g.rotation.y = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[fc] ?? 0; this._at().add(H.g);
+            for (const m of H.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
+            const s = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] }[fc] || [0, 1];
+            H.pool = floorGlow(N(f.x, 0) + s[0] * 0.35, N(f.z, 0) + s[1] * 0.35, Math.max(0.5, len * 0.6), 0xff5a1f, 0.016); H.pool.material.map = this._softSpot();
+            H.ents = f.entities; H.rl = f.level ?? 0; this.heats.push(H);
             break;
           }
           case 'fireplace': { // fireart.js: its flames, embers and light follow every setting of its device; `lit`: burns with nothing linked
@@ -2004,6 +2023,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     for (const W of this.washers || []) W.on = anyRuns(W.ents);
     for (const A of this.appls || []) { A.t = anyRuns(A.ents); A.openT = A.door && A.ents.some(id => doorOpen(id, c.s(id))) ? 1 : 0; }
     for (const F of this.fires || []) F.S = c._fireOf(F.f);
+    for (const H of this.heats || []) H.t = heatOfAll(H.ents, id => c.s(id));
     for (const S of this.steams || []) { if (S.ents) { S.t = anyRuns(S.ents); continue; } const n = c.n(S.entity); S.t = S.entity.startsWith('sensor.') ? (n != null && n > 70 ? 1 : 0) : S.entity.startsWith('water_heater.') ? (['off', 'idle'].includes(c.v(S.entity)) || BAD.includes(c.v(S.entity) ?? '') ? 0 : 1) : runs(S.entity, c.s(S.entity)) ? 1 : 0; }
     for (const tv of this.tvs || []) {
       const st = c.s(tv.entity || E.media.tv);
@@ -2046,7 +2066,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const dv = day.toFixed(2); if (this._dayV !== dv) { this._dayV = dv; this.vp.style.setProperty('--day', dv); }
     // battery: HA pushes state changes all the time; redraw only when something the scene shows changed
     const sg = [Object.values(this.rooms).map(R => [R.litT, R.stripT || 0, R.spotT || 0, R.tvT || 0, R.stripCol ? R.stripCol.getHex() : 0, R.tvCol ? R.tvCol.getHex() : 0, R.motion, R.anyLit, R.temp]),
-      this.lockT, this.phoneT, this.doors.map(D => D.openT), (this.lamps || []).map(L => [L.t, L.col.getHex()]), (this.fans || []).map(F => F.sp), (this.markers || []).map(P => P.t), (this.blinds || []).map(B => B.t), (this.vacuums || []).map(V => V.st), (this.cars || []).map(K => K.t), (this.sprinklers || []).map(S => S.onT), (this.washers || []).map(W => W.on), (this.steams || []).map(S => S.t), (this.appls || []).map(A => [A.t, A.openT]), (this.fires || []).map(({ S }) => JSON.stringify([S.on, S.h, S.speed, S.bright, S.colors, S.front, S.pilot, S.ember, S.light])), this.hoverF, this.acs.map(A => [A.onT, A.pts.material.color.getHex()]), this.tvOn, (this.tvs || []).map(tv => [tv.vis, tv.pic]), this.stairDots.map(x => x.on), dv, this.mode, this.sel].join();
+      this.lockT, this.phoneT, this.doors.map(D => D.openT), (this.lamps || []).map(L => [L.t, L.col.getHex()]), (this.fans || []).map(F => F.sp), (this.markers || []).map(P => P.t), (this.blinds || []).map(B => B.t), (this.vacuums || []).map(V => V.st), (this.cars || []).map(K => K.t), (this.sprinklers || []).map(S => S.onT), (this.washers || []).map(W => W.on), (this.heats || []).map(H => H.t), (this.steams || []).map(S => S.t), (this.appls || []).map(A => [A.t, A.openT]), (this.fires || []).map(({ S }) => JSON.stringify([S.on, S.h, S.speed, S.bright, S.colors, S.front, S.pilot, S.ember, S.light])), this.hoverF, this.acs.map(A => [A.onT, A.pts.material.color.getHex()]), this.tvOn, (this.tvs || []).map(tv => [tv.vis, tv.pic]), this.stairDots.map(x => x.on), dv, this.mode, this.sel].join();
     if (sg !== this._syncSig) { this._syncSig = sg; this._dirty = true; }
   }
 
@@ -2297,6 +2317,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (A.door) { A.door.g.rotation[A.door.axis] = A.door.open * A.o; const [m, k] = A.door.inner; m.emissiveIntensity = A.o * k; }
       if (A.pool) A.pool.material.opacity = (A.poolDoor ? A.o : A.a) * 0.5;
     }
+    for (const H of this.heats || []) { const r = tendHeat(H, dt, tt, CALM); mv += r.mv; if (r.alive && this._shown(H.rl)) anim = true; } // not for one on another floor
     for (const F of this.fires || []) { // the flames move and light the room; out, nothing is drawn again
       F.k = 0.45 + 0.55 * (1 - (this.day ?? 0.6)) + (this.mode === 'lights' ? 0.25 : 0);
       const r = tendFire(T, F, F.now ? dt : 0, CALM); mv += r.mv; if (r.alive && this._shown(F.rl)) anim = true; // not for one on another floor

@@ -196,6 +196,7 @@ export const FURN_TYPES = { bed: ['Bed', 'mdi:bed'], sofa: ['Sofa', 'mdi:sofa'],
   car: ['Car', 'mdi:car'], tree: ['Tree', 'mdi:tree'], hedge: ['Hedge', 'mdi:grass'], pool: ['Pool', 'mdi:pool'], sprinkler: ['Sprinkler', 'mdi:sprinkler-variant'], ac: ['AC', 'mdi:air-conditioner'],
   toilet: ['Toilet', 'mdi:toilet'], sink: ['Sink', 'mdi:faucet'], shower: ['Shower', 'mdi:shower-head'], bathtub: ['Bathtub', 'mdi:bathtub-outline'],
   washer: ['Washing machine', 'mdi:washing-machine'], towel: ['Towel warmer', 'mdi:radiator'],
+  radiator: ['Radiator', 'mdi:radiator'], floorheat: ['Underfloor heating', 'mdi:heating-coil'], // heatart.js
   // kitchen and laundry appliances (appliances.js)
   fridge: ['Refrigerator', 'mdi:fridge-outline'], freezer: ['Freezer', 'mdi:snowflake'], oven: ['Oven / range', 'mdi:stove'], cooktop: ['Cooktop', 'mdi:gas-burner'],
   hood: ['Extractor hood', 'mdi:fan-chevron-up'], dishwasher: ['Dishwasher', 'mdi:dishwasher'], dryer: ['Dryer', 'mdi:tumble-dryer'], airfryer: ['Air fryer', 'mdi:toaster-oven'],
@@ -1139,6 +1140,13 @@ export function buildModel(cfg = {}, hass) {
   for (const f of furniture) if (f.type === 'ac') {
     const r = rooms.find(x => x.id === f.room); if (r) delete r.ac;
     if (!furnEntities(f).length && r?.climate) f.entities = [r.climate];
+  }
+  // heating pieces: one with no entity works with its room's climate entity, and a thermostat that runs a radiator or the
+  // floor is no air conditioner: its room gets no automatic AC unit
+  for (const f of furniture) if (f.type === 'radiator' || f.type === 'floorheat') {
+    const r = rooms.find(x => x.id === f.room); if (!r) continue;
+    if (!furnEntities(f).length && r.climate && !furniture.some(x => x.type === 'ac' && x.room === r.id)) f.entities = [r.climate];
+    if (r.climate && furnEntities(f).includes(r.climate)) delete r.ac;
   }
   // a plant put in a raised bed (no `y` of its own) sits on the bed's fill
   for (const f of furniture) if (f.type === 'plant' && f.y == null) { const b = furniture.find(p => p.type === 'planter' && p.room === f.room && f.x >= Math.min(p.x0, p.x1) && f.x <= Math.max(p.x0, p.x1) && f.z >= Math.min(p.z0, p.z1) && f.z <= Math.max(p.z0, p.z1)); if (b) f.y = num(b.h, 0.45) - 0.05; }
