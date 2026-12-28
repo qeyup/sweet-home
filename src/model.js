@@ -927,6 +927,7 @@ export function buildModel(cfg = {}, hass) {
       lightPlace: rc.light_place || undefined,
       tvGlow: rc.tv_glow || rc.tvGlow || undefined, colorLights: arr(rc.color_lights || rc.colorLights),
       simpleLights: arr(rc.simple_lights || rc.simpleLights), labelY: rc.label_height, noLabel: rc.label === false, zoom: rc.zoom, allLights: rc.lights_switch !== false, // lights_switch: false hides the room's all-lights switch
+      gardenWalls: rc.garden_walls ? { sides: typeof rc.garden_walls === 'string' ? rc.garden_walls : rc.garden_walls.sides || 'nesw', h: Math.max(0.3, num(rc.garden_walls.height, 1.35)) } : undefined, // solid walls instead of railings
       elev: num(rc.elevation, 0), railElev: num(rc.rail_elevation, num(rc.elevation, 0)), // how high an outdoor area lies, against its floor
       ac: rc.ac, auto: !!rc.auto, furniture: rc.furniture, appliances: roomAppliances(R, rc, found.appliances),
       // anything else to show in the room popup ("Other"): `entity_id` or {entity, name, icon}

@@ -753,7 +753,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const m = new T.Mesh(g, mat); if (mat === facade) m.userData.uv = [u0, y0];
       const [cx, cz] = this.w((x1 + x2) / 2, (z1 + z2) / 2);
       m.position.set(cx, y0 + h / 2, cz); m.rotation.y = -Math.atan2(z2 - z1, x2 - x1); m.castShadow = cast; m.receiveShadow = true; this._at().add(m); cur?.push(m); yard?.push(m);
-      if (cut) { m.userData.y0 = y0; m.userData.h = h; m.userData.cap = mat === capMat; cut.push(m); }
+      if (cut) { m.userData.y0 = y0; m.userData.h = h; m.userData.cap = mat === capMat || mat === kerbMat; cut.push(m); }
       return m;
     };
     // `wall_fade: cutaway`: walls in front of the rooms are cut down low, the back walls stay up (a dollhouse
@@ -778,7 +778,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       cur = cut = null; yard = ['rail', 'kerb', 'fence'].includes(type) ? ((this.yard ||= {})[lvl ?? 0] ||= []) : null;
       if (low < 0 && !o && (!type || type === 'w' || type === 'win') && sides.some(r => !r || r.outdoor)) add(facade || wallMat, x1, z1, x2, z2, low, -low, t, true, over); // the house's foot, down to the ground
       cur = fade && outer ? [] : null;
-      cut = cutaway && (!type || type === 'w' || type === 'win') ? [] : null;
+      // `garden_walls`: a solid wall instead of an outdoor area's railing, on the sides it names
+      const out = type === 'rail' && inside(mx + nx, mz + nz, lvl ?? 0) ? [-nx, -nz] : [nx, nz], side = Math.abs(out[0]) > Math.abs(out[1]) ? (out[0] < 0 ? 'w' : 'e') : out[1] < 0 ? 'n' : 's';
+      const gw = type === 'rail' && this._beside(x1, z1, x2, z2, lvl).find(r => r?.gardenWalls?.sides.includes(side))?.gardenWalls;
+      cut = cutaway && (!type || type === 'w' || type === 'win' || gw) ? [] : null;
       // the facade: a thin skin on the outside of an outer wall
       const inP = facade && outer && inside(mx + nx, mz + nz, lvl ?? 0), skin = facade && outer && (!type || type === 'w' || type === 'win') && inP !== inside(mx - nx, mz - nz, lvl ?? 0)
         ? (y0, h) => { const s = (inP ? -1 : 1) * (t / 2 + 0.005) / 0.3; add(facade, x1 + nx * s, z1 + nz * s, x2 + nx * s, z2 + nz * s, y0, h, 0.02, false, type === 'win' ? 0 : t + 0.02); } : () => {};
@@ -804,6 +807,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         add(fenceMat, x1, z1, x2, z2, h * 0.22, 0.06, 0.05, false, 0); add(fenceMat, x1, z1, x2, z2, h * 0.78, 0.06, 0.05, false, 0); // the rails
         const n = Math.max(1, Math.round(len / 0.16)); // the boards, about 10 cm wide with a 6 cm gap
         for (let i = 0; i < n; i++) add(boardMat, ...at((i + 0.5) * len / n, 0.1), 0.04, h - 0.04, 0.025, false, 0);
+      } else if (gw) {
+        const h = Math.min(WALL_H, gw.h); add(facade || wallMat, x1, z1, x2, z2, Math.min(low, 0), base + h - Math.min(low, 0), 0.22); add(kerbMat, x1, z1, x2, z2, base + h, 0.05, 0.28);
       } else if (type === 'rail') {
         add(lvl > 0 ? wallMat : facade || wallMat, x1, z1, x2, z2, base ? low : 0, (base ? base - low : 0) + 0.18, 0.18);
         add(glassMat, x1, z1, x2, z2, base + 0.18, 0.72, 0.03, false);

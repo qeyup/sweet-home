@@ -57,11 +57,16 @@ export function buildBelow(S, { rooms, walls, doors, furn, height, leans = [] })
       box(g, frame, q, s, s + 0.08, 0.2, 0, o); box(g, frame, q, t - 0.08, t, 0.2, 0, o);
       const n = Math.max(1, Math.round(len / 1.1)); for (let k = 0; k <= n; k++) { const c = 0.035 + (len - 0.07) * k / n; box(g, frame, [x1 + ux * (c - 0.035), z1 + uz * (c - 0.035), x1 + ux * (c + 0.035), z1 + uz * (c + 0.035)], s, t, 0.19, 0, o); }
     }
-    for (const [d, s] of gates) { box(g, S._doorMat(d, 0.5, 0), s, 0, 2.05, 0.08); box(g, wall, s, 2.05, full, 0.22); box(g, wall, s, foot, 0, 0.22); }
+    for (const [d, s] of gates) {
+      if (d.style) { // a glass door: a pane in its frame
+        const m = d.color != null ? S._doorMat(d, 0.5, 0) : frame, [x1, z1, x2, z2] = s, kx = (x2 - x1) / d.w * 0.08, kz = (z2 - z1) / d.w * 0.08;
+        box(g, pane, s, 0, 2.05, 0.06); box(g, m, s, 0, 0.12, 0.16); box(g, m, s, 1.95, 2.05, 0.16); box(g, m, [x1, z1, x1 + kx, z1 + kz], 0, 2.05, 0.16); box(g, m, [x2 - kx, z2 - kz, x2, z2], 0, 2.05, 0.16);
+      } else box(g, S._doorMat(d, 0.5, 0), s, 0, 2.05, 0.08);
+      box(g, wall, s, 2.05, full, 0.22); box(g, wall, s, foot, 0, 0.22); }
     lid(g, l, height - 0.06, [...wells(levels[i + 1]), ...own.map(L => L.box)]);
     for (const L of own) g.add(buildLean(T, L, (x, z) => S.w(x, z), L.tint, wall));
     // the garden as it is drawn on its own floor
-    const copy = o => { const c = o.clone(true); c.traverse(m => { m.raycast = () => {}; }); g.add(c); const K = S.cars?.find(k => k.g === o); if (K) K.twin = c; };
+    const copy = o => { const c = o.clone(true); c.traverse(m => { m.raycast = () => {}; if (m.userData.uv) m.geometry = m.geometry.clone(); }); g.add(c); const K = S.cars?.find(k => k.g === o); if (K) K.twin = c; };
     for (const r of here) if (r.outdoor) { const R = S.rooms[r.id]; for (const m of R.floors || []) { const c = m.clone(); c.position.y += r.elev || 0; c.raycast = () => {}; g.add(c); } }
     for (const m of S.yard?.[l] || []) copy(m);
     for (const f of furn) if (f.type !== 'floorheat' && here.some(r => r.outdoor && r.id === f.room)) for (const o of S.fmov[f.idx] || []) copy(o);

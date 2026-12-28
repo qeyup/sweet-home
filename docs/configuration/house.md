@@ -19,7 +19,7 @@ The [card editor](../editor.md) draws all of this for you. Everything on this pa
 | `areas` | With automatic rooms: only these area ids |
 | `auto_furniture` | Add furniture to every room based on its name, in English, Spanish (*Cocina*, *Baño*, *Dormitorio*…), French (*Cuisine*, *Salle de bain*, *Chambre*…), German (*Küche*, *Bad*, *Schlafzimmer*…), Italian (*Cucina*, *Bagno*, *Camera da letto*…), Dutch (*Keuken*, *Badkamer*, *Slaapkamer*…), Portuguese (*Cozinha*, *Banheiro*, *Quarto*…), Turkish (*Mutfak*, *Banyo*, *Yatak Odası*…) or Arabic (*المطبخ*, *الحمام*, *غرفة النوم*…) |
 | `wall_height` | In metres (default 1.35, a cut-away dollhouse height) |
-| `facade` | The outside of the outer walls: `brick` (salmon red), a colour (`'#e8d8c0'`), or `{material: brick, color: '#e8a088'}`. Left out: like the inside |
+| `facade` | The outside of the outer walls: `brick` (salmon red), a colour (`'#e8d8c0'`), or `{material: brick, color: '#ffb896'}`. Left out: like the inside |
 | `frames` | The colour of the window frames, skylights too (e.g. `white`) |
 | `storey_height` | From one floor to the next, in metres (default 2.7): how high the floors under the shown one are drawn with `floors_below: true` |
 | `walls` | Your own wall segments `[x1, z1, x2, z2, type]`, where type is `w` (wall), `win` (window) or `rail` (glass railing). By default, walls are drawn around the rooms. |
@@ -55,6 +55,8 @@ Each item of `house.rooms`:
   outdoor: false
   elevation: -0.3             # an outdoor area lower (or higher) than the house's floor, in metres; its furniture stands on it.
                               # Areas at different heights side by side make steps. rail_elevation: its railing's own height
+  garden_walls: we            # an outdoor area: solid walls (in the house's facade) instead of railings on these sides
+                              # (n, e, s, w; true: all), or {sides: we, height: 1.35}
   walls: false                # no walls or railing of its own (a garden, a lawn, a yard); its neighbours keep theirs
   garage: building            # a garage with walls and a car in it; `open`: a parking space outside, with no walls
   level: 1                    # the floor (default 0, the ground floor)

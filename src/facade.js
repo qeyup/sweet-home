@@ -2,7 +2,7 @@
  * Sweet Home — what the outer walls look like from outside (`house.facade`): a colour, or brick.
  * facadeOf is pure; the rest gets three.js as `T`.
  */
-export const BRICK = '#e8a088'; // salmon red
+export const BRICK = '#ffb896'; // salmon red
 
 // `facade: brick`, `facade: '#rrggbb'`, or `facade: {material: brick, color: '#rrggbb'}` → { brick, color }, or null
 export function facadeOf(v) {
