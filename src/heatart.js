@@ -119,6 +119,7 @@ export function buildFloorHeat(T, room, area, w, color, pipes = []) {
     const [a, b] = w(x1, z1), [c, d] = w(x2, z2); shapes.push(new T.Shape([new T.Vector2(a, -b), new T.Vector2(c, -b), new T.Vector2(c, -d), new T.Vector2(a, -d)]));
   }
   for (const s of shapes) { const m = new T.Mesh(new T.ShapeGeometry(s), glow); m.rotation.x = -Math.PI / 2; m.position.y = 0.004; m.raycast = () => {}; g.add(m); }
+  pipe.visible = false;
   return { kind: 'floor', g, pipe, mat, glow, flow, t: 0, a: 0, base: new T.Color(color) };
 }
 
@@ -155,6 +156,7 @@ export function tendHeat(H, dt, tt, calm) {
   const moving = H.t === 2 && !calm, br = moving ? 0.5 + 0.5 * Math.sin(tt * 1.5) : 0.5;
   if (H.kind === 'floor') {
     H.mat.color.copy(H.base).multiplyScalar(1 - 0.92 * H.a); // lit from inside: daylight doesn't wash its color out
+    const seen = Math.min(1, H.a / 0.22); H.pipe.visible = seen > 0; H.mat.opacity = seen; H.mat.transparent = seen < 1; // off: only the bare floor
     H.mat.emissiveIntensity = H.a * 1.25; H.glow.opacity = H.a * (0.13 + 0.09 * br); H.glow.visible = H.a > 0;
     if (moving) H.flow.offset.x = -(tt * 0.32) % 1;
   } else {
