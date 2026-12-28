@@ -132,6 +132,7 @@ export function tendHeat(H, dt, tt, calm) {
   H.a = Math.abs(d) < 0.004 ? want : H.a + d * Math.min(1, dt * 2.5);
   const moving = H.t === 2 && !calm, br = moving ? 0.5 + 0.5 * Math.sin(tt * 1.5) : 0.5;
   if (H.kind === 'floor') {
+    H.mat.color.copy(H.base).multiplyScalar(1 - 0.92 * H.a); // lit from inside: daylight doesn't wash its color out
     H.mat.emissiveIntensity = H.a * 1.25; H.glow.opacity = H.a * (0.13 + 0.09 * br); H.glow.visible = H.a > 0;
     if (moving) H.flow.offset.x = -(tt * 0.32) % 1;
   } else {
