@@ -15,7 +15,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - 3D view: sloped roofs with skylights for an attic (`house.roofs`), which turn see-through where they hide the rooms.
 - 3D view: an outdoor area can lie lower or higher than the house (`elevation`), so a garden, its steps and the street show their real heights.
 - Floors: *Terracotta tiles* (`terracotta`), red clay tiles for a terrace, a patio or a path.
-- Sweet Home 3D: `fill_screen: true` fills the window, with nothing to scroll.
+- Sweet Home 3D: in a Panel view it fills the window, with nothing to scroll (`fill_screen`).
 - 3D view: the car as an SUV (`style: suv`).
 - 3D view: skylights on the north side no longer go missing when YAML reads `side: n` as "no".
 - Sweet Home 3D: its version shows under the view.

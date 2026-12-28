@@ -1583,9 +1583,9 @@ export class SweetHome3DCard extends SweetHomeCard {
   getCardSize() { const h = parseInt(this._config?.height, 10); return Math.max(4, Math.round((h || 480) / 50)); }
   getGridOptions() { return { columns: 12, rows: 8, min_columns: 4, min_rows: 4 }; }
   // Home Assistant sets layout "grid" on cards in a sections view: the 3D view then fills the size picked there
-  set layout(v) { this._layout = v; if (v) this.setAttribute('layout', v); else this.removeAttribute('layout'); }
+  set layout(v) { this._layout = v; if (v) this.setAttribute('layout', v); else this.removeAttribute('layout'); this._fill(); }
   get layout() { return this._layout; }
-  // `fill_screen`: the card is exactly as high as what is left of the window under it, so the page has nothing to scroll
+  // `fill_screen` (on by itself in a Panel view, `false` turns it off): the card is exactly as high as what is left of the window under it, so the page has nothing to scroll
   connectedCallback() {
     super.connectedCallback?.();
     this._fillH ||= () => this._fill(); window.addEventListener('resize', this._fillH);
@@ -1593,12 +1593,14 @@ export class SweetHome3DCard extends SweetHomeCard {
   }
   disconnectedCallback() { super.disconnectedCallback?.(); if (this._fillH) window.removeEventListener('resize', this._fillH); }
   _fill() {
-    const on = this._config?.fill_screen === true && this.isConnected && !this._previewProp && this._layout !== 'grid';
+    const F = this._config?.fill_screen, on = (F === true || (F !== false && this._layout === 'panel')) && this.isConnected && !this._previewProp && this._layout !== 'grid';
     this.toggleAttribute('fill', on); if (!on) { this.style.removeProperty('--fill-h'); return; }
     let under = 0; // the space Home Assistant keeps free under the card (a phone's gesture bar, a bottom tab bar)
     for (let n = this; n; n = n.assignedSlot || n.parentElement || n.getRootNode()?.host) { const s = getComputedStyle(n), px = v => parseFloat(v) || 0; under += px(s.marginBottom) + (n === this ? 0 : px(s.paddingBottom) + px(s.borderBottomWidth)); }
-    const top = this.getBoundingClientRect().top + (document.scrollingElement?.scrollTop || 0), h = `${Math.max(280, Math.floor(window.innerHeight - top - under))}px`;
-    if (this.style.getPropertyValue('--fill-h') !== h) this.style.setProperty('--fill-h', h);
+    const top = this.getBoundingClientRect().top + (document.scrollingElement?.scrollTop || 0), h = Math.max(280, Math.floor(window.innerHeight - top - under)), set = v => { if (this.style.getPropertyValue('--fill-h') !== v) this.style.setProperty('--fill-h', v); };
+    set(`${h}px`);
+    const over = (document.scrollingElement?.scrollHeight || 0) - window.innerHeight; // anything else that still makes the page a little too long
+    if (over > 0 && over < 200) { set(`${Math.max(280, h - over)}px`); if (document.scrollingElement.scrollHeight - window.innerHeight >= over) set(`${h}px`); } // no help: the space is not the card's
   }
 }
 if (!customElements.get('sweet-home-card')) customElements.define('sweet-home-card', SweetHomeCard);
