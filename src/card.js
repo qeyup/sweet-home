@@ -461,6 +461,7 @@ export class SweetHomeCard extends HTMLElement {
       <section class="tab" data-tab="system"><div class="tgrid"><div class="alerts" id="alerts"></div><div class="card" id="devlog"></div><div class="card" id="zigbee"></div><div class="card" id="zblist"></div><div class="card zbmapc" id="zbmap"></div><div class="card" id="lab"></div><div class="card" id="devices"></div></div></section>
       </main>
       <footer class="foot">Sweet Home · v${VERSION}</footer>
+      ${this._solo ? `<div class="sver">Sweet Home · v${VERSION}</div>` : ''}
     </div>${this._solo ? '</ha-card>' : ''}
     ${this._solo ? `<div class="rpop" id="rpop" data-act="roomclose" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}"><aside class="drawer" id="drawer" role="dialog" aria-modal="true"></aside></div>` : ''}
     <div class="sheet-bg" id="sheet" data-act="sheetclose" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}"></div>

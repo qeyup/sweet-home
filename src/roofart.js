@@ -4,6 +4,9 @@
  * roofOf / roofEdge are pure; buildRoof gets three.js as `T`.
  */
 
+// a bare `n` is read as "no" by some YAML readers
+const sideOf = v => (v === false ? 'n' : v);
+
 // The roof's measures from its YAML (`sx`, `sz` shift plan coordinates). `lo`-`hi`: along the ridge, `mid` ± `half`: across it.
 // `y0`: the height of the underside at the ridge; it comes down `tan` per metre.
 export function roofOf(f, sx = v => v, sz = v => v, level = 0) {
@@ -18,7 +21,7 @@ export function roofOf(f, sx = v => v, sz = v => v, level = 0) {
     level, ridge, lo: A[0], hi: A[1], mid: (B[0] + B[1]) / 2, half, pitch, eave, tan, y0, ceiling: f.ceiling != null ? Math.min(y0, Math.max(eave, num(f.ceiling, y0))) : null,
     overhang: Math.max(0, num(f.overhang, 0.3)), thick: Math.max(0.05, num(f.thickness, 0.25)), color: f.color, entities: [],
     // skylights: from `from` to `to` along the ridge, their glass between the heights `low` and `high`
-    windows: (Array.isArray(f.windows) ? f.windows : []).filter(w => w && sides.includes(w.side) && Number.isFinite(Number(w.from)) && Number.isFinite(Number(w.to))).map(w => {
+    windows: (Array.isArray(f.windows) ? f.windows : []).map(w => w && { ...w, side: sideOf(w.side) }).filter(w => w && sides.includes(w.side) && Number.isFinite(Number(w.from)) && Number.isFinite(Number(w.to))).map(w => {
       const a = [Number(w.from) + back, Number(w.to) + back].sort((p, q) => p - q), lim = v => Math.min(y0 - 0.1, Math.max(0.1, v)), h = [lim(num(w.low, eave + 0.2)), lim(num(w.high, eave + 1.4))].sort((p, q) => p - q);
       return { s: w.side === sides[0] ? -1 : 1, a, d: [(y0 - h[1]) / tan, (y0 - h[0]) / tan] };
     }),
@@ -38,7 +41,7 @@ export function leanOf(f, sx = v => v, sz = v => v, level = 0) {
   if (![f.from, f.to].every(p => Array.isArray(p) && p.length > 1 && p.every(v => Number.isFinite(Number(v))))) return null;
   const n = (v, d) => (v == null || !Number.isFinite(Number(v)) ? d : Number(v)), x = [sx(Number(f.from[0])), sx(Number(f.to[0]))].sort((a, b) => a - b), z = [sz(Number(f.from[1])), sz(Number(f.to[1]))].sort((a, b) => a - b);
   if (x[1] - x[0] < 0.3 || z[1] - z[0] < 0.3) return null;
-  const high = ['n', 'e', 's', 'w'].includes(f.high) ? f.high : 'n', pitch = Math.min(60, Math.max(2, n(f.pitch, 15))), run = 'ew'.includes(high) ? x[1] - x[0] : z[1] - z[0];
+  const high = ['e', 's', 'w'].includes(f.high) ? f.high : 'n', pitch = Math.min(60, Math.max(2, n(f.pitch, 15))), run = 'ew'.includes(high) ? x[1] - x[0] : z[1] - z[0];
   const tan = Math.tan(pitch * Math.PI / 180), eave = Math.max(0.5, n(f.eave, 2.4));
   return { level, box: [x[0], z[0], x[1], z[1]], high, pitch, run, eave, top: eave + run * tan, overhang: Math.max(0, n(f.overhang, 0.25)), color: f.color };
 }

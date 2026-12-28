@@ -1108,6 +1108,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 /* Sweet Home 3D: the 3D view alone, sized by the dashboard (sections grid) or by the height option */
 .app.solo{min-height:0;padding:0;background:none;display:flex;flex-direction:column}
 .app.solo>.aurora,.app.solo>.top,.app.solo>.tabs,.app.solo>.foot,.app.solo .home-grid>.col{display:none}
+.sver{text-align:center;font-size:10.5px;color:var(--mu);padding:5px 0 2px}
 .app.solo main,.app.solo .tab.on{flex:1;display:flex;flex-direction:column;min-height:0}
 .app.solo .home-grid{flex:1;display:flex;flex-direction:column;align-items:stretch;min-height:0}
 .app.solo .stage{flex:1;min-height:0;padding:10px;box-sizing:border-box}

@@ -15,6 +15,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - 3D view: sloped roofs with skylights for an attic (`house.roofs`), which turn see-through where they hide the rooms.
 - 3D view: an outdoor area can lie lower or higher than the house (`elevation`), so a garden, its steps and the street show their real heights.
 - Floors: *Terracotta tiles* (`terracotta`), red clay tiles for a terrace, a patio or a path.
+- 3D view: skylights on the north side no longer go missing when YAML reads `side: n` as "no".
+- Sweet Home 3D: its version shows under the view.
 - 3D view: `garden_walls`: solid walls instead of railings around an outdoor area.
 - 3D view: curved clay tiles on the roofs, lean-to roofs (`shape: lean_to`), `house.frames` for the window frames and a `pavers` floor.
 - 3D view: `house.facade`: the outer walls in brick or a colour. A floor under a sloped roof is seen from higher up, so the skylights of both slopes show. Car: `bay: false` and several parked states.

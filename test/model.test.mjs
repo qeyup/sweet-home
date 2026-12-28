@@ -1,7 +1,7 @@
 import { facadeOf, BRICK } from '../src/facade.js';
 import { outerSide, lidParts } from '../src/floorsbelow.js';
 // Model tests: run with `node test/model.test.mjs` (part of `npm test`). No browser needed.
-import { roofEdge, leanOf } from '../src/roofart.js';
+import { roofEdge, leanOf, roofOf } from '../src/roofart.js';
 import assert from 'node:assert/strict';
 import { DOOR_MATERIALS, PIECE_MATERIALS, pieceColor, pieceMaterial, topColor, doorMaterial, doorColor, grain, grainUV } from '../src/doormat.js';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
@@ -2207,6 +2207,9 @@ test('underfloor heating along its own pipes: moved with the plan, bad points le
 test('outdoor areas at their own height, with their railing on it unless it says otherwise', () => {
   const r = buildModel({ house: { rooms: [{ id: 'a', rects: [[0, 0, 4, 4]] }, { id: 'b', outdoor: true, elevation: -0.3, rects: [[4, 0, 8, 4]] }, { id: 'c', outdoor: true, elevation: '-0.65', rail_elevation: -0.3, rects: [[8, 0, 9, 4]] }] } }, { states: {}, entities: {}, devices: {}, areas: {}, floors: {} }).rooms;
   assert.deepEqual(r.map(q => [q.elev, q.railElev]), [[0, 0], [-0.3, -0.3], [-0.65, -0.3]]);
+});
+test('skylights: a side `n` that YAML turned into false is still the north side', () => {
+  const W = side => roofOf({ from: [0, 0], to: [9, 5], windows: [{ side, from: 1, to: 2 }] }).windows; assert.deepEqual(W(false), W('n')); assert.equal(W('n').length, 1); assert.equal(W('x').length, 0);
 });
 test('a lean-to roof rises from its eave to the side it leans on', () => {
   const L = leanOf({ from: [3, 7], to: [0, 0], high: 'e', eave: 2.5, pitch: 45 }); assert.deepEqual(L.box, [0, 0, 3, 7]); assert.equal(L.run, 3); assert.equal(Math.round(L.top * 100), 550); assert.equal(leanOf({ from: [1, 1] }), null);
