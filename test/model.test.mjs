@@ -3,7 +3,7 @@ import { roofEdge } from '../src/roofart.js';
 import assert from 'node:assert/strict';
 import { DOOR_MATERIALS, PIECE_MATERIALS, pieceColor, pieceMaterial, topColor, doorMaterial, doorColor, grain, grainUV } from '../src/doormat.js';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
-import { VIEW_MODES, CARD_ORDER, tankRate, movePiece } from '../src/model.js';
+import { VIEW_MODES, CARD_ORDER, tankRate, movePiece, clipBox } from '../src/model.js';
 import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
 import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEntityId, dashKey, similarEntity } from '../src/repairs.js';
 import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
@@ -2201,6 +2201,12 @@ test('underfloor heating along its own pipes: moved with the plan, bad points le
   assert.equal(pipes([[[3, 4], [6, 4]], [[3, 5], [6, 5]]]).furniture[0].pipes.length, 2);
   for (const v of [undefined, 'x', [], [[3, 4]]]) assert.deepEqual(pipes(v).furniture[0].pipes, []);
   const p = { type: 'floorheat', x: 3, z: 4, pipes: [[3, 4], [6, 4]] }; movePiece(p, 1, 0.5); assert.deepEqual(p.pipes, [[[4, 4.5], [7, 4.5]]]);
+});
+test('stairs with two flights: the landing keeps the room\'s shape, the climb fits the walls', () => {
+  assert.deepEqual(clipBox([[0, 1], [1, 0], [2, 1], [2, 5], [0, 5]], [0, 0, 2, 2]).length, 5);
+  assert.deepEqual(clipBox([[0, 0], [1, 0], [1, 1], [0, 1]], [2, 2, 3, 3]), []);
+  const m = mode => buildModel({ house: { rooms: [{ id: 'a', rects: [[0, 0, 2, 3]], furniture: [{ type: 'stairs', shape: 'u', axis: 'z', from: [0, 3], to: [2, 0], mode }] }] } }, { states: {}, entities: {}, devices: {}, areas: {}, floors: {} }).furniture.find(f => f.type === 'stairs');
+  assert.ok(m('up').reverse && Math.abs(m('up').rise * 15 - 1.35 * 0.92) < 1e-9); const s = m('split'); assert.deepEqual(s.well, [s.x0, s.z0, s.x1, s.z1]);
 });
 test('sloped roofs: heights, skylights, and which walls end at the eaves', () => {
   const roofs = v => buildModel({ house: { roofs: v, rooms: [{ id: 'a', rects: [[0, 0, 8, 5]] }] } }, { states: {}, entities: {}, devices: {}, areas: {}, floors: {} }).roofs;

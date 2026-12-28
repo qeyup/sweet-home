@@ -565,6 +565,17 @@ export function roomOutline(rc) {
   });
   return out.length >= 3 ? out.map(p => p.map(rnd4)) : null;
 }
+// the part of an outline inside a box [x1, z1, x2, z2]
+export function clipBox(poly, [x1, z1, x2, z2]) {
+  let P = poly;
+  for (const [i, v, s] of [[0, x1, 1], [0, x2, -1], [1, z1, 1], [1, z2, -1]]) {
+    P = P.flatMap((b, k) => {
+      const a = P[(k + P.length - 1) % P.length], ia = (a[i] - v) * s >= 0, ib = (b[i] - v) * s >= 0, t = (v - a[i]) / (b[i] - a[i]), c = ia !== ib ? [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]] : [];
+      return ib ? [...c, b] : c;
+    });
+  }
+  return P;
+}
 export function inPoly(x, z, p) {
   let inside = false;
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
@@ -1093,7 +1104,7 @@ export function buildModel(cfg = {}, hass) {
     const r = rooms.find(x => x.id === f.room); if (!r) continue;
     const x0 = num(f.x0, 0), z0 = num(f.z0, 0), x1 = num(f.x1, 2), z1 = num(f.z1, 1), alongX = (f.axis || 'x') === 'x';
     // split: the second half across the flight goes down
-    const well = f.mode === 'down' ? [x0, z0, x1, z1] : alongX ? [x0, (z0 + z1) / 2, x1, z1] : [(x0 + x1) / 2, z0, x1, z1];
+    const well = f.mode === 'down' || f.shape === 'u' ? [x0, z0, x1, z1] : alongX ? [x0, (z0 + z1) / 2, x1, z1] : [(x0 + x1) / 2, z0, x1, z1];
     if (r.poly) (r.holes ||= []).push(well); // an outline: the 3D view cuts the hole out of it
     else r.floorRects = (r.floorRects || r.rects).flatMap(q => minus(q, well));
     f.well = well;
@@ -1137,7 +1148,7 @@ export function buildModel(cfg = {}, hass) {
   const lvOfRoom = Object.fromEntries(rooms.map(r => [r.id, r.level]));
   // a flight of stairs stays within the wall height (a cut-away house has low walls)
   const wallH = num(house.wall_height, 1.35);
-  for (const f of furniture) if (f.type === 'stairs' && f.rise == null) f.rise = Math.min(0.13, (wallH * 0.92) / num(f.steps, 10));
+  for (const f of furniture) if (f.type === 'stairs' && f.rise == null) f.rise = Math.min(0.13, (wallH * 0.92) / (f.shape === 'u' ? 2 * num(f.steps, 7) + 1 : num(f.steps, 10)));
   // AC pieces: a room with one has no automatic unit; one with no entity works with its room's climate entity
   for (const f of furniture) if (f.type === 'ac') {
     const r = rooms.find(x => x.id === f.room); if (r) delete r.ac;
