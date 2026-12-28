@@ -470,6 +470,7 @@ export class SweetHomeCard extends HTMLElement {
       const hh = this._config?.height, px = typeof hh === 'number' || /^\d+$/.test(String(hh ?? '')) ? `${hh}px` : hh;
       this.toggleAttribute('solo', true);
       if (px && /^[\d.]+(px|vh|em|rem)$/.test(px)) this.style.setProperty('--solo-h', px); else this.style.removeProperty('--solo-h');
+      this._fill?.();
     }
     for (const [el, first] of cmods) { if (first) this.shadowRoot.prepend(el); else this.shadowRoot.appendChild(el); }
     const K3 = this._keep3d; // the same house: the old 3D view (canvas, labels, camera) is moved into the new page as it is
@@ -1584,6 +1585,21 @@ export class SweetHome3DCard extends SweetHomeCard {
   // Home Assistant sets layout "grid" on cards in a sections view: the 3D view then fills the size picked there
   set layout(v) { this._layout = v; if (v) this.setAttribute('layout', v); else this.removeAttribute('layout'); }
   get layout() { return this._layout; }
+  // `fill_screen`: the card is exactly as high as what is left of the window under it, so the page has nothing to scroll
+  connectedCallback() {
+    super.connectedCallback?.();
+    this._fillH ||= () => this._fill(); window.addEventListener('resize', this._fillH);
+    for (const ms of [0, 100, 400, 1500]) setTimeout(this._fillH, ms); // Home Assistant's bars can arrive just after
+  }
+  disconnectedCallback() { super.disconnectedCallback?.(); if (this._fillH) window.removeEventListener('resize', this._fillH); }
+  _fill() {
+    const on = this._config?.fill_screen === true && this.isConnected && !this._previewProp && this._layout !== 'grid';
+    this.toggleAttribute('fill', on); if (!on) { this.style.removeProperty('--fill-h'); return; }
+    let under = 0; // the space Home Assistant keeps free under the card (a phone's gesture bar, a bottom tab bar)
+    for (let n = this; n; n = n.assignedSlot || n.parentElement || n.getRootNode()?.host) { const s = getComputedStyle(n), px = v => parseFloat(v) || 0; under += px(s.marginBottom) + (n === this ? 0 : px(s.paddingBottom) + px(s.borderBottomWidth)); }
+    const top = this.getBoundingClientRect().top + (document.scrollingElement?.scrollTop || 0), h = `${Math.max(280, Math.floor(window.innerHeight - top - under))}px`;
+    if (this.style.getPropertyValue('--fill-h') !== h) this.style.setProperty('--fill-h', h);
+  }
 }
 if (!customElements.get('sweet-home-card')) customElements.define('sweet-home-card', SweetHomeCard);
 if (!customElements.get('sweet-home-3d-card')) customElements.define('sweet-home-3d-card', SweetHome3DCard);

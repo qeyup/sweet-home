@@ -1116,6 +1116,9 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .app.solo .viewport{flex:none;height:var(--solo-h,420px)}
 :host([solo][layout=grid]),:host([solo][layout=grid]) .app.solo{height:100%}
 :host([solo][layout=grid]) .app.solo .viewport{flex:1 1 auto;height:auto;min-height:120px}
+:host([solo][fill]){display:block;height:var(--fill-h,calc(100dvh - var(--header-height,56px)));overflow:hidden}
+:host([solo][fill]) .sh-card,:host([solo][fill]) .app.solo{height:100%}
+:host([solo][fill]) .app.solo .viewport{flex:1 1 auto;height:auto;min-height:120px}
 /* Sweet Home 3D sits among other cards, so it follows the dashboard theme like they do. It is drawn inside a real
    ha-card: the theme's card background, corners, border and shadow apply (and card-mod theme rules such as
    card-mod-card: ha-card {...}). Its text, dividers and buttons take the theme's colors; the 3D picture stays dark (like
