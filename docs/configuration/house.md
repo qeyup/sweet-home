@@ -20,10 +20,11 @@ The [card editor](../editor.md) draws all of this for you. Everything on this pa
 | `auto_furniture` | Add furniture to every room based on its name, in English, Spanish (*Cocina*, *Baño*, *Dormitorio*…), French (*Cuisine*, *Salle de bain*, *Chambre*…), German (*Küche*, *Bad*, *Schlafzimmer*…), Italian (*Cucina*, *Bagno*, *Camera da letto*…), Dutch (*Keuken*, *Badkamer*, *Slaapkamer*…), Portuguese (*Cozinha*, *Banheiro*, *Quarto*…), Turkish (*Mutfak*, *Banyo*, *Yatak Odası*…) or Arabic (*المطبخ*, *الحمام*, *غرفة النوم*…) |
 | `wall_height` | In metres (default 1.35, a cut-away dollhouse height) |
 | `facade` | The outside of the outer walls: `brick` (salmon red), a colour (`'#e8d8c0'`), or `{material: brick, color: '#e8a088'}`. Left out: like the inside |
+| `frames` | The colour of the window frames, skylights too (e.g. `white`) |
 | `storey_height` | From one floor to the next, in metres (default 2.7): how high the floors under the shown one are drawn with `floors_below: true` |
 | `walls` | Your own wall segments `[x1, z1, x2, z2, type]`, where type is `w` (wall), `win` (window) or `rail` (glass railing). By default, walls are drawn around the rooms. |
 | `extra_walls` | Walls that stand on their own, on top of the room walls: `from: [x, z]`, `to: [x, z]`, `type` (`wall`, `half`, `glass`, `fence` or `trellis`; a fence is 1.2 m high unless `height` says otherwise; a trellis is a square lattice between posts with a top rail, 1.8 m high, in `color`), `height` (m), `bow` (bends the wall into an arc: how many metres its middle moves to one side, negative for the other side), `level`. A plain `[x1, z1, x2, z2]` works too. Doors and openings cut them. |
-| `roofs` | Sloped roofs, for an attic: `from: [x, z]`, `to: [x, z]` (its floor, wall to wall), `level` (default the top floor), `pitch` (degrees, default 45), `eave` (height of the low walls, default 0.7 m), `ridge` (`x` or `z`: the way the ridge runs, default the long side), `ceiling` (height of the flat ceiling under the ridge: draws the tie beams), `overhang` (default 0.3 m), `thickness`, `color` and `windows`: skylights `{side: n/s (or w/e), from, to, low, high}`, from–to along the ridge, low–high the heights of the glass. What stands between you and the rooms turns see-through; from straight above the roof is hidden |
+| `roofs` | Roofs of curved clay tiles in `color`. Over a part of a lower floor that sticks out, seen with `floors_below`: `shape: lean_to`, `from`, `to`, `level`, `high` (the side it leans on: `n`, `e`, `s` or `w`), `eave` (height of its low side, default 2.4), `pitch` (default 15), `overhang`. Sloped roofs, for an attic: `from: [x, z]`, `to: [x, z]` (its floor, wall to wall), `level` (default the top floor), `pitch` (degrees, default 45), `eave` (height of the low walls, default 0.7 m), `ridge` (`x` or `z`: the way the ridge runs, default the long side), `ceiling` (height of the flat ceiling under the ridge: draws the tie beams), `overhang` (default 0.3 m), `thickness`, `color` and `windows`: skylights `{side: n/s (or w/e), from, to, low, high}`, from–to along the ridge, low–high the heights of the glass. What stands between you and the rooms turns see-through; from straight above the roof is hidden |
 | `openings` | Gaps in the automatic walls `[x1, z1, x2, z2]`, plus the floor as a 5th item when it isn't the ground floor |
 | `open_plan` | Pairs of rooms with no wall between them: `[[kitchen, living_room]]` |
 | `windows` | Window segments on the automatic outer walls (`[x1, z1, x2, z2, level, sill, top]`). `sill` (optional) is the height of the bottom of the glass in metres, default 0.75; 0 is a floor-length window. `top` (optional) is where the glass ends, default the top of the wall; a lower top leaves a lintel above the window (card editor: Doors & windows → tap the window → Bottom / Top of the glass) |
@@ -50,7 +51,7 @@ Each item of `house.rooms`:
   # points: [[0, 7, 2], [4, 7, 2]]                              # two bent corners make a round room
   icon: mdi:bed
   floor: carpet               # wood, tile, marble, carpet, stone, grass, asphalt (parking), and for gardens patio,
-                              # slabs, gravel, bark, soil, decking, terracotta (red clay tiles)
+                              # slabs, gravel, bark, soil, decking, terracotta (red clay tiles), pavers (grey blocks)
   outdoor: false
   elevation: -0.3             # an outdoor area lower (or higher) than the house's floor, in metres; its furniture stands on it.
                               # Areas at different heights side by side make steps. rail_elevation: its railing's own height
@@ -179,7 +180,7 @@ furniture:
 | `hedge` | `from to h color` |
 | `pool` | `from to color` |
 | `sprinkler` | `x z radius entity`: sprays water in 3D while its valve or switch is on |
-| `path` | `from to` (or `x z w d`) `surface h`: a path, paving or a patio, a thin slab of its `surface`: `patio`, `slabs`, `stone`, `gravel`, `bark`, `soil`, `decking`, `terracotta` or `grass` |
+| `path` | `from to` (or `x z w d`) `surface h`: a path, paving or a patio, a thin slab of its `surface`: `patio`, `slabs`, `stone`, `gravel`, `bark`, `soil`, `decking`, `terracotta`, `pavers` or `grass` |
 | `planter` | `from to` (or `x z w d`) `h edge fill color`: a raised bed, a timber border (`color`, `edge` thick) round a bed of `fill` (a surface, default bark), `h` high (0.45 m). Plants and garden lights in it sit on top |
 | `bench` | `from to` (or `x z w d`) `h back (n/s/e/w/none) back_h color`: a built-in timber bench with slats, its back on the `back` side |
 | `picnic` | `from to` (or `x z w d`) `color`: a picnic table with a bench along each long side |

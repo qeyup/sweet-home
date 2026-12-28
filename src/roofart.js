@@ -33,19 +33,51 @@ export function roofEdge(R, x1, z1, x2, z2) {
   return null;
 }
 
-// rows of tiles, 32 cm apart down the slope
-function tileTexture(T) {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128);
-  for (const [y, off] of [[0, 0], [64, 16]]) {
-    const k = g.createLinearGradient(0, y, 0, y + 64); k.addColorStop(0, 'rgba(0,0,0,.05)'); k.addColorStop(0.85, 'rgba(0,0,0,.18)'); k.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = k; g.fillRect(0, y, 128, 64);
-    g.fillStyle = 'rgba(0,0,0,.28)'; for (let x = off; x < 128; x += 32) g.fillRect(x, y, 2, 64);
+// A lean-to roof (`shape: lean_to`) over a part that sticks out from the house: one slope, up against the side `high` (n / e / s / w).
+export function leanOf(f, sx = v => v, sz = v => v, level = 0) {
+  if (![f.from, f.to].every(p => Array.isArray(p) && p.length > 1 && p.every(v => Number.isFinite(Number(v))))) return null;
+  const n = (v, d) => (v == null || !Number.isFinite(Number(v)) ? d : Number(v)), x = [sx(Number(f.from[0])), sx(Number(f.to[0]))].sort((a, b) => a - b), z = [sz(Number(f.from[1])), sz(Number(f.to[1]))].sort((a, b) => a - b);
+  if (x[1] - x[0] < 0.3 || z[1] - z[0] < 0.3) return null;
+  const high = ['n', 'e', 's', 'w'].includes(f.high) ? f.high : 'n', pitch = Math.min(60, Math.max(2, n(f.pitch, 15))), run = 'ew'.includes(high) ? x[1] - x[0] : z[1] - z[0];
+  const tan = Math.tan(pitch * Math.PI / 180), eave = Math.max(0.5, n(f.eave, 2.4));
+  return { level, box: [x[0], z[0], x[1], z[1]], high, pitch, run, eave, top: eave + run * tan, overhang: Math.max(0, n(f.overhang, 0.25)), color: f.color };
+}
+
+// curved clay tiles: covers 22 cm apart with a channel between them, a new course every 40 cm (texture coordinates in metres,
+// the second one down the slope). The same picture is the relief.
+export function tileMaterial(T, color) {
+  const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data;
+  const tone = (i, j) => { const v = Math.sin((i % 4) * 12.9898 + (j % 2) * 78.233 + 4.1) * 43758.5453; return 0.86 + 0.14 * (v - Math.floor(v)); }; // each tile fired a little differently
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const U = x / 128, i = Math.floor(U), u = U - i, cover = u < 0.66, t = cover ? u / 0.66 : (u - 0.66) / 0.34, arc = Math.sin(Math.PI * t);
+    const V = (1 - y / N) * 2 + (cover ? 0.1 * (arc - 1) : 0.04 * arc) + 2, j = Math.floor(V), s = V - j; // the round lip of each tile
+    const v = (cover ? 0.5 + 0.5 * Math.pow(arc, 0.7) : 0.42 - 0.16 * arc) * (s < 0.09 ? 0.55 + 5 * s : 1) * tone(cover ? i : i + 2, j) * 255, k = (y * N + x) * 4;
+    d[k] = d[k + 1] = d[k + 2] = v; d[k + 3] = 255;
   }
-  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / 0.64, 1 / 0.64); t.colorSpace = T.SRGBColorSpace; return t;
+  g.putImageData(im, 0, 0);
+  const tx = new T.CanvasTexture(c); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(1 / 0.88, 1 / 0.8); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8;
+  return new T.MeshStandardMaterial({ color, roughness: 0.9, side: T.DoubleSide, map: tx, bumpMap: tx, bumpScale: 2 });
+}
+// a lean-to with its tiles, and the triangles and the high wall that close it
+export function buildLean(T, L, w, color, wallMat, frames) {
+  const g = new T.Group(), [x0, z0, x1, z1] = L.box, th = L.pitch * Math.PI / 180, cos = Math.cos(th), sin = Math.sin(th), ew = 'ew'.includes(L.high), len = ew ? z1 - z0 : x1 - x0, a0 = ew ? z0 : x0;
+  const at = (a, h) => (L.high === 'e' ? w(x1 - h, a) : L.high === 'w' ? w(x0 + h, a) : L.high === 'n' ? w(a, z0 + h) : w(a, z1 - h)); // `h`: from the high side
+  const put = (geo, mat, f) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, ...f(p.getX(i), p.getY(i), p.getZ(i))); const q = geo.index ? geo.toNonIndexed() : geo; q.computeVertexNormals(); const m = new T.Mesh(q, mat); m.castShadow = m.receiveShadow = true; m.raycast = () => {}; g.add(m); };
+  const slope = L.run / cos + L.overhang, both = m => { const c = m.clone(); c.side = T.DoubleSide; return c; };
+  const slab = (o, h, mat, metres) => {
+    const b = new T.BoxGeometry(len + 0.3, slope, h), p = b.attributes.position, uv = b.attributes.uv;
+    if (metres) for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) + 50, p.getY(i) + slope / 2);
+    put(b, mat, (a, v, q) => { const V = v + slope / 2, O = q + o + h / 2, [x, z] = at(a0 + len / 2 + a, V * cos + O * sin - (V < 0.01 ? O * sin : 0)); return [x, L.top - V * sin + O * cos, z]; });
+  };
+  slab(0, 0.12, new T.MeshStandardMaterial({ color: frames ?? 0xf3eee6, roughness: 0.85, side: T.DoubleSide })); slab(0.12, 0.06, tileMaterial(T, color), true);
+  const wall = both(wallMat); // the walls between the eave and the slope
+  for (const a of [a0, a0 + len]) { const S = new T.Shape(); S.moveTo(-0.11, L.eave); S.lineTo(L.run + 0.11, L.eave); S.lineTo(L.run + 0.11, L.eave + 0.001); S.lineTo(-0.11, L.top); S.closePath(); put(new T.ExtrudeGeometry(S, { depth: 0.22, bevelEnabled: false }), wall, (h, y, q) => { const [x, z] = at(a + q - 0.11, h); return [x, y, z]; }); }
+  put(new T.BoxGeometry(len + 0.22, L.top - L.eave, 0.22), wall, (a, y, q) => { const [x, z] = at(a0 + len / 2 + a, q); return [x, (L.eave + L.top) / 2 + y, z]; });
+  return g;
 }
 
 // Returns { g, parts }: each part has its outward direction `n` (scene x, y, z) and its meshes, for tendRoof.
-export function buildRoof(T, R, w, color, facade = null) {
+export function buildRoof(T, R, w, color, facade = null, frames = 0x334155) {
   const g = new T.Group(), th = R.pitch * Math.PI / 180, cos = Math.cos(th), sin = Math.sin(th), parts = [];
   const at = (a, b) => (R.ridge === 'x' ? w(a, b) : w(b, a));
   const flat = (a, b) => (R.ridge === 'x' ? [a, b] : [b, a]);
@@ -59,17 +91,20 @@ export function buildRoof(T, R, w, color, facade = null) {
   const mesh = (P, geo, mat, ghost) => { const m = new T.Mesh(geo, mat); m.userData.op0 = mat.opacity; m.userData.ghost = ghost; m.raycast = () => {}; g.add(m); P.meshes.push(m); return m; };
   const std = (c, o) => new T.MeshStandardMaterial({ color: c, roughness: 0.85, side: T.DoubleSide, ...o });
   const rect = (S, x1, y1, x2, y2) => { S.moveTo(x1, y1); S.lineTo(x2, y1); S.lineTo(x2, y2); S.lineTo(x1, y2); S.lineTo(x1, y1); return S; };
-  const tiles = tileTexture(T), end = R.half / cos + R.overhang, n = Math.max(1, Math.round((R.hi - R.lo) / 1.5));
+  const tiles = tileMaterial(T, color), end = R.half / cos + R.overhang, edge = (R.half + 0.13) / cos, n = Math.max(1, Math.round((R.hi - R.lo) / 1.5));
   for (const s of [-1, 1]) {
     const [nx, nz] = flat(0, s * sin), P = part([nx, cos, nz]), W = R.windows.filter(v => v.s === s).map(v => [v.a[0], v.d[0] / cos, v.a[1], v.d[1] / cos]);
-    const slab = (z, h, mat, top, ghost) => {
-      const S = rect(new T.Shape(), R.lo - 0.15, top, R.hi + 0.15, end); for (const q of W) S.holes.push(rect(new T.Path(), ...q));
+    const slab = (z, h, mat, top, end, ghost) => {
+      const S = rect(new T.Shape(), R.lo - 0.15, top, R.hi + 0.15, end); if (ghost < 1) for (const q of W) S.holes.push(rect(new T.Path(), ...q));
       const e = new T.ExtrudeGeometry(S, { depth: h, bevelEnabled: false }); e.translate(0, 0, z); mesh(P, lay(e, s), mat, ghost);
     };
     // both slopes meet at the ridge: the outer layer starts higher up than the underside does
-    slab(0.02, R.thick - 0.07, std(0xf3eee6, { emissive: 0xf3eee6, emissiveIntensity: 0.12 }), 0, 0); slab(R.thick - 0.05, 0.05, std(color, { map: tiles }), -R.thick * Math.tan(th), 0.1);
-    const wood = std(0xb98a5a, { roughness: 0.7 }), dark = std(0x334155, { roughness: 0.5, metalness: 0.3 });
-    const bar = (a1, v1, a2, v2, o, h, mat) => { const b = new T.BoxGeometry(a2 - a1, v2 - v1, h); b.translate((a1 + a2) / 2, (v1 + v2) / 2, o + h / 2); mesh(P, lay(b, s), mat, 0.55); };
+    // the eaves, outside the walls, hide nothing: they stay solid
+    for (const [a, b, ghost] of end > edge + 0.05 ? [[0, edge, 0], [edge, end, 1]] : [[0, end, 0]]) {
+      slab(0.02, R.thick - 0.07, std(0xf3eee6, { emissive: 0xf3eee6, emissiveIntensity: 0.12 }), a, b, ghost); slab(R.thick - 0.05, 0.05, tiles, a || -R.thick * Math.tan(th), b, ghost || 0.1);
+    }
+    const wood = std(0xb98a5a, { roughness: 0.7 }), dark = std(frames, { roughness: 0.5, metalness: 0.3 });
+    const bar = (a1, v1, a2, v2, o, h, mat, ghost = 0.55) => { const b = new T.BoxGeometry(a2 - a1, v2 - v1, h); b.translate((a1 + a2) / 2, (v1 + v2) / 2, o + h / 2); mesh(P, lay(b, s), mat, ghost); };
     for (let i = 0; i <= n; i++) { // the rafters, cut where a skylight is
       const a = R.lo + 0.06 + (R.hi - R.lo - 0.12) * i / n; let from = 0;
       for (const [a1, v1, a2, v2] of [...W].sort((p, q) => p[1] - q[1])) if (a > a1 - 0.05 && a < a2 + 0.05) { bar(a - 0.04, from, a + 0.04, v1, -0.08, 0.1, wood); from = v2; }
@@ -78,7 +113,7 @@ export function buildRoof(T, R, w, color, facade = null) {
     const glass = new T.MeshPhysicalMaterial({ color: 0x9ad7ff, transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.15, depthWrite: false, side: T.DoubleSide });
     for (const [a1, v1, a2, v2] of W) {
       const t = 0.06, o = R.thick - 0.06, am = (a1 + a2) / 2, vm = (v1 + v2) / 2;
-      for (const q of [[a1, v1, a2, v1 + t], [a1, v2 - t, a2, v2], [a1, v1, a1 + t, v2], [a2 - t, v1, a2, v2], [am - t / 2, v1, am + t / 2, v2], [a1, vm - t / 2, a2, vm + t / 2]]) bar(...q, o, 0.09, dark);
+      for (const q of [[a1, v1, a2, v1 + t], [a1, v2 - t, a2, v2], [a1, v1, a1 + t, v2], [a2 - t, v1, a2, v2], [am - t / 2, v1, am + t / 2, v2], [a1, vm - t / 2, a2, vm + t / 2]]) bar(...q, o, 0.09, dark, 0.9);
       const p = new T.PlaneGeometry(a2 - a1, v2 - v1); p.translate(am, vm, R.thick - 0.02); mesh(P, lay(p, s), glass, 0.2);
     }
     // the tie beams, where the flat ceiling hangs: half of each belongs to each slope

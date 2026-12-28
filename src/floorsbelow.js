@@ -4,6 +4,7 @@
  * outerSide / lidParts are pure; buildBelow gets the scene.
  */
 import { clipBox, inPoly } from './model.js';
+import { buildLean } from './roofart.js';
 import { metreUV } from './facade.js';
 
 const inRoom = (r, x, z) => (r.poly ? inPoly(x, z, r.poly) : r.rects.some(([a, b, c, d]) => x > a && x < c && z > b && z < d));
@@ -23,10 +24,10 @@ export function lidParts(r, wells = []) {
 
 // Returns { shells: {level: group}, skirts: {level: group}, height }. A shell stands from its floor up to the next one;
 // a skirt closes the gap under an upper floor that sticks out over the one below.
-export function buildBelow(S, { rooms, walls, doors, furn, height }) {
+export function buildBelow(S, { rooms, walls, doors, furn, height, leans = [] }) {
   const T = S.T, levels = [...new Set(rooms.map(r => r.level ?? 0))].sort((a, b) => a - b), shells = {}, skirts = {}, SLAB = 0.3;
   const wall = S.facade || new T.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.9 }), roof = new T.MeshStandardMaterial({ color: 0x9a948b, roughness: 0.95, side: T.DoubleSide });
-  const pane = new T.MeshStandardMaterial({ color: 0x24364f, roughness: 0.12, metalness: 0.55 }), frame = new T.MeshStandardMaterial({ color: 0x5b6472, roughness: 0.5, metalness: 0.4 });
+  const pane = new T.MeshStandardMaterial({ color: 0x3d5878, roughness: 0.25, metalness: 0.2 }), frame = S.winMat;
   const wells = l => furn.filter(f => f.type === 'stairs' && f.well && (rooms.find(r => r.id === f.room)?.level ?? 0) === l).map(f => f.well);
   const put = (g, m, cast = true) => { m.castShadow = cast; m.receiveShadow = true; m.raycast = () => {}; g.add(m); return m; };
   const box = (g, mat, [x1, z1, x2, z2], y0, y1, t, over = 0, [ox, oz] = [0, 0]) => {
@@ -46,17 +47,19 @@ export function buildBelow(S, { rooms, walls, doors, furn, height }) {
       lid(g, l, -SLAB, wells(l));
     }
     if (i === levels.length - 1) return;
-    const g = shells[l] = new T.Group(), foot = Math.min(low, 0), top = height - 0.05;
+    const g = shells[l] = new T.Group(), foot = Math.min(low, 0), full = height - 0.05, own = leans.filter(L => L.level === l);
     for (const [q, out] of outside) {
+      const lean = own.find(L => [0, 2].every(k => q[k] > L.box[0] - 0.1 && q[k] < L.box[2] + 0.1 && q[k + 1] > L.box[1] - 0.1 && q[k + 1] < L.box[3] + 0.3)), top = lean ? lean.eave : full; // under a lean-to roof the walls end at its eave
       const opt = q[4] === 'win' ? q[6] : null, o = [out[0] * 0.02, out[1] * 0.02];
       if (q[4] !== 'win') { box(g, wall, q, foot, top, 0.22, 0.22); continue; }
       const s = opt?.sill === 0 ? 0 : opt?.sill ?? 0.9, t = Math.min(top - 0.2, Math.max(s + 0.4, opt?.top ?? 2.1)), [x1, z1, x2, z2] = q, len = Math.hypot(x2 - x1, z2 - z1), ux = (x2 - x1) / len, uz = (z2 - z1) / len;
       box(g, wall, q, foot, s, 0.22); box(g, wall, q, t, top, 0.22); box(g, pane, q, s, t, 0.08);
-      box(g, frame, q, s, s + 0.05, 0.16, 0, o); box(g, frame, q, t - 0.05, t, 0.16, 0, o);
-      const n = Math.max(1, Math.round(len / 1.1)); for (let k = 0; k <= n; k++) { const c = 0.025 + (len - 0.05) * k / n; box(g, frame, [x1 + ux * (c - 0.025), z1 + uz * (c - 0.025), x1 + ux * (c + 0.025), z1 + uz * (c + 0.025)], s, t, 0.14, 0, o); }
+      box(g, frame, q, s, s + 0.08, 0.2, 0, o); box(g, frame, q, t - 0.08, t, 0.2, 0, o);
+      const n = Math.max(1, Math.round(len / 1.1)); for (let k = 0; k <= n; k++) { const c = 0.035 + (len - 0.07) * k / n; box(g, frame, [x1 + ux * (c - 0.035), z1 + uz * (c - 0.035), x1 + ux * (c + 0.035), z1 + uz * (c + 0.035)], s, t, 0.19, 0, o); }
     }
-    for (const [d, s] of gates) { box(g, S._doorMat(d, 0.5, 0), s, 0, 2.05, 0.08); box(g, wall, s, 2.05, top, 0.22); box(g, wall, s, foot, 0, 0.22); }
-    lid(g, l, height - 0.06, wells(levels[i + 1]));
+    for (const [d, s] of gates) { box(g, S._doorMat(d, 0.5, 0), s, 0, 2.05, 0.08); box(g, wall, s, 2.05, full, 0.22); box(g, wall, s, foot, 0, 0.22); }
+    lid(g, l, height - 0.06, [...wells(levels[i + 1]), ...own.map(L => L.box)]);
+    for (const L of own) g.add(buildLean(T, L, (x, z) => S.w(x, z), L.tint, wall));
     // the garden as it is drawn on its own floor
     const copy = o => { const c = o.clone(true); c.traverse(m => { m.raycast = () => {}; }); g.add(c); const K = S.cars?.find(k => k.g === o); if (K) K.twin = c; };
     for (const r of here) if (r.outdoor) { const R = S.rooms[r.id]; for (const m of R.floors || []) { const c = m.clone(); c.position.y += r.elev || 0; c.raycast = () => {}; g.add(c); } }

@@ -16,7 +16,7 @@ import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // metres of floor one texture repeat covers, by surface
 const N0 = (v, d) => (v == null || isNaN(Number(v)) ? d : Number(v));
-const SURF_REP = { marble: 1.6, tile: 1.2, wood: 2.2, asphalt: 4, patio: 2.4, slabs: 1.8, gravel: 1.2, bark: 1.4, soil: 1.4, decking: 2.2, terracotta: 1.3 };
+const SURF_REP = { marble: 1.6, tile: 1.2, wood: 2.2, asphalt: 4, patio: 2.4, slabs: 1.8, gravel: 1.2, bark: 1.4, soil: 1.4, decking: 2.2, terracotta: 1.3, pavers: 1.6 };
 
 export class HouseScene {
   constructor(THREE, card) {
@@ -362,6 +362,12 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     } else if (kind === 'soil') {
       g.fillStyle = '#4a3627'; g.fillRect(0, 0, 256, 256);
       for (let i = 0; i < 6000; i++) { const v = rnd(0.6, 1.3); g.fillStyle = `rgba(${92 * v | 0},${68 * v | 0},${48 * v | 0},.6)`; g.fillRect(rnd(0, 256), rnd(0, 256), 2, 2); }
+    } else if (kind === 'pavers') { // grey concrete blocks, 20 × 10 cm, half a block apart from row to row
+      g.fillStyle = '#4d5055'; g.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 8; x++) {
+        const v = rnd(112, 156) | 0, X = x * 32 + (y % 2 ? 16 : 0); g.fillStyle = `rgb(${v},${v + 1},${v + 4})`; g.fillRect(X + 1, y * 16 + 1, 30, 14); if (X > 224) g.fillRect(X - 255, y * 16 + 1, 30, 14);
+      }
+      for (let i = 0; i < 3000; i++) { const v = rnd(80, 180) | 0; g.fillStyle = `rgba(${v},${v},${v + 4},.25)`; g.fillRect(rnd(0, 256), rnd(0, 256), 1.4, 1.4); }
     } else if (kind === 'terracotta') { // red clay tiles, about 33 cm, each fired a little differently, with pale joints
       g.fillStyle = '#a99a8c'; g.fillRect(0, 0, 256, 256);
       for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
@@ -413,7 +419,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   _belowOn() { return !!this.below && (this.orbit.phi > 0.25 || this.goal.phi > 0.25); }
   _buildBelow() {
     if (this.card?._config?.floors_below !== true || MODEL.levels.length < 2) return;
-    this.below = buildBelow(this, { rooms: ROOMS, walls: WALLS, doors: DOORS, furn: FURN, height: MODEL.storeyH }); this._lowerGround();
+    this.below = buildBelow(this, { rooms: ROOMS, walls: WALLS, doors: DOORS, furn: FURN, height: MODEL.storeyH, leans: MODEL.leanTos.map(L => ({ ...L, tint: toColor(L.color, 0x9a5540) })) }); this._lowerGround();
   }
 
   _buildRooms() {
@@ -739,6 +745,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const facade = this.facade = MODEL.facade && facadeMaterial(T, MODEL.facade, toColor);
     const glassMat = new T.MeshPhysicalMaterial({ color: 0x9ad7ff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.15 });
     const frameMat = new T.MeshStandardMaterial({ color: 0x5b6472, roughness: 0.5, metalness: 0.4 });
+    const winMat = this.winMat = MODEL.frames != null ? new T.MeshStandardMaterial({ color: toColor(MODEL.frames, 0xffffff), roughness: 0.55 }) : frameMat; // the windows' frames
     // a wall piece in any direction (slanted and bent walls too: a bent one is many short pieces that overlap a little)
     const add = (mat, x1, z1, x2, z2, y0, h, thick, cast = true, over = thick) => {
       const len = Math.hypot(x2 - x1, z2 - z1), g = new T.BoxGeometry(len + over, h, thick), u0 = ((x1 + x2) * (x2 - x1) + (z1 + z2) * (z2 - z1)) / 2 / (len || 1);
@@ -810,9 +817,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         // the frame bar under the glass, as long as the glass (a longer one showed past it on the wall); a floor-length window
         // (sill 0) has none: the glass meets the floor, with no dark bar along it
         const low = sill > 0.02 ? sill + 0.04 : 0;
-        if (low) add(frameMat, x1, z1, x2, z2, sill, 0.04, t + 0.02, true, 0);
+        if (low) add(winMat, x1, z1, x2, z2, sill, 0.04, t + 0.02, true, 0);
         add(glassMat, x1, z1, x2, z2, low, top - low, 0.04, false);
-        if (top < WALL_H - 0.02) { add(frameMat, x1, z1, x2, z2, top - 0.04, 0.04, t + 0.02, true, 0); add(wallMat, x1, z1, x2, z2, top, WALL_H - top, t); skin(top, WALL_H - top); }
+        if (top < WALL_H - 0.02) { add(winMat, x1, z1, x2, z2, top - 0.04, 0.04, t + 0.02, true, 0); add(wallMat, x1, z1, x2, z2, top, WALL_H - top, t); skin(top, WALL_H - top); }
         add(capMat, x1, z1, x2, z2, WALL_H, 0.04, t);
       } else {
         const h = o?.h ? Math.min(WALL_H, o.h) : eave ?? WALL_H;
@@ -832,7 +839,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     }
     cur = null; cut = null; yard = null;
     this.roofs3 = (MODEL.roofs || []).map(R => { // sloped roofs (roofart.js)
-      this._cl = R.level; const A = buildRoof(T, R, (x, z) => this.w(x, z), toColor(R.color, 0x9a5540), facade); this._at().add(A.g); return A;
+      this._cl = R.level; const A = buildRoof(T, R, (x, z) => this.w(x, z), toColor(R.color, 0x9a5540), facade, toColor(MODEL.frames, 0x334155)); this._at().add(A.g); return A;
     });
   }
 

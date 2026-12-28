@@ -1426,7 +1426,7 @@ class SweetHomeCardEditor extends HTMLElement {
       const h = this.querySelector('.sh-rpname'); if (h) h.textContent = n;
     }, {}, true));
     box.appendChild(nameRow);
-    const FLOORS = [['', 'Automatic', ''], ['wood', 'Wood', '#8a5a34'], ['tile', 'Tiles', '#cbd5e1'], ['marble', 'Marble', '#e7e5e4'], ['carpet', 'Carpet', '#6b7280'], ['stone', 'Stone', '#a8a29e'], ['grass', 'Grass', '#3f7d3a'], ['asphalt', 'Parking (asphalt)', '#3f444c'], ['patio', 'Patio tiles', '#8b8f94'], ['slabs', 'Paving slabs', '#c9bba4'], ['gravel', 'Gravel', '#b9ae9c'], ['bark', 'Bark', '#7a4f36'], ['decking', 'Decking', '#a0714b'], ['terracotta', 'Terracotta tiles', '#a84a32']];
+    const FLOORS = [['', 'Automatic', ''], ['wood', 'Wood', '#8a5a34'], ['tile', 'Tiles', '#cbd5e1'], ['marble', 'Marble', '#e7e5e4'], ['carpet', 'Carpet', '#6b7280'], ['stone', 'Stone', '#a8a29e'], ['grass', 'Grass', '#3f7d3a'], ['asphalt', 'Parking (asphalt)', '#3f444c'], ['patio', 'Patio tiles', '#8b8f94'], ['pavers', 'Pavers', '#85888d'], ['slabs', 'Paving slabs', '#c9bba4'], ['gravel', 'Gravel', '#b9ae9c'], ['bark', 'Bark', '#7a4f36'], ['decking', 'Decking', '#a0714b'], ['terracotta', 'Terracotta tiles', '#a84a32']];
     const fl = FLOORS.find(f => f[0] === (r.floor || '')) || FLOORS[0];
     const garageNow = garageOf(r) || '';
     const stairsNow = r.stairs === true || (r.stairs && typeof r.stairs === 'object') ? 'auto' : r.stairs === false ? 'none' : ['both', 'up', 'down'].includes(r.stairs) ? r.stairs : '';

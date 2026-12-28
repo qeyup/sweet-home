@@ -18,7 +18,7 @@ import { cameraSensors } from './cameras.js';
 import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
 import { placeAppliances } from './appliances.js';
-import { roofOf } from './roofart.js';
+import { roofOf, leanOf } from './roofart.js';
 import { appliancesIn, pieceLinks, rootOf, CLOSED, PIECE_KINDS, keyOf } from './devcard.js';
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
@@ -208,7 +208,7 @@ export const FURN_TYPES = { bed: ['Bed', 'mdi:bed'], sofa: ['Sofa', 'mdi:sofa'],
   path: ['Path / paving', 'mdi:road-variant'], planter: ['Raised bed', 'mdi:flower-outline'], bench: ['Garden bench', 'mdi:bench'], picnic: ['Picnic table', 'mdi:table-picnic'],
   shed: ['Garden shed', 'mdi:home-outline'], bbq: ['BBQ', 'mdi:grill'] };
 // surfaces for paths, raised beds and room floors: [value, label, plan colour]
-export const SURFACES = [['patio', 'Patio tiles', '#8b8f94'], ['slabs', 'Paving slabs', '#c9bba4'], ['stone', 'Stone', '#a8a29e'], ['gravel', 'Gravel', '#b9ae9c'], ['bark', 'Bark', '#7a4f36'], ['soil', 'Soil', '#5b4332'], ['decking', 'Decking', '#a0714b'], ['terracotta', 'Terracotta tiles', '#a84a32'], ['grass', 'Grass', '#3f7d3a']];
+export const SURFACES = [['patio', 'Patio tiles', '#8b8f94'], ['slabs', 'Paving slabs', '#c9bba4'], ['stone', 'Stone', '#a8a29e'], ['gravel', 'Gravel', '#b9ae9c'], ['bark', 'Bark', '#7a4f36'], ['soil', 'Soil', '#5b4332'], ['decking', 'Decking', '#a0714b'], ['terracotta', 'Terracotta tiles', '#a84a32'], ['pavers', 'Pavers', '#85888d'], ['grass', 'Grass', '#3f7d3a']];
 
 // room names in the card's other languages: each adds the English word it stands for, so the name-based rules below (icon, floor, outdoor,
 // automatic furniture, stairs) and the card editor's match them too. Accents, case and the kind of apostrophe don't matter.
@@ -1612,7 +1612,9 @@ export function buildModel(cfg = {}, hass) {
     wallH: num(house.wall_height, 1.35),
     storeyH: Math.max(1.8, num(house.storey_height, 2.7)), // from one floor to the next (`floors_below`)
     facade: facadeOf(house.facade), // the outside of the outer walls
-    roofs: arr(house.roofs).map(f => roofOf(f, sx, sz, f.level != null ? lvOf(f.level) : levels[levels.length - 1]?.level ?? 0)).filter(Boolean),
+    frames: house.frames ?? null, // the colour of the window frames
+    leanTos: arr(house.roofs).filter(f => f?.shape === 'lean_to').map(f => leanOf(f, sx, sz, f.level != null ? lvOf(f.level) : levels[0]?.level ?? 0)).filter(Boolean),
+    roofs: arr(house.roofs).filter(f => f?.shape !== 'lean_to').map(f => roofOf(f, sx, sz, f.level != null ? lvOf(f.level) : levels[levels.length - 1]?.level ?? 0)).filter(Boolean),
     title: cfg.title || 'My Home', auto, has, hasMS,
     gltf: house.type === 'gltf' ? { url: house.url, scale: num(house.scale, 1), rotation: num(house.rotation, 0), offset: house.offset || [0, 0, 0], rooms: house.mesh_rooms || {} } : null,
     // the tab bar's order (`tab_order`: tab keys; the tabs it doesn't name keep their place after the named ones)
