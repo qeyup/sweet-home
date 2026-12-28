@@ -1842,17 +1842,23 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     };
     el.addEventListener('pointerup', mvEnd, true); el.addEventListener('pointercancel', e => { if (mv) { mv.dx = mv.dz = 0; mvEnd(e); } }, true);
     el.addEventListener('contextmenu', e => e.preventDefault());
-    el.addEventListener('pointerdown', e => {
+    // a finger can also land on a label or a badge over the house: it counts like one on the house (two fingers rarely
+    // both miss them on a phone). A tap there stays the label's own; `soft`: not the canvas's until it moves
+    const over = e => e.target !== el && e.pointerType === 'touch' && this.lblLayer?.contains(e.target);
+    const startDrag = (e, soft) => ({ x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), pan: !!(e.button === 2 || e.shiftKey) !== !!this.card._navPan, moving: false, far: 0, soft });
+    const hold = id => { try { el.setPointerCapture(id); } catch (err) { /* pointer already gone */ } };
+    const down = e => {
+      const soft = e.target !== el; if (soft && !over(e)) return;
       // a new first finger means no other pointer is really down: drop any that never sent pointerup
       // (otherwise a stale one turned every later tap into a "pinch" and taps on the canvas did nothing)
       if (e.isPrimary) { ptrs.clear(); pinch = null; drag = null; }
-      try { el.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+      if (!soft) hold(e.pointerId);
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.lastInput = performance.now(); this.touched = true; // moved by hand: a start view read late leaves it (the card's _syncUserViews)
-      if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), pan: e.button === 2 || e.shiftKey, moving: false, far: 0 };
-      if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), r: this.goal.radius, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; drag = null; }
-    });
-    el.addEventListener('pointermove', e => {
+      if (ptrs.size === 1) drag = startDrag(e, soft);
+      if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), r: this.goal.radius, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; drag = null; for (const id of ptrs.keys()) hold(id); }
+    };
+    const move = e => {
       if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pinch && ptrs.size === 2) {
         const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -1863,7 +1869,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (drag) {
         // a finger jitters a few px during a tap: ignore movement until it clearly becomes a drag
         drag.far = Math.max(drag.far, Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy));
-        if (!drag.moving) { if (drag.far < (e.pointerType === 'touch' ? 14 : 6)) return; drag.moving = true; }
+        if (!drag.moving) { if (drag.far < (e.pointerType === 'touch' ? 14 : 6)) return; drag.moving = true; if (drag.soft) hold(e.pointerId); }
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
         if (drag.pan) this._pan(dx, dy);
         else { this.goal.theta -= dx * 0.006; this.goal.phi = clamp(this.goal.phi - dy * 0.005, 0.12, 1.32); }
@@ -1874,20 +1880,26 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         if (r !== this.hover || fi !== this.hoverF) { this.hover = r; this.hoverF = fi; el.style.cursor = r || fi != null ? 'pointer' : 'grab'; this.sync(); }
         if (this.arrange) el.style.cursor = fiAt(e.clientX, e.clientY) != null ? 'move' : 'grab';
       }
-    });
+    };
     const up = e => {
       if (!ptrs.delete(e.pointerId)) return;
-      if (drag && !drag.moving && e.type === 'pointerup' && performance.now() - drag.t < 800) {
+      if (drag && !drag.moving && !drag.soft && e.type === 'pointerup' && performance.now() - drag.t < 800) {
         const fi = furnAt(drag.sx, drag.sy); this.card._cvTap = performance.now(); this.card.haptic('selection');
         if (fi != null) this.card._selectFurn(fi);
         else { const r = pickAt(drag.sx, drag.sy); this.card._select(r && r === this.sel ? null : r); }
       }
-      if (ptrs.size < 2) pinch = null; drag = null;
+      const two = !!pinch; if (ptrs.size < 2) pinch = null; drag = null;
+      if (two && ptrs.size === 1) { const [q] = ptrs.values(); drag = { ...startDrag({ clientX: q.x, clientY: q.y }, true) }; } // one finger lifted: the other one goes on
     };
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+    el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    // moving the capture from a label to the canvas says "lost" on the label: only the canvas's own counts
+    el.addEventListener('lostpointercapture', up);
+    const L = this.lblLayer; if (L) { L.addEventListener('pointerdown', down); for (const [k, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', up]]) L.addEventListener(k, e => { if (ptrs.has(e.pointerId)) f(e); }); }
     el.addEventListener('pointerleave', () => { this.hover = null; this.hoverF = null; });
     el.addEventListener('wheel', e => { e.preventDefault(); this.goal.radius = clamp(this.goal.radius * (1 + Math.sign(e.deltaY) * 0.09), SPAN * 0.5, SPAN * 4.5); this.lastInput = performance.now(); this.touched = true; }, { passive: false });
   }
+  zoomBy(k) { this.goal.radius = clamp(this.goal.radius * k, SPAN * 0.5, SPAN * 4.5); this.lastInput = performance.now(); this.touched = true; this._dirty = true; this._wake?.(); }
   _pan(dx, dy) {
     const T = this.T; const k = this.orbit.radius * 0.0016;
     const fwd = new T.Vector3(Math.sin(this.orbit.theta), 0, Math.cos(this.orbit.theta));

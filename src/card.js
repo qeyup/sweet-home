@@ -438,6 +438,13 @@ export class SweetHomeCard extends HTMLElement {
             <div class="legend" id="legend"></div>
             <div class="hint" id="hint" role="note"></div>
             <div class="lvls" id="lvls" role="tablist" aria-label="${tr('Floors')}"></div>
+            ${this._config?.move_buttons ?? this._solo ? `<div class="navb" id="navb">
+              <button data-act="nav" data-nav="turn" title="${tr('Drag turns the view')}" aria-label="${tr('Drag turns the view')}" aria-pressed="${!this._navPan}" class="${this._navPan ? '' : 'on'}">${ic('mdi:rotate-orbit')}</button>
+              <button data-act="nav" data-nav="pan" title="${tr('Drag moves the view')}" aria-label="${tr('Drag moves the view')}" aria-pressed="${!!this._navPan}" class="${this._navPan ? 'on' : ''}">${ic('mdi:cursor-move')}</button>
+              <i></i>
+              <button data-act="nav" data-nav="in" title="${tr('Zoom in')}" aria-label="${tr('Zoom in')}">${ic('mdi:plus')}</button>
+              <button data-act="nav" data-nav="out" title="${tr('Zoom out')}" aria-label="${tr('Zoom out')}">${ic('mdi:minus')}</button>
+            </div>` : ''}
             <div class="loading" id="loading"><div class="spinner"></div><span>${tr('Building your home…')}</span></div>
             ${!this._solo && this._config?.room_backdrop !== false ? '<div class="rback" id="rback" data-act="roomclose"></div>' : ''}
             ${this._solo ? '' : '<aside class="drawer" id="drawer"></aside>'}
@@ -1134,6 +1141,12 @@ export class SweetHomeCard extends HTMLElement {
       case 'dlog': this._doorLog(t.dataset.f, t.dataset.door); break;
       case 'mode': this._setMode(t.dataset.mode); break;
       case 'view': this._three?.view(t.dataset.view); break;
+      case 'nav': { // the buttons on the 3D view: what one finger does (turn or move the house), and zoom
+        const k = t.dataset.nav; if (k === 'in' || k === 'out') { this._three?.zoomBy(k === 'in' ? 0.8 : 1.25); break; }
+        this._navPan = k === 'pan';
+        for (const b of this.$('navb')?.querySelectorAll('[data-nav=turn],[data-nav=pan]') || []) { const on = (b.dataset.nav === 'pan') === this._navPan; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+        break;
+      }
       case 'startview': this._openStartView(); break; // edit mode: 📷 → the Start view sheet (panels/startview.js)
       case 'sv': this._svAct(t); break; // …its choices
       case 'spin': { const on = this._three?.toggleSpin(); t.classList.toggle('on', !!on); break; }
