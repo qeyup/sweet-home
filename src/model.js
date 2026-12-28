@@ -1609,6 +1609,7 @@ export function buildModel(cfg = {}, hass) {
     E, rooms, walls, doors, doorInfo, furniture, badges, levels,
     plan: { W, D, CX: W / 2, CZ: D / 2 },
     wallH: num(house.wall_height, 1.35),
+    storeyH: Math.max(1.8, num(house.storey_height, 2.7)), // from one floor to the next (`floors_below`)
     roofs: arr(house.roofs).map(f => roofOf(f, sx, sz, f.level != null ? lvOf(f.level) : levels[levels.length - 1]?.level ?? 0)).filter(Boolean),
     title: cfg.title || 'My Home', auto, has, hasMS,
     gltf: house.type === 'gltf' ? { url: house.url, scale: num(house.scale, 1), rotation: num(house.rotation, 0), offset: house.offset || [0, 0, 0], rooms: house.mesh_rooms || {} } : null,

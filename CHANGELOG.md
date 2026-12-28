@@ -15,6 +15,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - 3D view: sloped roofs with skylights for an attic (`house.roofs`), which turn see-through where they hide the rooms.
 - 3D view: an outdoor area can lie lower or higher than the house (`elevation`), so a garden, its steps and the street show their real heights.
 - Floors: *Terracotta tiles* (`terracotta`), red clay tiles for a terrace, a patio or a path.
+- 3D view: `floors_below: true` shows an upper floor on top of the house: the floors under it with their outer walls, windows, doors and garden.
 - 3D view: stairs with two flights and a landing (`shape: u`).
 
 ## v0.6.92 — 2026-12-28

@@ -1,3 +1,4 @@
+import { outerSide, lidParts } from '../src/floorsbelow.js';
 // Model tests: run with `node test/model.test.mjs` (part of `npm test`). No browser needed.
 import { roofEdge } from '../src/roofart.js';
 import assert from 'node:assert/strict';
@@ -2205,6 +2206,12 @@ test('underfloor heating along its own pipes: moved with the plan, bad points le
 test('outdoor areas at their own height, with their railing on it unless it says otherwise', () => {
   const r = buildModel({ house: { rooms: [{ id: 'a', rects: [[0, 0, 4, 4]] }, { id: 'b', outdoor: true, elevation: -0.3, rects: [[4, 0, 8, 4]] }, { id: 'c', outdoor: true, elevation: '-0.65', rail_elevation: -0.3, rects: [[8, 0, 9, 4]] }] } }, { states: {}, entities: {}, devices: {}, areas: {}, floors: {} }).rooms;
   assert.deepEqual(r.map(q => [q.elev, q.railElev]), [[0, 0], [-0.3, -0.3], [-0.65, -0.3]]);
+});
+test('floors below: which walls are outer ones, and lids that leave the stairwell open', () => {
+  const R = [{ id: 'a', rects: [[0, 0, 4, 4]] }, { id: 'b', rects: [[4, 0, 8, 4]] }, { id: 'c', outdoor: true, rects: [[8, 0, 9, 4]] }];
+  assert.equal(outerSide(R, 4, 0, 4, 4), null); assert.deepEqual(outerSide(R, 8, 0, 8, 4).map(Math.round).map(Math.abs), [1, 0]); assert.equal(outerSide(R, 8, 0, 8, 4)[0], 1);
+  const area = P => Math.abs(P.reduce((s, [a, b], i) => { const [c, d] = P[(i + 1) % P.length]; return s + a * d - c * b; }, 0)) / 2, sum = q => Math.round(q.reduce((s, P) => s + area(P), 0) * 1000) / 1000;
+  assert.equal(sum(lidParts(R[0])), 16); assert.equal(sum(lidParts(R[0], [[1, 1, 3, 3]])), 12); assert.equal(sum(lidParts(R[0], [[1, 1, 3, 9]])), 10); assert.equal(sum(lidParts(R[0], [[20, 1, 30, 9]])), 16);
 });
 test('stairs with two flights: the landing keeps the room\'s shape, the climb fits the walls', () => {
   assert.deepEqual(clipBox([[0, 1], [1, 0], [2, 1], [2, 5], [0, 5]], [0, 0, 2, 2]).length, 5);

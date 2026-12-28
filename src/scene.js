@@ -8,6 +8,7 @@ import { outerWalls, bulbsAlong, treeSpot, BULB_COLORS } from './christmas.js';
 import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon, liteGL, lightsCss } from './core.js';
 import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildFloorHeat, buildRadiator, tendHeat, heatOfAll } from './heatart.js';
+import { buildBelow, showBelow } from './floorsbelow.js';
 import { buildRoof, roofEdge, tendRoof } from './roofart.js';
 import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
 // a device set to show less movement: the flames stand still
@@ -54,7 +55,7 @@ export class HouseScene {
   async _build() {
     const T = this.T;
     const breathe = () => new Promise(res => setTimeout(res, 0));
-    const steps = MODEL.gltf ? ['_lights', '_ground', '_buildRooms', '_buildGltf', '_buildDoors', '_buildACs', '_labels', '_input'] : ['_lights', '_ground', '_buildRooms', '_buildWalls', '_buildFurniture', '_buildDoors', '_buildACs', '_labels', '_input'];
+    const steps = MODEL.gltf ? ['_lights', '_ground', '_buildRooms', '_buildGltf', '_buildDoors', '_buildACs', '_labels', '_input'] : ['_lights', '_ground', '_buildRooms', '_buildWalls', '_buildFurniture', '_buildDoors', '_buildBelow', '_buildACs', '_labels', '_input'];
     for (const step of steps) { await this[step](); await breathe(); }
     this._rlInit();
     this.ro = new ResizeObserver(() => this._resize()); this.ro.observe(this.vp);
@@ -189,6 +190,7 @@ export class HouseScene {
     this.hover = null; this.hoverF = null; this.renderer.shadowMap.needsUpdate = true; this._dirty = true;
     // each floor framed on its own: switching floors (at the angled view's home, nothing selected) frames the shown one
     if ((this.fitView || this._startA()) && !this.sel && this.vmode !== 'top' && !this._focusR?.() && this._home()) { this.goal.radius = this.baseR; this.goal.target.copy(this.baseT); }
+    else if (this.below && !this.sel && this.vmode !== 'top') this.goal.target.y = -this.deep / 2;
   }
   // a hit counts only when everything above it is shown (the other floors are hidden, not removed)
   _shown(o) { for (let n = o; n; n = n.parent) if (!n.visible) return false; return true; }
@@ -400,7 +402,17 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   }
 
   // the ground lies under the lowest area of the shown floor
-  _lowerGround() { for (const o of this.under || []) o.position.y = o.userData.y + this._low(this.level); }
+  _lowerGround() {
+    const deep = showBelow(this.below, this.level, this._belowOn()), low = deep ? -deep + this._low(this.below.levels[0]) : this._low(this.level);
+    for (const o of this.under || []) o.position.y = o.userData.y + low;
+    this.deep = deep;
+  }
+  // the floors under the shown one (`floors_below`, floorsbelow.js): in the angled view only, the floor plan stays a plan
+  _belowOn() { return !!this.below && (this.orbit.phi > 0.25 || this.goal.phi > 0.25); }
+  _buildBelow() {
+    if (this.card?._config?.floors_below !== true || MODEL.levels.length < 2) return;
+    this.below = buildBelow(this, { rooms: ROOMS, walls: WALLS, doors: DOORS, furn: FURN, height: MODEL.storeyH }); this._lowerGround();
+  }
 
   _buildRooms() {
     const T = this.T;
@@ -468,7 +480,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const ring = new T.Mesh(new T.RingGeometry(0.55, 0.7, 48), new T.MeshBasicMaterial({ color: this._accent || 0x2dd4bf, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.set(ccx, 0.04, ccz); grp.add(ring);
       const [bx0, bz0] = this.w(minx, minz), [bx1, bz1] = this.w(maxx, maxz);
-      this.rooms[r.id] = { r, mats, outline, lamp, halo, pl, pool, ring, cx: ccx, cz: ccz, box: [bx0, bz0, bx1, bz1], lit: 0, litT: 0, motion: 0, temp: null, col: new T.Color(1, 1, 1), hl: 0,
+      this.rooms[r.id] = { r, mats, floors: grp.children.filter(m => m.isMesh && mats.includes(m.material)), outline, lamp, halo, pl, pool, ring, cx: ccx, cz: ccz, box: [bx0, bz0, bx1, bz1], lit: 0, litT: 0, motion: 0, temp: null, col: new T.Color(1, 1, 1), hl: 0,
         tint: new T.Color(0xffb86b), tintT: new T.Color(0xffb86b), tk: 0, tkT: 0 }; // tint: the colour of its ceiling lights (tk: how much it shows)
       // two or more ceiling lights: each one has its own lamp, where its place (`light_place`) puts it
       if (r.places?.center) this.rooms[r.id].cl = r.places.center.map(({ id: lid, zone, pts }) => {
@@ -729,13 +741,13 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const len = Math.hypot(x2 - x1, z2 - z1);
       const m = new T.Mesh(new T.BoxGeometry(len + over, h, thick), mat);
       const [cx, cz] = this.w((x1 + x2) / 2, (z1 + z2) / 2);
-      m.position.set(cx, y0 + h / 2, cz); m.rotation.y = -Math.atan2(z2 - z1, x2 - x1); m.castShadow = cast; m.receiveShadow = true; this._at().add(m); cur?.push(m);
+      m.position.set(cx, y0 + h / 2, cz); m.rotation.y = -Math.atan2(z2 - z1, x2 - x1); m.castShadow = cast; m.receiveShadow = true; this._at().add(m); cur?.push(m); yard?.push(m);
       if (cut) { m.userData.y0 = y0; m.userData.h = h; m.userData.cap = mat === capMat; cut.push(m); }
       return m;
     };
     // `wall_fade: cutaway`: walls in front of the rooms are cut down low, the back walls stay up (a dollhouse
     // walls-down look; doors stay as they are); the cut walls keep their dark cap on top
-    const cutaway = this.card?._config?.wall_fade === 'cutaway'; let cut = null; this.cutWalls = [];
+    const cutaway = this.card?._config?.wall_fade === 'cutaway'; let cut = null, yard = null; this.cutWalls = [];
     // `wall_fade`: the outer walls whose outside faces the camera turn see-through (a cut-away view that follows the camera)
     const fade = this.card?._config?.wall_fade === true; let cur = null; this.fadeWalls = [];
     // an outer wall has no room on one of its sides: it is drawn thicker
@@ -752,7 +764,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const t = o ? 0.1 : outer ? 0.22 : 0.12, over = o?.bent ? t * 0.6 : t;
       const low = this._low(lvl), sides = low < 0 && !o ? this._beside(x1, z1, x2, z2, lvl) : [];
       const ry = type === 'rail' || type === 'kerb' ? sides.filter(r => r?.outdoor && !r.noWalls).reduce((a, r) => Math.max(a, r.railElev), -Infinity) : 0, base = Number.isFinite(ry) ? ry : 0; // a railing stands on its own area
-      cur = cut = null;
+      cur = cut = null; yard = ['rail', 'kerb', 'fence'].includes(type) ? ((this.yard ||= {})[lvl ?? 0] ||= []) : null;
       if (low < 0 && !o && (!type || type === 'w' || type === 'win') && sides.some(r => !r || r.outdoor)) add(wallMat, x1, z1, x2, z2, low, -low, t, true, over); // the house's foot, down to the ground
       cur = fade && outer ? [] : null;
       cut = cutaway && (!type || type === 'w' || type === 'win') ? [] : null;
@@ -811,7 +823,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         this.cutWalls.push({ meshes: cut, n, outer, top, f: 0 });
       }
     }
-    cur = null; cut = null;
+    cur = null; cut = null; yard = null;
     this.roofs3 = (MODEL.roofs || []).map(R => { // sloped roofs (roofart.js)
       this._cl = R.level; const A = buildRoof(T, R, (x, z) => this.w(x, z), toColor(R.color, 0x9a5540)); this._at().add(A.g); return A;
     });
@@ -1880,13 +1892,17 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     if (!isFinite(x0)) return null;
     const pts = []; for (const x of [x0, x1]) for (const z of [z0, z1]) for (const y of [whole ? 0 : this._low(this.level), WALL_H + 0.3]) pts.push(new T.Vector3(x, y, z));
     if (phi > 0.3 && !whole) for (const R of MODEL.roofs || []) if (R.level === this.level) for (const e of [R.lo, R.hi]) { const [x, z] = R.ridge === 'x' ? this.w(e, R.mid) : this.w(R.mid, e); pts.push(new T.Vector3(x, R.y0 + 0.2, z)); } // the ridge of its roof
-    const cam = this.cam.clone(), tgt = new T.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), tv = Math.tan(this.cam.fov * Math.PI / 360), a = this.cam.aspect;
+    if (phi > 0.3 && !whole && this.below) { // …and the house under it
+      const at = this.below.levels.indexOf(this.level); for (const R of all) { const i = this.below.levels.indexOf(R.r.level ?? 0); if (i < at && !R.r.noWalls) { const [a, b, c, d] = R.box, y = (i - at) * this.below.height; for (const x of [a, c]) for (const z of [b, d]) for (const h of R.r.outdoor ? [0] : [0, this.below.height]) pts.push(new T.Vector3(x, y + h, z)); } }
+    }
+    const ty = phi > 0.3 && !whole && this.below ? -this.below.levels.indexOf(this.level) * this.below.height / 2 : 0; // turn around the middle of what is seen
+    const cam = this.cam.clone(), tgt = new T.Vector3((x0 + x1) / 2, ty, (z0 + z1) / 2), tv = Math.tan(this.cam.fov * Math.PI / 360), a = this.cam.aspect;
     // where the house may go, in screen units (-1 … 1): clear of the floor buttons on the right (only with several floors)
     // and of the room labels above the top rooms
     const many = (MODEL?.levels?.length || 0) > 1, box = { l: -0.92, r: many ? 0.74 : 0.92, b: -0.9, t: 0.8 };
     let r = 20, fill = 0;
     for (let i = 0; i < 12; i++) {
-      const sp = Math.sin(phi); cam.position.set(tgt.x + r * sp * Math.sin(theta), r * Math.cos(phi), tgt.z + r * sp * Math.cos(theta)); cam.lookAt(tgt); cam.updateMatrixWorld();
+      const sp = Math.sin(phi); cam.position.set(tgt.x + r * sp * Math.sin(theta), ty + r * Math.cos(phi), tgt.z + r * sp * Math.cos(theta)); cam.lookAt(tgt); cam.updateMatrixWorld();
       let lx = Infinity, hx = -Infinity, ly = Infinity, hy = -Infinity; const v = new T.Vector3();
       for (const p of pts) { v.copy(p).project(cam); lx = Math.min(lx, v.x); hx = Math.max(hx, v.x); ly = Math.min(ly, v.y); hy = Math.max(hy, v.y); }
       const fx = (hx - lx) / (box.r - box.l), fy = (hy - ly) / (box.t - box.b), k = Math.max(fx, fy); fill = (fx / k) * (fy / k); r *= Math.max(0.5, Math.min(2, k));
@@ -2187,6 +2203,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const sp = Math.sin(o.phi);
     this.cam.position.set(o.target.x + o.radius * sp * Math.sin(o.theta), o.target.y + o.radius * Math.cos(o.phi), o.target.z + o.radius * sp * Math.cos(o.theta));
     this.cam.lookAt(o.target);
+    if (this.below && this._belowOn() !== this.deepOn) { this.deepOn = this._belowOn(); this._lowerGround(); this.renderer.shadowMap.needsUpdate = true; }
     mv += this._fadeWalls(k) + this._fadeRoofs(k);
 
     const day = this.day ?? 0.6;

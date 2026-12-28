@@ -1,0 +1,79 @@
+/*
+ * Sweet Home — the floors under the shown one (`floors_below: true`): each lower floor as a closed house at its real
+ * height, with its outer walls, windows, outside doors and garden, so an upper floor sits on the house instead of floating.
+ * outerSide / lidParts are pure; buildBelow gets the scene.
+ */
+import { clipBox, inPoly } from './model.js';
+
+const inRoom = (r, x, z) => (r.poly ? inPoly(x, z, r.poly) : r.rects.some(([a, b, c, d]) => x > a && x < c && z > b && z < d));
+// which way the outside is from a line on the plan: [x, z] of length 1, or null (rooms on both sides, or none)
+export function outerSide(rooms, x1, z1, x2, z2) {
+  const len = Math.hypot(x2 - x1, z2 - z1) || 1, nx = -(z2 - z1) / len, nz = (x2 - x1) / len, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
+  const at = s => rooms.some(r => !r.outdoor && inRoom(r, mx + s * nx * 0.3, mz + s * nz * 0.3)), a = at(1), b = at(-1);
+  return a === b ? null : a ? [-nx, -nz] : [nx, nz];
+}
+// a room's outline without the stairwells `wells` of the floor above: a list of outlines
+export function lidParts(r, wells = []) {
+  let parts = r.poly ? [r.poly] : r.rects.map(([a, b, c, d]) => [[a, b], [c, b], [c, d], [a, d]]);
+  const I = 1e4;
+  for (const [x0, z0, x1, z1] of wells) parts = parts.flatMap(P => [[-I, -I, x0, I], [x1, -I, I, I], [x0, -I, x1, z0], [x0, z1, x1, I]].map(b => clipBox(P, b)).filter(q => q.length > 2 && Math.abs(q.reduce((s, [a, b2], i) => { const [c, d] = q[(i + 1) % q.length]; return s + a * d - c * b2; }, 0)) > 1e-4));
+  return parts;
+}
+
+// Returns { shells: {level: group}, skirts: {level: group}, height }. A shell stands from its floor up to the next one;
+// a skirt closes the gap under an upper floor that sticks out over the one below.
+export function buildBelow(S, { rooms, walls, doors, furn, height }) {
+  const T = S.T, levels = [...new Set(rooms.map(r => r.level ?? 0))].sort((a, b) => a - b), shells = {}, skirts = {}, SLAB = 0.3;
+  const wall = new T.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.9 }), roof = new T.MeshStandardMaterial({ color: 0x9a948b, roughness: 0.95, side: T.DoubleSide });
+  const pane = new T.MeshStandardMaterial({ color: 0x24364f, roughness: 0.12, metalness: 0.55 }), frame = new T.MeshStandardMaterial({ color: 0x5b6472, roughness: 0.5, metalness: 0.4 });
+  const wells = l => furn.filter(f => f.type === 'stairs' && f.well && (rooms.find(r => r.id === f.room)?.level ?? 0) === l).map(f => f.well);
+  const put = (g, m, cast = true) => { m.castShadow = cast; m.receiveShadow = true; m.raycast = () => {}; g.add(m); return m; };
+  const box = (g, mat, [x1, z1, x2, z2], y0, y1, t, over = 0, [ox, oz] = [0, 0]) => {
+    if (y1 - y0 < 0.01) return; const len = Math.hypot(x2 - x1, z2 - z1), m = put(g, new T.Mesh(new T.BoxGeometry(len + over, y1 - y0, t), mat)), [cx, cz] = S.w((x1 + x2) / 2 + ox, (z1 + z2) / 2 + oz);
+    m.position.set(cx, (y0 + y1) / 2, cz); m.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+  };
+  const lid = (g, l, y, holes) => { for (const r of rooms) if ((r.level ?? 0) === l && !r.outdoor) for (const P of lidParts(r, holes)) {
+    const m = put(g, new T.Mesh(new T.ShapeGeometry(new T.Shape(P.map(([x, z]) => { const [a, b] = S.w(x, z); return new T.Vector2(a, -b); }))), roof), false); m.rotation.x = -Math.PI / 2; m.position.y = y;
+  } };
+  levels.forEach((l, i) => {
+    const here = rooms.filter(r => (r.level ?? 0) === l), low = S._low(l);
+    const outside = walls.filter(q => (q[5] ?? 0) === l && (!q[4] || q[4] === 'w' || q[4] === 'win') && !(q[4] !== 'win' && q[6])).map(q => [q, outerSide(here, ...q)]).filter(q => q[1]);
+    const gates = doors.filter(d => (d.level ?? 0) === l && !d.gate).map(d => [d, [d.x, d.z, d.x + d.vx * d.w, d.z + d.vz * d.w]]).map(([d, s]) => [d, s, outerSide(here, ...s)]).filter(q => q[2]);
+    if (i) { // under an upper floor: its slab, seen from outside
+      const g = skirts[l] = new T.Group(); for (const [q] of outside) box(g, wall, q, -SLAB, 0, 0.22, 0.22); for (const [, s] of gates) box(g, wall, s, -SLAB, 0, 0.22);
+      lid(g, l, -SLAB, wells(l));
+    }
+    if (i === levels.length - 1) return;
+    const g = shells[l] = new T.Group(), foot = Math.min(low, 0), top = height - 0.05;
+    for (const [q, out] of outside) {
+      const opt = q[4] === 'win' ? q[6] : null, o = [out[0] * 0.02, out[1] * 0.02];
+      if (q[4] !== 'win') { box(g, wall, q, foot, top, 0.22, 0.22); continue; }
+      const s = opt?.sill === 0 ? 0 : opt?.sill ?? 0.9, t = Math.min(top - 0.2, Math.max(s + 0.4, opt?.top ?? 2.1)), [x1, z1, x2, z2] = q, len = Math.hypot(x2 - x1, z2 - z1), ux = (x2 - x1) / len, uz = (z2 - z1) / len;
+      box(g, wall, q, foot, s, 0.22); box(g, wall, q, t, top, 0.22); box(g, pane, q, s, t, 0.08);
+      box(g, frame, q, s, s + 0.05, 0.16, 0, o); box(g, frame, q, t - 0.05, t, 0.16, 0, o);
+      const n = Math.max(1, Math.round(len / 1.1)); for (let k = 0; k <= n; k++) { const c = 0.025 + (len - 0.05) * k / n; box(g, frame, [x1 + ux * (c - 0.025), z1 + uz * (c - 0.025), x1 + ux * (c + 0.025), z1 + uz * (c + 0.025)], s, t, 0.14, 0, o); }
+    }
+    for (const [d, s] of gates) { box(g, S._doorMat(d, 0.5, 0), s, 0, 2.05, 0.08); box(g, wall, s, 2.05, top, 0.22); box(g, wall, s, foot, 0, 0.22); }
+    lid(g, l, height - 0.06, wells(levels[i + 1]));
+    // the garden as it is drawn on its own floor
+    const copy = o => { const c = o.clone(true); c.traverse(m => { m.raycast = () => {}; }); g.add(c); };
+    for (const r of here) if (r.outdoor) { const R = S.rooms[r.id]; for (const m of R.floors || []) { const c = m.clone(); c.position.y += r.elev || 0; c.raycast = () => {}; g.add(c); } }
+    for (const m of S.yard?.[l] || []) copy(m);
+    for (const f of furn) if (f.type !== 'floorheat' && here.some(r => r.outdoor && r.id === f.room)) for (const o of S.fmov[f.idx] || []) copy(o);
+    for (const D of S.doors) if (D.d.gate && (D.d.level ?? 0) === l) copy(D.pivot.parent === S.lv[l] ? D.pivot : D.pivot.parent);
+  });
+  for (const g of [...Object.values(shells), ...Object.values(skirts)]) { g.visible = false; S.scene.add(g); }
+  return { shells, skirts, levels, height };
+}
+
+// shows what lies under floor `l` (nothing when it is off or in the floor plan); returns how deep the house goes below it
+export function showBelow(B, l, on) {
+  if (!B) return 0;
+  const at = B.levels.indexOf(l);
+  B.levels.forEach((k, i) => {
+    const y = -(at - i) * B.height, below = on && i < at;
+    if (B.shells[k]) { B.shells[k].visible = below; B.shells[k].position.y = y; }
+    if (B.skirts[k]) { B.skirts[k].visible = on && i <= at; B.skirts[k].position.y = y; }
+  });
+  return on ? Math.max(0, at) * B.height : 0;
+}
