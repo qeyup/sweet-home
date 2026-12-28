@@ -6,6 +6,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Pop-ups on a phone: the last rows are no longer hidden behind the phone's own bottom bar in the Home Assistant app.
+- Room panel: an entity linked to several pieces is listed once, and a car's other entities show their own state (only the first one tells if it is parked).
 
 ### Changed
 

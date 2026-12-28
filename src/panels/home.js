@@ -287,9 +287,10 @@ export class HomePanels {
     const apList = this._apList(r), apIds = new Set(apList.map(a => a.f?.idx)), aps = apList.map(a => [a.main, this._apRow(a)]);
     const pieces = FURN.filter(f => f.room === r.id && f.entities?.length && !apIds.has(f.idx));
     const focus = pieces.find(f => f.idx === this._fsel);
-    const carVal = (f, id) => (f.type === 'car' ? (this.carParked(id, f.parked_state) ? { val: tr('Parked'), on: true, icon: 'mdi:car' } : { val: tr('Away'), icon: 'mdi:car-off' }) : {});
+    const carVal = (f, id) => (f.type === 'car' && id === f.entities[0] ? (this.carParked(id, f.parked_state) ? { val: tr('Parked'), on: true, icon: 'mdi:car' } : { val: tr('Away'), icon: 'mdi:car-off' }) : {});
     const piece = (f, ids, cls = '') => `<div class="fgrp ${cls}"><div class="fhd">${ic(furnIcon(f))}<span>${esc(furnName(f))}</span></div>${ids.map(id => this._entRow(id, { name: r.names?.[id], ...carVal(f, id) })).join('')}</div>`;
-    const furn = pieces.filter(f => f !== focus).map(f => [f, f.entities.filter(id => !shown.has(id))]).filter(([, ids]) => ids.length).map(([f, ids]) => [null, piece(f, ids)]); // a piece's group keeps its place
+    // an entity of several pieces (one thermostat for two heated floors) is listed once
+    const once = new Set(focus?.entities || []), furn = pieces.filter(f => f !== focus).map(f => [f, f.entities.filter(id => !shown.has(id) && !once.has(id) && once.add(id))]).filter(([, ids]) => ids.length).map(([f, ids]) => [null, piece(f, ids)]); // a piece's group keeps its place
     const inFurn = new Set([...pieces, ...apList.map(a => a.f).filter(Boolean)].flatMap(f => f.entities));
     // the rest: sensors (people counts, illuminance, power…) go with the room's other sensors, everything else under Other
     const rest = (r.entities || []).filter(e => !shown.has(e.id) && !inFurn.has(e.id)), isSensor = e => /^(binary_)?sensor\./.test(e.id);
