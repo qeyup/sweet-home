@@ -10,7 +10,7 @@ import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildFloorHeat, buildRadiator, tendHeat, heatOfAll } from './heatart.js';
 import { facadeMaterial, metreUV } from './facade.js';
 import { buildBelow, showBelow } from './floorsbelow.js';
-import { buildCamera, buildThermo, buildCarLive, buildCable, syncSensor, sensorSig, tendSensor, follow } from './sensorart.js';
+import { turnOf, buildCamera, buildThermo, buildCarLive, buildCable, syncSensor, sensorSig, tendSensor, follow } from './sensorart.js';
 import { buildRoof, roofEdge, tendRoof } from './roofart.js';
 import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
 // a device set to show less movement: the flames stand still
@@ -1277,8 +1277,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             break;
           }
           case 'camera': { // a security camera (sensorart.js): the floor before it glows on motion; who it sees stands there
-            const [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), S = buildCamera(T, f, N(f.y, 1.25), N(f.reach, 2.6));
-            S.g.position.set(gx, 0, gz); S.g.rotation.y = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[f.facing || 's'] ?? 0; this._at().add(S.g);
+            const wall = turnOf(f.facing || 's') ?? 0, [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), S = buildCamera(T, f, N(f.y, 1.25), N(f.reach, 2.6), (turnOf(f.aim) ?? wall) - wall);
+            S.g.position.set(gx, 0, gz); S.g.rotation.y = wall; this._at().add(S.g);
             for (const m of S.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
             S.rl = f.level ?? 0; this.sens.push(S); break;
           }
@@ -2200,8 +2200,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (!P.el) continue;
       const car = P.f.type === 'car', parked = car && c.carParked(ids0(P), P.f.parked_state);
       const ids = P.f.entities, act = car ? parked : ids.some(id => c.on(id) || (id.startsWith('climate.') && c.climOn(id))), na = ids.every(id => BAD.includes(c.v(id) ?? ''));
-      const big = act || this.sel === P.f.room || this.hoverF === P.idx;
-      const st = c.s(ids[0]), icon = P.f.icon || (car ? (parked ? 'mdi:car' : 'mdi:car-off') : st ? st.attributes.icon || domIcon(ids[0].split('.')[0], st.state, st.attributes) : furnIcon(P.f));
+      const cam = P.f.type === 'camera' && !!c.cameraOf(P.f), big = act || cam || this.sel === P.f.room || this.hoverF === P.idx; // a camera with a picture to show: always its icon
+      const st = c.s(ids[0]), icon = P.f.icon || (cam ? 'mdi:cctv' : null) || (car ? (parked ? 'mdi:car' : 'mdi:car-off') : st ? st.attributes.icon || domIcon(ids[0].split('.')[0], st.state, st.attributes) : furnIcon(P.f));
       const lc = act && !car ? lightsCss(ids.filter(id => id.startsWith('light.')).map(id => c.s(id))) : null; // a lamp's badge in its light's colour
       const sig = [act, na, big, icon, lc].join('|');
       if (P.el._sig !== sig) { P.el._sig = sig; P.el.className = `fb ${act ? 'on' : ''} ${na ? 'na' : ''} ${big ? 'big' : ''} ${lc ? 'tint' : ''}`; if (lc) P.el.style.setProperty('--lc', lc); else P.el.style.removeProperty('--lc'); P.el.innerHTML = big ? ic(icon) : ''; }

@@ -3,6 +3,7 @@
  * MIT licence. Use: `type: custom:sweet-home-card` (best in a panel view). Configure it in the card editor or YAML;
  * without any configuration the house is built from your Home Assistant areas.
  */
+import { cameraOf } from './sensorart.js';
 import { THREE_LIB } from './three.js'; // the parts of three.js the scene uses
 import INTER from './fonts/inter-latin-wght-normal.woff2'; // Inter (SIL Open Font License 1.1, see src/fonts/OFL-Inter.txt)
 import INTER_TR from './fonts/inter-turkish-wght-normal.woff2'; // …and its Turkish letters (Ğ ğ İ Ş ş), cut out of Inter's latin-ext file
@@ -422,6 +423,7 @@ export class SweetHomeCard extends HTMLElement {
         <section class="stage card">
           <div class="stage-top">
             <div class="title"${this._config?.kiosk ? ' data-lp="kiosk"' : ''}>${ic('mdi:home-modern')}<div><b>${esc(MODEL.title)}</b><span>${this._config?.hint === false ? tr('Live 3D view') : tr('Live 3D view · tap a room')}</span></div></div>
+            ${this._solo ? `<label class="flsel" id="flsel" hidden>${ic('mdi:layers-outline')}<select data-flsel aria-label="${tr('Floors')}"></select>${ic('mdi:chevron-down')}</label>` : ''}
             ${this._config?.move_buttons ?? this._solo ? `<div class="seg navb" id="navb">
               <button data-act="nav" data-nav="turn" title="${tr('Drag turns the view')}" aria-label="${tr('Drag turns the view')}" aria-pressed="${!this._navPan}" class="${this._navPan ? '' : 'on'}">${ic('mdi:rotate-orbit')}</button>
               <button data-act="nav" data-nav="pan" title="${tr('Drag moves the view')}" aria-label="${tr('Drag moves the view')}" aria-pressed="${!!this._navPan}" class="${this._navPan ? 'on' : ''}">${ic('mdi:cursor-move')}</button>
@@ -499,6 +501,7 @@ export class SweetHomeCard extends HTMLElement {
     this.shadowRoot.addEventListener('error', e => { if (e.target?.tagName === 'IMG' && e.target.closest('.jfimg')) e.target.remove(); }, true);
     this.shadowRoot.addEventListener('input', e => { if (e.target.matches?.('input[type=range],input[type=color]')) this._dragging = e.target; this._onSlide(e, false); });
     this.shadowRoot.addEventListener('change', e => { if (e.target.matches?.('[data-rename]')) { this._rename(e.target.dataset.rename, e.target.value); return; } });
+    this.shadowRoot.addEventListener('change', e => { if (e.target.matches?.('[data-flsel]')) { this.haptic('selection'); this._setLevel(Number(e.target.value)); e.target.blur(); } }); // the floor drop-down
     // the Zigbee sheet's area and sort pickers
     this.shadowRoot.addEventListener('change', e => { const k = e.target.dataset?.zbsel; if (k && this._zbF) { this._zbF[k] = e.target.value; this._zbF.open = null; this._renderInfo(); } });
     this.shadowRoot.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-rename]')) e.target.blur(); });
@@ -1399,9 +1402,14 @@ export class SweetHomeCard extends HTMLElement {
   // floor buttons on the 3D view (only with more than one floor)
   _renderLevels() {
     const el = this.$?.('lvls'), L = MODEL?.levels || []; if (!el) return;
+    const menu = this.$('flsel'), label = l => (l.name.startsWith('Floor ') ? tr('Floor {0}', l.level) : tr(l.name)); // the same as a drop-down in the bar (styles: [flmenu])
+    if (menu) {
+      menu.hidden = L.length < 2 || !!this._focus; const sel = menu.querySelector('select'), html = [...L].reverse().map(l => `<option value="${l.level}">${esc(label(l))}</option>`).join('');
+      if (sel._html !== html) { sel._html = html; sel.innerHTML = html; } sel.value = String(this._level);
+    }
     if (L.length < 2 || this._focus) { el.innerHTML = ''; el.style.display = 'none'; return; } // one room: no floor buttons
     el.style.display = '';
-    el.innerHTML = [...L].reverse().map(l => `<button data-act="level" data-level="${l.level}" role="tab" aria-selected="${l.level === this._level}" class="${l.level === this._level ? 'on' : ''}" title="${esc(tr(l.name, l.level))}">${l.icon ? ic(l.icon) : ''}<span>${esc(l.name.startsWith('Floor ') ? tr('Floor {0}', l.level) : tr(l.name))}</span></button>`).join('');
+    el.innerHTML = [...L].reverse().map(l => `<button data-act="level" data-level="${l.level}" role="tab" aria-selected="${l.level === this._level}" class="${l.level === this._level ? 'on' : ''}" title="${esc(tr(l.name, l.level))}">${l.icon ? ic(l.icon) : ''}<span>${esc(label(l))}</span></button>`).join('');
   }
   // where the 3D view starts: My view (saved with 📷 → Save what I see: this device's own, else its kind's; panels/startview.js),
   // else Look → per device type, else automatic (3D on a PC, the floor plan on phones and tablets)
@@ -1473,6 +1481,7 @@ export class SweetHomeCard extends HTMLElement {
   }
 
   // a tap on a furniture piece that has entities: open its room with the piece at the top of the popup
+  cameraOf(f) { return cameraOf(f, this._hass?.states || {}, this._hass?.entities || {}); }
   _selectFurn(idx) {
     const f = FURN[idx]; if (!f || !f.entities?.length) return;
     // a TV linked to one of the Media card's TVs: the Media tab opens on that TV (the room panel stays for the 3D-only card,
@@ -1481,6 +1490,7 @@ export class SweetHomeCard extends HTMLElement {
       const id = f.entities.find(e => (E.media.tvs || []).some(x => x.id === e));
       if (id) { this._tvPick(id, false); if (!this.constructor.SOLO && !this._secOff('media') && this._tabList().some(x => x[0] === 'media')) { this._setTab('media'); this._goCard('media'); return; } }
     }
+    if (f.type === 'camera') { const id = this.cameraOf(f); if (id) { this.more(id); return; } } // a camera: Home Assistant's own window with its live picture
     if (this._apPiece(f)) { this._openInfo('ap:' + idx); return; } // an appliance: its own card
     if (!f.room || !ROOM[f.room]) { this.more(f.entities[0]); return; }
     this._fsel = idx;
@@ -1606,7 +1616,7 @@ export class SweetHome3DCard extends SweetHomeCard {
   disconnectedCallback() { super.disconnectedCallback?.(); if (this._fillH) window.removeEventListener('resize', this._fillH); }
   _fill() {
     const F = this._config?.fill_screen, on = (F === true || (F !== false && this._layout === 'panel')) && this.isConnected && !this._previewProp && this._layout !== 'grid';
-    this.toggleAttribute('fill', on); this.toggleAttribute('bare', on && this._config?.show_title !== true); if (!on) { this.style.removeProperty('--fill-h'); return; }
+    this.toggleAttribute('fill', on); this.toggleAttribute('bare', on && this._config?.show_title !== true); this.toggleAttribute('flmenu', this._config?.floor_menu ?? this.hasAttribute('bare')); if (!on) { this.style.removeProperty('--fill-h'); return; }
     let under = 0; // the space Home Assistant keeps free under the card (a phone's gesture bar, a bottom tab bar)
     for (let n = this; n; n = n.assignedSlot || n.parentElement || n.getRootNode()?.host) { const s = getComputedStyle(n), px = v => parseFloat(v) || 0; under += px(s.marginBottom) + (n === this ? 0 : px(s.paddingBottom) + px(s.borderBottomWidth)); }
     const top = this.getBoundingClientRect().top + (document.scrollingElement?.scrollTop || 0), h = Math.max(280, Math.floor(window.innerHeight - top - under)), set = v => { if (this.style.getPropertyValue('--fill-h') !== v) this.style.setProperty('--fill-h', v); };

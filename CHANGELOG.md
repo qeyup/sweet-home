@@ -21,6 +21,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - Sweet Home 3D: in a Panel view it fills the window, with nothing to scroll (`fill_screen`).
 - 3D view: sensors as objects. Security cameras whose view lights up on motion, with the person, dog or cat they detect; wall thermometers and thermostats with their reading; a car whose doors, windows, boot, bonnet and sunroof open, with the cable to its charger.
 - Sweet Home 3D filling the window: no title, and all its buttons in one row (`show_title: true` brings the title back).
+- 3D view: a tap on a security camera opens its live picture, and `aim` and `fov` set where it looks.
+- Sweet Home 3D filling the window: the floors are a drop-down in the bar (`floor_menu`).
 - 3D view: buttons to choose whether dragging turns or moves the house, and to zoom (`move_buttons`).
 - 3D view: the car as an SUV (`style: suv`).
 - 3D view: skylights on the north side no longer go missing when YAML reads `side: n` as "no".

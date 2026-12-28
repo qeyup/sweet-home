@@ -3694,6 +3694,9 @@ try {
     card._three.view('top'); out.top = at() && card._three.goal.phi < 0.1; card._three.view('reset'); out.reset = at();
     await zoom('kitchen'); out.byArea = card._focus === 'kitchen' && card._three.level === 0;
     await zoom('nowhere'); out.unknown = card._focus === null && R.getElementById('lvls').style.display !== 'none';
+    card.setConfig({ ...cfg0, floor_menu: true }); await settle(); { const m = R.getElementById('flsel'), q = m.querySelector('select'), seen = e => getComputedStyle(e).display !== 'none'; // the floors as a drop-down
+      out.menu = seen(m) && !seen(R.getElementById('lvls')) && q.options.length === card._model.levels.length; q.value = '1'; q.dispatchEvent(new Event('change', { bubbles: true })); await settle(); out.picked = card._level === 1;
+      card._setLevel(0); out.follows = q.value === '0'; }
     card.setConfig(cfg0); await settle(); out.cleared = card._focus === null;
     editor._step = 'look'; editor._render(); await wait(30);
     const sel = editor.querySelector('ha-form select[name=room]'), opts = sel ? [...sel.options].map(o => o.value) : [];

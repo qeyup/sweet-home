@@ -15,6 +15,16 @@ export function cameraRoles(f) {
   const ids = arr(f.entities), of = (k, re) => (f[k] === false ? [] : f[k] != null ? arr(f[k]) : ids.filter(id => re.test(id.split('.')[1] || '')));
   return { person: of('person', /(^|_)(person|persona|people|human)(_|$)/), dog: of('dog', /(^|_)(dog|perro)(_|$)/), cat: of('cat', /(^|_)(cat|gato)(_|$)/), motion: of('motion', /(^|_)(motion|movimiento)(_|$)/) };
 }
+// the camera entity of a camera piece: `camera`, one among its entities, else found from its sensors: `camera.patio` for
+// `binary_sensor.patio_motion`, `binary_sensor.patio_person_occupancy`…, or the only camera on their device
+export function cameraOf(f, states, ents = {}) {
+  const ids = arr(f.entities), given = [...arr(f.camera), ...ids].find(id => String(id).startsWith('camera.')); if (given) return states[given] ? given : null;
+  const own = ids.filter(id => !id.startsWith('camera.')).map(id => id.split('.')[1] || ''), cams = Object.keys(states).filter(id => id.startsWith('camera.')); if (!own.length) return null;
+  const named = cams.filter(c => own.every(o => o === c.slice(7) || o.startsWith(c.slice(7) + '_'))).sort((a, b) => b.length - a.length); if (named.length) return named[0];
+  const devs = new Set(ids.map(id => ents[id]?.device_id).filter(Boolean)), near = cams.filter(c => devs.has(ents[c]?.device_id)); return near.length === 1 ? near[0] : null;
+}
+// which way it points: a side (n / e / s / w) or degrees like a compass (0 north, 90 east) → the turn from +z, or null
+export const turnOf = v => { const k = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[v]; return k ?? (isNum(v) ? Math.PI - Number(v) * Math.PI / 180 : null); };
 export const anyOn = (ids, s) => (ids.some(id => on(s(id))) ? 1 : 0);
 // what a thermometer shows: { t, unit, h, heat (2 heating, 1 switched on, 0), bad }. A thermostat gives its current temperature
 export function reading(ids, s) {
@@ -70,17 +80,17 @@ function figure(T, kind) {
   return { g, kind, move, a: 0, t: 0 };
 }
 
-// a camera on its wall, looking to +z; `reach`: how far it sees. The floor in front of it glows while it sees motion
-export function buildCamera(T, f, y, reach) {
-  const g = new T.Group(), white = new T.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 }), black = new T.MeshStandardMaterial({ color: DARK, roughness: 0.15, metalness: 0.3 });
+// a camera on its wall, looking to +z (`turn`: its head turned from there); `reach`: how far it sees, `fov`: how wide, in degrees. The floor in front of it glows while it sees motion
+export function buildCamera(T, f, y, reach, turn = 0) {
+  const g = new T.Group(), head = new T.Group(), white = new T.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 }), black = new T.MeshStandardMaterial({ color: DARK, roughness: 0.15, metalness: 0.3 });
   const led = new T.MeshStandardMaterial({ color: 0x1f2937, emissive: 0xef4444, emissiveIntensity: 0.1 }), meshes = [];
-  const add = (geo, mat, x, yy, z, rx = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, yy, z); m.rotation.x = rx; m.castShadow = true; g.add(m); meshes.push(m); return m; };
-  add(new T.BoxGeometry(0.13, 0.13, 0.03), white, 0, y, 0.015); add(new T.CylinderGeometry(0.022, 0.022, 0.12, 10), white, 0, y, 0.07, Math.PI / 2);
+  const add = (geo, mat, x, yy, z, rx = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, yy, z); m.rotation.x = rx; m.castShadow = true; (at || g).add(m); meshes.push(m); return m; }; let at = null; head.rotation.y = turn; g.add(head);
+  add(new T.BoxGeometry(0.13, 0.13, 0.03), white, 0, y, 0.015); add(new T.CylinderGeometry(0.022, 0.022, 0.12, 10), white, 0, y, 0.07, Math.PI / 2); at = head;
   const tilt = 1.32; add(new T.CylinderGeometry(0.075, 0.075, 0.24, 22), white, 0, y - 0.02, 0.2, tilt); add(new T.CylinderGeometry(0.062, 0.062, 0.02, 22), black, 0, y - 0.053, 0.322, tilt);
   add(new T.SphereGeometry(0.02, 10, 8), led, 0.045, y + 0.02, 0.31);
-  const half = 0.62, beam = new T.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide });
-  const fan = new T.Mesh(new T.CircleGeometry(reach, 40, -Math.PI / 2 - half, half * 2), beam); fan.rotation.x = -Math.PI / 2; fan.position.set(0, 0.03, 0.15); fan.visible = false; g.add(fan);
-  const figs = {}; for (const [k, x, z] of [['person', 0, 0.62], ['dog', 0.62, 0.7], ['cat', -0.6, 0.66]]) { const F = figs[k] = figure(T, k); F.x = x; F.g.position.set(x, 0, z * reach); F.g.rotation.y = k === 'person' ? Math.PI : k === 'dog' ? -2.2 : 2.2; g.add(F.g); }
+  const half = isNum(f.fov) ? Math.min(170, Math.max(10, Number(f.fov))) * Math.PI / 360 : 0.62, near = Math.min(reach, 3.6), beam = new T.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide });
+  const fan = new T.Mesh(new T.CircleGeometry(reach, 40, -Math.PI / 2 - half, half * 2), beam); fan.rotation.x = -Math.PI / 2; fan.position.set(0, 0.03, 0.15); fan.visible = false; head.add(fan);
+  const figs = {}; for (const [k, x, z] of [['person', 0, 0.62], ['dog', 0.62, 0.7], ['cat', -0.6, 0.66]]) { const F = figs[k] = figure(T, k); F.x = x; F.g.position.set(x, 0, z * near); F.g.rotation.y = k === 'person' ? Math.PI : k === 'dog' ? -2.2 : 2.2; head.add(F.g); }
   g.userData.live = true;
   return { kind: 'camera', g, meshes, led, beam, fan, figs, roles: cameraRoles(f), a: 0, t: 0 };
 }
