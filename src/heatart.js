@@ -73,7 +73,7 @@ function pipeGeometry(T, lines, r) {
       const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
       if (i) len += Math.hypot(x - P[i - 1][0], z - P[i - 1][1]);
       for (let k = 0; k <= K; k++) { const w = (k / K) * Math.PI, c = Math.cos(w), s = Math.sin(w); pos.push(x + nx * c * r, s * r, z + nz * c * r); nor.push(nx * c, s, nz * c); uv.push(len / 1.6, k / K); }
-      if (i) for (let k = 0; k < K; k++) { const p = base + (i - 1) * (K + 1) + k, q = p + K + 1; idx.push(p, p + 1, q, p + 1, q + 1, q); }
+      if (i) for (let k = 0; k < K; k++) { const p = base + (i - 1) * (K + 1) + k, q = p + K + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); }
     });
   }
   const g = new T.BufferGeometry();
