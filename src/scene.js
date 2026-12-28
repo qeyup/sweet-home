@@ -1961,7 +1961,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     return { theta: r3(th), phi: r3(g.phi), zoom: r3(g.radius / (f ? f.radius : 27)), ...(framed ? {} : { x: r3(g.target.x), z: r3(g.target.z) }) };
   }
   // the angled view's own angle for the shown floor: under a sloped roof from higher up, so both slopes and their skylights show
-  _homePhi(l = this.level) { const p = this._phi0 ?? 0.92; return !this._startA() && (MODEL.roofs || []).some(R => R.level === l) ? Math.min(p, 0.66) : p; }
+  _homePhi(l = this.level) { const p = this._phi0 ?? 0.92; return !this._startA() && (MODEL.roofs || []).some(R => R.level === l) ? Math.min(p, 0.45) : p; }
   get homePhi() { return this._homePhi(); }
   set homePhi(v) { this._phi0 = v; }
   _home() { // the angled view's framing for the shown floor
