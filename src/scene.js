@@ -10,6 +10,7 @@ import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildFloorHeat, buildRadiator, tendHeat, heatOfAll } from './heatart.js';
 import { facadeMaterial, metreUV } from './facade.js';
 import { buildBelow, showBelow } from './floorsbelow.js';
+import { buildCamera, buildThermo, buildCarLive, buildCable, syncSensor, sensorSig, tendSensor, follow } from './sensorart.js';
 import { buildRoof, roofEdge, tendRoof } from './roofart.js';
 import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
 // a device set to show less movement: the flames stand still
@@ -1037,7 +1038,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const surfMat = (kind, w, d) => { const base = surfTex[kind] ||= this._tex(kind), map = base.clone(), rep = SURF_REP[kind] || 2.5; map.needsUpdate = true; map.repeat.set(w / rep, d / rep); return new T.MeshStandardMaterial({ map, roughness: 0.95 }); };
 
     // pieces from the config (house.furniture / room.furniture, or the automatic set for automatic rooms)
-    this.tvs = []; this.chargers = []; this.lamps = []; this.fans = []; this.markers = []; this.fpieces = []; this.blinds = []; this.vacuums = []; this.cars = []; this.pools = []; this.sprinklers = []; this.washers = []; this.steams = []; this.appls = []; this.fires = []; this.heats = [];
+    this.tvs = []; this.chargers = []; this.lamps = []; this.fans = []; this.markers = []; this.fpieces = []; this.blinds = []; this.vacuums = []; this.cars = []; this.pools = []; this.sprinklers = []; this.washers = []; this.steams = []; this.appls = []; this.fires = []; this.heats = []; this.sens = [];
     const N = (v, d) => (v == null || isNaN(Number(v)) ? d : Number(v));
     const C = (v, d) => toColor(v, d);
     const opt = f => ({ r: N(f.roughness, 0.75), m: N(f.metalness, 0), op: f.opacity != null ? N(f.opacity, 1) : undefined, e: f.emissive, ei: f.emissive ? N(f.emissive_intensity, 0.6) : 0 });
@@ -1275,6 +1276,18 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             this.markers.push({ m, glow: floorGlow(x, z, 0.45, col), entity: f.entities[0] || null, t: 0 });
             break;
           }
+          case 'camera': { // a security camera (sensorart.js): the floor before it glows on motion; who it sees stands there
+            const [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), S = buildCamera(T, f, N(f.y, 1.25), N(f.reach, 2.6));
+            S.g.position.set(gx, 0, gz); S.g.rotation.y = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[f.facing || 's'] ?? 0; this._at().add(S.g);
+            for (const m of S.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
+            S.rl = f.level ?? 0; this.sens.push(S); break;
+          }
+          case 'thermometer': { // a wall thermometer or thermostat with its reading on it (sensorart.js)
+            const fc = f.facing || 's', ew = fc === 'e' || fc === 'w', [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), S = buildThermo(T, N(ew ? f.d : f.w, 0.42), N(f.h, 0.27), N(f.y, 1));
+            S.g.position.set(gx, 0, gz); S.g.rotation.y = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[fc] ?? 0; this._at().add(S.g);
+            for (const m of S.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
+            S.ents = f.entities; S.rl = f.level ?? 0; this.sens.push(S); break;
+          }
           case 'blinds': { // a blind over a window: rolls down as the cover closes (follows its position)
             const x0 = N(f.x0, 0), z0 = N(f.z0, 0), x1 = N(f.x1, 1), z1 = N(f.z1, 0), alongX = Math.abs(x1 - x0) >= Math.abs(z1 - z0);
             const len = alongX ? Math.abs(x1 - x0) : Math.abs(z1 - z0), y0 = N(f.y, 0.75), hh = N(f.h, Math.max(0.3, WALL_H - y0 - 0.04));
@@ -1383,6 +1396,17 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             if (suv) for (const [y, u] of [[0.35, -h2 + 0.03], [0.4, h2 - 0.07]]) part(new T.BoxGeometry(Wd * 0.9, 0.15, 0.08), trim, 0, y, u); // dark bumpers
             part(new T.BoxGeometry(Wd * 0.84, 0.06, 0.06), new T.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xef4444, emissiveIntensity: 0.6 }), 0, suv ? 0.94 : 0.68, h2 - (suv ? 0.05 : 0.03)); // the rear light bar
             part(new T.BoxGeometry(0.44, 0.1, 0.03), M(0xe2e8f0, { r: 0.6 }), 0, suv ? 0.62 : 0.5, h2 - 0.005); // the number plate
+            car.userData.live = true;
+            // what its sensors tell (sensorart.js): doors, windows, boot, bonnet, sunroof, and the cable to its charger
+            if (f.doors || f.windows || f.boot || f.bonnet || f.sunroof || f.plug || f.charging) {
+              const S = { kind: 'car', f, rl: f.level ?? 0, t: 0, parked: () => this.card.carParked(f.entities[0], f.parked_state), parts: buildCarLive(T, car, { L, Wd, belt, top, F0, F1, B0, B1, axle, Ra, low, angle: f.door_angle }, { body, glass }) };
+              if (f.wallbox && (f.plug || f.charging)) {
+                const [qx, qz] = this.w(f.wallbox[0], f.wallbox[1]), sd = f.port_side === 'left' ? -1 : 1, px = sd * (Wd / 2 + 0.03), pz = axle + 0.02, wy = N(f.wallbox[2], 1);
+                const port = [bx + px * Math.cos(ang) + pz * Math.sin(ang), 0.92, bz - px * Math.sin(ang) + pz * Math.cos(ang)], out = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] }[f.wallbox[3]] || (ang % Math.PI ? [0, Math.sign(bz - qz) || 1] : [Math.sign(bx - qx) || 1, 0]);
+                S.cable = buildCable(T, [qx, wy, qz], port, out); this._at().add(S.cable.g);
+              }
+              this.sens.push(S);
+            }
             this.cars.push({ g: car, entity: f.entities[0] || null, state: f.parked_state, t: 1, c: null, slide: 0, dir: [Math.sin(ang), Math.cos(ang)], base: [bx, bz] });
             break;
           }
@@ -2135,6 +2159,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     for (const A of this.appls || []) { A.t = anyRuns(A.ents); A.openT = A.door && A.ents.some(id => doorOpen(id, c.s(id))) ? 1 : 0; }
     for (const F of this.fires || []) F.S = c._fireOf(F.f);
     for (const H of this.heats || []) H.t = heatOfAll(H.ents, id => c.s(id));
+    for (const S of this.sens || []) syncSensor(S, id => c.s(id));
     for (const S of this.steams || []) { if (S.ents) { S.t = anyRuns(S.ents); continue; } const n = c.n(S.entity); S.t = S.entity.startsWith('sensor.') ? (n != null && n > 70 ? 1 : 0) : S.entity.startsWith('water_heater.') ? (['off', 'idle'].includes(c.v(S.entity)) || BAD.includes(c.v(S.entity) ?? '') ? 0 : 1) : runs(S.entity, c.s(S.entity)) ? 1 : 0; }
     for (const tv of this.tvs || []) {
       const st = c.s(tv.entity || E.media.tv);
@@ -2177,7 +2202,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const dv = day.toFixed(2); if (this._dayV !== dv) { this._dayV = dv; this.vp.style.setProperty('--day', dv); }
     // battery: HA pushes state changes all the time; redraw only when something the scene shows changed
     const sg = [Object.values(this.rooms).map(R => [R.litT, R.stripT || 0, R.spotT || 0, R.tvT || 0, R.stripCol ? R.stripCol.getHex() : 0, R.tvCol ? R.tvCol.getHex() : 0, R.motion, R.anyLit, R.temp]),
-      this.lockT, this.phoneT, this.doors.map(D => D.openT), (this.lamps || []).map(L => [L.t, L.col.getHex()]), (this.fans || []).map(F => F.sp), (this.markers || []).map(P => P.t), (this.blinds || []).map(B => B.t), (this.vacuums || []).map(V => V.st), (this.cars || []).map(K => K.t), (this.sprinklers || []).map(S => S.onT), (this.washers || []).map(W => W.on), (this.heats || []).map(H => H.t), (this.steams || []).map(S => S.t), (this.appls || []).map(A => [A.t, A.openT]), (this.fires || []).map(({ S }) => JSON.stringify([S.on, S.h, S.speed, S.bright, S.colors, S.front, S.pilot, S.ember, S.light])), this.hoverF, this.acs.map(A => [A.onT, A.pts.material.color.getHex()]), this.tvOn, (this.tvs || []).map(tv => [tv.vis, tv.pic]), this.stairDots.map(x => x.on), dv, this.mode, this.sel].join();
+      this.lockT, this.phoneT, this.doors.map(D => D.openT), (this.lamps || []).map(L => [L.t, L.col.getHex()]), (this.fans || []).map(F => F.sp), (this.markers || []).map(P => P.t), (this.blinds || []).map(B => B.t), (this.vacuums || []).map(V => V.st), (this.cars || []).map(K => K.t), (this.sprinklers || []).map(S => S.onT), (this.washers || []).map(W => W.on), (this.heats || []).map(H => H.t), (this.sens || []).map(sensorSig), (this.steams || []).map(S => S.t), (this.appls || []).map(A => [A.t, A.openT]), (this.fires || []).map(({ S }) => JSON.stringify([S.on, S.h, S.speed, S.bright, S.colors, S.front, S.pilot, S.ember, S.light])), this.hoverF, this.acs.map(A => [A.onT, A.pts.material.color.getHex()]), this.tvOn, (this.tvs || []).map(tv => [tv.vis, tv.pic]), this.stairDots.map(x => x.on), dv, this.mode, this.sel].join();
     if (sg !== this._syncSig) { this._syncSig = sg; this._dirty = true; }
   }
 
@@ -2430,6 +2455,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (A.pool) A.pool.material.opacity = (A.poolDoor ? A.o : A.a) * 0.5;
     }
     for (const H of this.heats || []) { const r = tendHeat(H, dt, tt, CALM); mv += r.mv; if (r.alive && this._shown(H.rl)) anim = true; } // not for one on another floor
+    for (const S of this.sens || []) { const r = tendSensor(S, dt, tt, CALM); mv += r.mv; if (r.shade) this.renderer.shadowMap.needsUpdate = true; if (r.alive && (this._shown(S.rl) || this._belowOn)) anim = true; }
     for (const F of this.fires || []) { // the flames move and light the room; out, nothing is drawn again
       F.k = 0.45 + 0.55 * (1 - (this.day ?? 0.6)) + (this.mode === 'lights' ? 0.25 : 0);
       const r = tendFire(T, F, F.now ? dt : 0, CALM); mv += r.mv; if (r.alive && this._shown(F.rl)) anim = true; // not for one on another floor
@@ -2442,8 +2468,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const at = K.g.visible ? K.slide : -1; if (K.at != null && K.at !== at) this.renderer.shadowMap.needsUpdate = true; K.at = at; // its shadow goes with it
       const off = K.c ? K.slide : -K.slide; // + behind the car, − in front of it
       K.g.position.x = K.base[0] + K.dir[0] * off; K.g.position.z = K.base[1] + K.dir[1] * off;
-      if (K.twin) { K.twin.visible = K.g.visible; K.twin.position.copy(K.g.position); } // the one drawn under an upper floor
     }
+    if (this._belowOn) for (const [o, k] of this.twins || []) follow(o, k); // the ones drawn under an upper floor
     for (const S of this.sprinklers || []) {
       S.on += (S.onT - S.on) * Math.min(1, dt * 3); S.pts.material.opacity = S.on * 0.85;
       if (S.on > 0.01) {

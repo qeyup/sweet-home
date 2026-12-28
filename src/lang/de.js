@@ -222,6 +222,8 @@ export default {
   'Towel warmer': 'Handtuchwärmer',
   "Radiator": "Heizkörper",
   "Underfloor heating": "Fußbodenheizung",
+  "Security camera": "Überwachungskamera",
+  "Thermometer": "Thermometer",
   "Thermostat, switch or valve (it glows while it heats)": "Thermostat, Schalter oder Ventil (er glüht, während er heizt)",
   "Thermostat, switch or valve (the pipes of the whole room glow while it heats)": "Thermostat, Schalter oder Ventil (die Rohre im ganzen Raum glühen, während geheizt wird)",
   'Dryer': 'Trockner',

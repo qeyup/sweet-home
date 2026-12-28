@@ -20,6 +20,7 @@ import { fireState, fireColors, plainFire } from '../src/fireplace.js';
 import { fireArt } from '../src/fireart.js';
 import { fireList, appliancesIn, readDevice, pieceDevice, pieceLinks, kindOf, nameKind, deviceIndex, toMinutes, keyOf, rolesOf } from '../src/devcard.js';
 import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUnder } from '../src/appliances.js';
+import { cameraRoles, reading, carLive } from '../src/sensorart.js';
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { heatOf, heatOfAll, pipeRuns } from '../src/heatart.js';
@@ -2000,6 +2001,20 @@ test('a suggested kitchen gets its appliances inside the room; an automatic one 
     for (let i = 1; i < floor.length; i++) assert.ok(floor[i][1] - floor[i][2] / 2 >= floor[i - 1][1] + floor[i - 1][2] / 2 - 1e-6, `${floor[i][0]} overlaps ${floor[i - 1][0]} in ${w} m`);
   }
   assert.ok(autoFurnitureConfig({ name: 'Laundry', rects: [[0, 0, 2, 2]] }).some(p => p.type === 'dryer'));
+});
+
+test('sensors as objects: what a camera sees, what a thermometer reads, what is open on a car', () => {
+  const S = o => id => (o[id] === undefined ? undefined : typeof o[id] === 'object' ? o[id] : { state: o[id], attributes: {} });
+  const R = cameraRoles({ entities: ['binary_sensor.patio_motion', 'binary_sensor.patio_person_occupancy', 'binary_sensor.patio_dog_occupancy', 'binary_sensor.patio_cat_occupancy', 'binary_sensor.patio_all_occupancy'], cat: false });
+  assert.deepEqual(R, { person: ['binary_sensor.patio_person_occupancy'], dog: ['binary_sensor.patio_dog_occupancy'], cat: [], motion: ['binary_sensor.patio_motion'] });
+  const T = (state, a = {}) => ({ state, attributes: a });
+  assert.deepEqual(reading(['sensor.t', 'sensor.h'], S({ 'sensor.t': T('17.6', { device_class: 'temperature' }), 'sensor.h': T('48', { device_class: 'humidity' }) })), { t: 17.6, unit: '°', h: 48, heat: 0 });
+  assert.equal(reading(['sensor.t'], S({ 'sensor.t': T('unavailable') })).t, null);
+  for (const [st, act, h] of [['heat', 'heating', 2], ['heat', 'idle', 1], ['heat', undefined, 2], ['off', 'off', 0], ['unknown', undefined, 0]]) assert.equal(reading(['climate.a'], S({ 'climate.a': T(st, { hvac_action: act, current_temperature: 20 }) })).heat, h, st + act);
+  const car = { doors: { front_left: 'binary_sensor.fl' }, windows: { rear_right: 'binary_sensor.w' }, boot: 'binary_sensor.b', plug: 'binary_sensor.p', charging: 'binary_sensor.c' };
+  const r = carLive(car, S({ 'binary_sensor.fl': 'on', 'binary_sensor.w': 'off', 'binary_sensor.b': 'unavailable', 'binary_sensor.p': 'on', 'binary_sensor.c': 'off' }));
+  assert.equal(r.front_left, 1); assert.equal(r.w_rear_right, 0); assert.equal(r.boot, 0); assert.equal(r.rear_left, 0); assert.equal(r.plug, 1);
+  assert.equal(carLive(car, S({ 'binary_sensor.c': 'on' })).plug, 2);
 });
 
 test('furniture list: every piece is in a group, once under All; a room starts on its own group', () => {

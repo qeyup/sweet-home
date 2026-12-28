@@ -66,7 +66,7 @@ export function buildBelow(S, { rooms, walls, doors, furn, height, leans = [] })
     lid(g, l, height - 0.06, [...wells(levels[i + 1]), ...own.map(L => L.box)]);
     for (const L of own) g.add(buildLean(T, L, (x, z) => S.w(x, z), L.tint, wall));
     // the garden as it is drawn on its own floor
-    const copy = o => { const c = o.clone(true); c.traverse(m => { m.raycast = () => {}; if (m.userData.uv) m.geometry = m.geometry.clone(); }); g.add(c); const K = S.cars?.find(k => k.g === o); if (K) K.twin = c; };
+    const copy = o => { const c = o.clone(true); c.traverse(m => { m.raycast = () => {}; if (m.userData.uv) m.geometry = m.geometry.clone(); }); g.add(c); if (o.userData.live) (S.twins ||= []).push([o, c]); };
     for (const r of here) if (r.outdoor) { const R = S.rooms[r.id]; for (const m of R.floors || []) { const c = m.clone(); c.position.y += r.elev || 0; c.raycast = () => {}; g.add(c); } }
     for (const m of S.yard?.[l] || []) copy(m);
     for (const f of furn) if (f.type !== 'floorheat' && here.some(r => r.outdoor && r.id === f.room)) for (const o of S.fmov[f.idx] || []) copy(o);

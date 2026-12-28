@@ -199,6 +199,7 @@ export const FURN_TYPES = { bed: ['Bed', 'mdi:bed'], sofa: ['Sofa', 'mdi:sofa'],
   toilet: ['Toilet', 'mdi:toilet'], sink: ['Sink', 'mdi:faucet'], shower: ['Shower', 'mdi:shower-head'], bathtub: ['Bathtub', 'mdi:bathtub-outline'],
   washer: ['Washing machine', 'mdi:washing-machine'], towel: ['Towel warmer', 'mdi:radiator'],
   radiator: ['Radiator', 'mdi:radiator'], floorheat: ['Underfloor heating', 'mdi:heating-coil'], // heatart.js
+  camera: ['Security camera', 'mdi:cctv'], thermometer: ['Thermometer', 'mdi:thermometer'], // sensorart.js
   // kitchen and laundry appliances (appliances.js)
   fridge: ['Refrigerator', 'mdi:fridge-outline'], freezer: ['Freezer', 'mdi:snowflake'], oven: ['Oven / range', 'mdi:stove'], cooktop: ['Cooktop', 'mdi:gas-burner'],
   hood: ['Extractor hood', 'mdi:fan-chevron-up'], dishwasher: ['Dishwasher', 'mdi:dishwasher'], dryer: ['Dryer', 'mdi:tumble-dryer'], airfryer: ['Air fryer', 'mdi:toaster-oven'],
@@ -1059,6 +1060,7 @@ export function buildModel(cfg = {}, hass) {
     for (const k of ['x', 'x0', 'x1']) if (o[k] != null) o[k] = sx(o[k]);
     for (const k of ['z', 'z0', 'z1']) if (o[k] != null) o[k] = sz(o[k]);
     if (o.type === 'floorheat') o.pipes = pipeList(f.pipes).map(P => P.map(([x, z]) => [sx(x), sz(z)]));
+    if (o.type === 'car' && Array.isArray(f.wallbox)) o.wallbox = [sx(f.wallbox[0]), sz(f.wallbox[1]), ...f.wallbox.slice(2)];
     if (o.from) { o.x0 = sx(o.from[0]); o.z0 = sz(o.from[1]); }
     if (o.to) { o.x1 = sx(o.to[0]); o.z1 = sz(o.to[1]); }
     // centre + size → extents for the extent-based pieces
@@ -1159,7 +1161,7 @@ export function buildModel(cfg = {}, hass) {
   }
   // heating pieces: one with no entity works with its room's climate entity, and a thermostat that runs a radiator or the
   // floor is no air conditioner: its room gets no automatic AC unit
-  for (const f of furniture) if (f.type === 'radiator' || f.type === 'floorheat') {
+  for (const f of furniture) if (['radiator', 'floorheat', 'thermometer'].includes(f.type)) {
     const r = rooms.find(x => x.id === f.room); if (!r) continue;
     if (!furnEntities(f).length && r.climate && !furniture.some(x => x.type === 'ac' && x.room === r.id)) f.entities = [r.climate];
     if (r.climate && furnEntities(f).includes(r.climate)) delete r.ac;
@@ -1644,6 +1646,7 @@ export function movePiece(f, dx, dz) {
   const r2 = v => Math.round(v * 100) / 100, N = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v));
   if (f.from && f.to) { f.from = [r2(f.from[0] + dx), r2(f.from[1] + dz)]; f.to = [r2(f.to[0] + dx), r2(f.to[1] + dz)]; }
   else { f.x = r2(N(f.x, 0) + dx); f.z = r2(N(f.z, 0) + dz); }
+  if (f.type === 'car' && Array.isArray(f.wallbox)) f.wallbox = [r2(f.wallbox[0] + dx), r2(f.wallbox[1] + dz), ...f.wallbox.slice(2)];
   if (f.type === 'floorheat' && f.pipes) f.pipes = pipeList(f.pipes).map(P => P.map(([x, z]) => [r2(x + dx), r2(z + dz)])); // its own pipes move with it
 }
 

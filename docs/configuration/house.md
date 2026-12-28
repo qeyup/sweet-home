@@ -178,6 +178,8 @@ furniture:
 | `towel` | `x z w y facing color entity`: a towel warmer whose rails glow warm while it is on |
 | `radiator` | `x z w d h y facing color entity`: a column radiator that glows, with warm air rising from it, while its thermostat is heating (`hvac_action`) or its switch or valve is on; a thermostat that waits glows faintly |
 | `floorheat` | `entity color` (or `from to` for a part of the room, or `pipes: [[x, z], …]`, the pipes' own way in plan metres, through several rooms if need be): underfloor heating. Its pipes fill the whole room, whatever its shape, and glow and flow while it heats, as for `radiator` |
+| `camera` | `x z y facing reach entities`: a security camera. Give it its binary sensors: the floor in front of it (`reach`, 2.6 m) glows while it sees motion, and a person, a dog or a cat stands there while it detects one. Which sensor is which comes from the ids (`…_person_occupancy`, `…_motion`), or set `person`, `dog`, `cat`, `motion` |
+| `thermometer` | `x z w h y facing entity`: a wall thermometer or thermostat with its reading on it (temperature, and humidity when linked); a thermostat turns orange while it heats |
 | `tree` | `x z size color trunk` |
 | `hedge` | `from to h color` |
 | `pool` | `from to color` |
@@ -206,6 +208,26 @@ furniture:
   - { type: dishwasher, x: 1.3, z: 0.4, facing: s, entity: sensor.dishwasher_power }
   - { type: kettle, x: 0.5, z: 0.4, entity: switch.kettle }
   - { type: fridge, x: 4.2, z: 0.45, facing: s, style: side, w: 0.9, entities: [binary_sensor.fridge_door, sensor.fridge_temperature] }
+```
+
+A `car` can also show its own sensors: what is open on it, and the cable to its charger.
+
+```yaml
+- type: car
+  x: 5
+  z: 2
+  style: suv
+  entity: binary_sensor.car_plugged_in          # the car is there while this is on
+  doors: { front_left: binary_sensor.door_fl, front_right: binary_sensor.door_fr, rear_left: binary_sensor.door_rl, rear_right: binary_sensor.door_rr }
+  windows: { front_left: binary_sensor.window_fl }   # the same four names
+  boot: binary_sensor.trunk
+  bonnet: binary_sensor.hood
+  sunroof: binary_sensor.sunroof
+  plug: binary_sensor.car_plugged_in            # the cable hangs between the charger and the car
+  charging: binary_sensor.car_charging          # the cable glows green
+  wallbox: [7.5, 1, 1, s]                       # where the charger is: x, z, height, the way it faces
+  door_angle: [60, 18]                          # how far the doors open, in degrees (left, right): less next to a wall
+  port_side: right                              # the side of the car with the socket
 ```
 
 ### Fireplaces

@@ -222,6 +222,8 @@ export default {
   'Towel warmer': 'Scaldasalviette',
   "Radiator": "Radiatore",
   "Underfloor heating": "Riscaldamento a pavimento",
+  "Security camera": "Telecamera",
+  "Thermometer": "Termometro",
   "Thermostat, switch or valve (it glows while it heats)": "Termostato, interruttore o valvola (si illumina mentre scalda)",
   "Thermostat, switch or valve (the pipes of the whole room glow while it heats)": "Termostato, interruttore o valvola (i tubi di tutta la stanza si illuminano mentre scalda)",
   'Dryer': 'Asciugatrice',

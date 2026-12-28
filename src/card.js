@@ -314,8 +314,8 @@ export class SweetHomeCard extends HTMLElement {
   carParked(id, want) {
     if (!id) return true;
     const v = String(this.v(id) ?? ''), d = id.split('.')[0];
-    if (BAD.includes(v)) return true;
     if (want != null) return String(want).toLowerCase().split(',').some(w => w.trim() === v.toLowerCase());
+    if (BAD.includes(v)) return true;
     if (d === 'binary_sensor' || d === 'input_boolean' || d === 'switch') return v === 'on';
     if (d === 'device_tracker' || d === 'person') return v === 'home';
     return ['on', 'home', 'parked', 'present', 'occupied', 'detected', 'true', 'yes'].includes(v.toLowerCase()) || (!isNaN(parseFloat(v)) && parseFloat(v) > 0);

@@ -222,6 +222,8 @@ export default {
   'Towel warmer': 'Handdoekverwarmer',
   "Radiator": "Radiator",
   "Underfloor heating": "Vloerverwarming",
+  "Security camera": "Beveiligingscamera",
+  "Thermometer": "Thermometer",
   "Thermostat, switch or valve (it glows while it heats)": "Thermostaat, schakelaar of klep (gloeit tijdens het verwarmen)",
   "Thermostat, switch or valve (the pipes of the whole room glow while it heats)": "Thermostaat, schakelaar of klep (de leidingen in de hele kamer gloeien tijdens het verwarmen)",
   'Dryer': 'Droger',

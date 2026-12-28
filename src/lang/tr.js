@@ -222,6 +222,8 @@ export default {
   'Towel warmer': 'Havlu ısıtıcı',
   "Radiator": "Radyatör",
   "Underfloor heating": "Yerden ısıtma",
+  "Security camera": "Güvenlik kamerası",
+  "Thermometer": "Termometre",
   "Thermostat, switch or valve (it glows while it heats)": "Termostat, anahtar veya vana (ısıtırken parlar)",
   "Thermostat, switch or valve (the pipes of the whole room glow while it heats)": "Termostat, anahtar veya vana (ısıtırken tüm odanın boruları parlar)",
   'Dryer': 'Kurutma makinesi',

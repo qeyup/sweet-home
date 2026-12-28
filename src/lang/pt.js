@@ -222,6 +222,8 @@ export default {
   'Towel warmer': 'Aquecedor de toalhas',
   "Radiator": "Radiador",
   "Underfloor heating": "Piso radiante",
+  "Security camera": "Câmera de segurança",
+  "Thermometer": "Termômetro",
   "Thermostat, switch or valve (it glows while it heats)": "Termostato, interruptor ou válvula (brilha enquanto aquece)",
   "Thermostat, switch or valve (the pipes of the whole room glow while it heats)": "Termostato, interruptor ou válvula (os tubos de toda a divisão brilham enquanto aquece)",
   'Dryer': 'Secadora',
