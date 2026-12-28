@@ -779,8 +779,12 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (low < 0 && !o && (!type || type === 'w' || type === 'win') && sides.some(r => !r || r.outdoor)) add(facade || wallMat, x1, z1, x2, z2, low, -low, t, true, over); // the house's foot, down to the ground
       cur = fade && outer ? [] : null;
       // `garden_walls`: a solid wall instead of an outdoor area's railing, on the sides it names
-      const out = type === 'rail' && inside(mx + nx, mz + nz, lvl ?? 0) ? [-nx, -nz] : [nx, nz], side = Math.abs(out[0]) > Math.abs(out[1]) ? (out[0] < 0 ? 'w' : 'e') : out[1] < 0 ? 'n' : 's';
-      const gw = type === 'rail' && this._beside(x1, z1, x2, z2, lvl).find(r => r?.gardenWalls?.sides.includes(side))?.gardenWalls;
+      let gw = null, gn = null;
+      if (type === 'rail') for (const s of [1, -1]) { // the area on either side of it; `gn`: away from that area
+        const r = ROOMS.find(q => q.gardenWalls && q.level === (lvl ?? 0) && (q.poly ? inPoly(mx + nx * s, mz + nz * s, q.poly) : q.rects.some(([a, b, c, d]) => mx + nx * s > a && mx + nx * s < c && mz + nz * s > b && mz + nz * s < d)));
+        const o = [-nx * s / 0.3, -nz * s / 0.3], side = Math.abs(o[0]) > Math.abs(o[1]) ? (o[0] < 0 ? 'w' : 'e') : o[1] < 0 ? 'n' : 's';
+        if (!gw && r?.gardenWalls.sides.includes(side)) { gw = r.gardenWalls; gn = o; }
+      }
       cut = cutaway && (!type || type === 'w' || type === 'win' || gw) ? [] : null;
       // the facade: a thin skin on the outside of an outer wall
       const inP = facade && outer && inside(mx + nx, mz + nz, lvl ?? 0), skin = facade && outer && (!type || type === 'w' || type === 'win') && inP !== inside(mx - nx, mz - nz, lvl ?? 0)
@@ -837,9 +841,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         this.fadeWalls.push({ meshes: cur, out, op: 1 });
       }
       if (cut?.length) {
-        const inN = inside(mx + nx, mz + nz, lvl ?? 0), n = [inN ? -nx / 0.3 : nx / 0.3, inN ? -nz / 0.3 : nz / 0.3];
+        const inN = inside(mx + nx, mz + nz, lvl ?? 0), n = gn || [inN ? -nx / 0.3 : nx / 0.3, inN ? -nz / 0.3 : nz / 0.3];
         const top = Math.max(...cut.filter(m => !m.userData.cap).map(m => m.userData.y0 + m.userData.h));
-        this.cutWalls.push({ meshes: cut, n, outer, top, f: 0 });
+        this.cutWalls.push({ meshes: cut, n, outer: outer || !!gn, top, f: 0 });
       }
     }
     cur = null; cut = null; yard = null;
@@ -1319,7 +1323,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             break;
           }
           case 'car': { // a parked car in its painted bay; with a sensor it is there only while the car is parked
-            const x = N(f.x, 0), z = N(f.z, 0), L = N(f.length, 4.3), Wd = N(f.width, 1.8), face = f.facing || 'n';
+            const suv = f.style === 'suv', x = N(f.x, 0), z = N(f.z, 0), L = N(f.length, suv ? 4.5 : 4.3), Wd = N(f.width, suv ? 1.86 : 1.8), face = f.facing || 'n';
             const ang = { n: 0, w: Math.PI / 2, s: Math.PI, e: -Math.PI / 2 }[face] ?? 0;
             // the bay: painted lines on the floor, always there
             const bay = new T.Group(); const [bx, bz] = this.w(x, z); bay.position.set(bx, 0.012, bz); bay.rotation.y = ang; this._at().add(bay);
@@ -1332,7 +1336,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             const part = (geo, mat, px = 0, py = 0, pz = 0) => { const m = new T.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = true; m.receiveShadow = true; m.userData.room = rm; car.add(m); this.pick.push(m); tag(m); return m; };
             // a side view (along the car, front at the minus end; up) pushed out to `w` wide, its edges rounded by `r`; `taper`: how much
             // narrower it gets from the belt line to the roof
-            const h2 = L / 2, axle = L * 0.31, belt = 0.79, top = 1.27, R0 = 0.33;
+            const h2 = L / 2, axle = L * (suv ? 0.302 : 0.31), belt = suv ? 1.03 : 0.79, top = suv ? 1.64 : 1.27, R0 = suv ? 0.37 : 0.33, Ra = suv ? 0.44 : 0.4, low = suv ? 0.27 : 0.2; // `style: suv`: taller, a long roof and an upright back
             const pushed = (draw, w, r, taper = 0) => {
               const sh = new T.Shape(); draw(sh);
               const g = new T.ExtrudeGeometry(sh, { depth: w - 2 * r, curveSegments: 10, bevelEnabled: r > 0, bevelThickness: r, bevelSize: r, bevelOffset: -r, bevelSegments: 3 });
@@ -1340,31 +1344,45 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
               if (taper) { const q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setX(i, q.getX(i) * (1 - taper * Math.max(0, q.getY(i) - belt) / (top - belt))); g.computeVertexNormals(); }
               return g;
             };
-            const arch = (sh, u) => { const a = Math.asin((R0 - 0.2) / 0.4); sh.absarc(u, R0, 0.4, Math.PI + a, -a, true); };
+            const arch = (sh, u) => { const a = Math.asin((R0 - low) / Ra); sh.absarc(u, R0, Ra, Math.PI + a, -a, true); };
             part(pushed(sh => { // bumper, wheel arches, boot, belt line, bonnet
+              if (suv) {
+                sh.moveTo(-h2 + 0.03, low); arch(sh, -axle); arch(sh, axle); sh.lineTo(h2 - 0.12, low + 0.04);
+                sh.quadraticCurveTo(h2 - 0.01, 0.5, h2 - 0.02, 0.72); sh.lineTo(h2 - 0.1, belt + 0.03); sh.lineTo(-L * 0.2, belt + 0.03);
+                sh.quadraticCurveTo(-h2 + 0.6, belt + 0.02, -h2 + 0.16, belt - 0.05); sh.quadraticCurveTo(-h2 + 0.02, belt - 0.08, -h2, 0.76); sh.closePath(); return;
+              }
               sh.moveTo(-h2 + 0.08, 0.2); arch(sh, -axle); arch(sh, axle); sh.lineTo(h2 - 0.06, 0.24);
               sh.quadraticCurveTo(h2 + 0.02, 0.5, h2 - 0.03, 0.72); sh.quadraticCurveTo(h2 - 0.05, belt + 0.05, h2 - 0.3, belt + 0.05);
               sh.lineTo(-L * 0.2, belt + 0.03); sh.quadraticCurveTo(-h2 + 0.5, belt - 0.01, -h2 + 0.16, 0.66); sh.quadraticCurveTo(-h2 - 0.02, 0.6, -h2, 0.4); sh.closePath();
             }, Wd, 0.06), body);
             // the cabin: a painted shell, with the windscreen and rear window showing through its ends and the side windows through its sides
-            const F0 = -L * 0.215, F1 = -L * 0.05, B1 = L * 0.27, B0 = L * 0.43, slope = (u0, u1, k) => u0 + (u1 - u0) * k, up = k => belt + (top - belt) * k;
+            const F0 = -L * (suv ? 0.235 : 0.215), F1 = -L * (suv ? 0.055 : 0.05), B1 = L * (suv ? 0.385 : 0.27), B0 = L * (suv ? 0.475 : 0.43), slope = (u0, u1, k) => u0 + (u1 - u0) * k, up = k => belt + (top - belt) * k;
             const cabin = (k0, k1, out) => sh => { sh.moveTo(slope(F0, F1, k0) - out, up(k0)); sh.lineTo(slope(F0, F1, k1) - out, up(k1)); sh.lineTo(slope(B0, B1, k1) + out, up(k1)); sh.lineTo(slope(B0, B1, k0) + out, up(k0)); sh.closePath(); };
             const cw = Wd * 0.9;
             part(pushed(cabin(0, 1, 0), cw, 0.05, 0.2), body);
             part(pushed(cabin(0.12, 0.86, 0.012), cw * 0.86, 0, 0.2), glass);
-            for (const [u0, u1] of [[-1, 0.47], [0.53, 2]]) part(pushed(sh => { // front and rear side windows, a pillar between them
+            for (const [u0, u1] of suv ? [[-1, 0.42], [0.45, 0.75], [0.79, 2]] : [[-1, 0.47], [0.53, 2]]) part(pushed(sh => { // front and rear side windows, a pillar between them
               const mid = u => F0 + (B0 - F0) * u, lo = 0.2, hi = 0.82, a0 = slope(F0, F1, lo) + 0.16, a1 = slope(F0, F1, hi) + 0.12, b0 = slope(B0, B1, lo) - 0.2, b1 = slope(B0, B1, hi) - 0.12;
               sh.moveTo(Math.max(a0, mid(u0)), up(lo)); sh.lineTo(Math.max(a1, mid(u0)), up(hi)); sh.lineTo(Math.min(b1, mid(u1)), up(hi)); sh.lineTo(Math.min(b0, mid(u1)), up(lo)); sh.closePath();
             }, cw + 0.016, 0, 0.2), glass);
             for (const sx2 of [-1, 1]) {
-              for (const sz2 of [-1, 1]) for (const [r, w, mat] of [[R0, 0.22, tyre], [0.21, 0.24, rim], [0.07, 0.25, trim]]) part(new T.CylinderGeometry(r, r, w, 24), mat, sx2 * (Wd / 2 - 0.12), R0, sz2 * axle).rotation.z = Math.PI / 2;
+              for (const sz2 of [-1, 1]) for (const [r, w, mat] of [[R0, 0.22, tyre], [suv ? 0.25 : 0.21, 0.24, rim], [0.07, 0.25, trim]]) part(new T.CylinderGeometry(r, r, w, 24), mat, sx2 * (Wd / 2 - 0.12), R0, sz2 * axle).rotation.z = Math.PI / 2;
               part(new T.BoxGeometry(0.17, 0.1, 0.1), body, sx2 * (Wd / 2 + 0.03), belt + 0.09, F0 + 0.16); // mirrors
-              part(new T.BoxGeometry(0.04, 0.09, axle * 2 - 0.86), trim, sx2 * (Wd / 2 - 0.015), 0.25, 0); // sills
-              part(new T.BoxGeometry(0.42, 0.07, 0.1), new T.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xfff7d6, emissiveIntensity: 0.5 }), sx2 * Wd * 0.31, 0.58, -h2 + 0.05);
+              part(new T.BoxGeometry(0.04, suv ? 0.17 : 0.09, axle * 2 - Ra * 2 - 0.06), trim, sx2 * (Wd / 2 - 0.015), suv ? 0.35 : 0.25, 0); // sills
+              const lamp = new T.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xfff7d6, emissiveIntensity: 0.5 });
+              if (!suv) part(new T.BoxGeometry(0.42, 0.07, 0.1), lamp, sx2 * Wd * 0.31, 0.58, -h2 + 0.05);
+              else {
+                for (let i = 0; i < 4; i++) part(new T.BoxGeometry(0.1, 0.07, 0.05), lamp, sx2 * (Wd * 0.23 + i * 0.125), 0.72 + i * 0.022, -h2 - 0.022); // the lights set into the grille, in a rising row
+                part(new T.BoxGeometry(0.16, 0.12, 0.05), lamp, sx2 * Wd * 0.4, 0.52, -h2 - 0.005); // the headlamp below them
+                part(new T.BoxGeometry(0.04, 0.04, L * 0.38), rim, sx2 * Wd * 0.33, top + 0.045, L * 0.16); // roof rails
+                for (const q of [-1, 1]) { const sh = new T.Shape(); sh.absarc(q * axle, R0, Ra + 0.075, Math.PI + 0.12, -0.12, true); sh.absarc(q * axle, R0, Ra - 0.02, -0.12, Math.PI + 0.12, false); sh.closePath(); const g = new T.ExtrudeGeometry(sh, { depth: 0.05, curveSegments: 12, bevelEnabled: false }); g.rotateY(-Math.PI / 2); part(g, trim, sx2 * (Wd / 2 - 0.005) + 0.025, 0, 0); } // dark wheel arches
+                for (const y of [0.62, 0.7]) part(new T.BoxGeometry(0.07, 0.16, 0.05), new T.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xef4444, emissiveIntensity: 0.6 }), sx2 * (Wd * (y < 0.65 ? 0.36 : 0.44)), 0.84, h2 - 0.035); // the claws of the rear lights
+              }
             }
-            part(new T.BoxGeometry(Wd * 0.6, 0.13, 0.06), trim, 0, 0.37, -h2 + 0.02); // the air intake
-            part(new T.BoxGeometry(Wd * 0.84, 0.06, 0.06), new T.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xef4444, emissiveIntensity: 0.6 }), 0, 0.68, h2 - 0.03); // the rear light bar
-            part(new T.BoxGeometry(0.44, 0.1, 0.03), M(0xe2e8f0, { r: 0.6 }), 0, 0.5, h2 - 0.005); // the number plate
+            part(new T.BoxGeometry(Wd * (suv ? 0.8 : 0.6), suv ? 0.3 : 0.13, 0.06), trim, 0, suv ? 0.62 : 0.37, -h2 + (suv ? 0.012 : 0.02)); // the air intake
+            if (suv) for (const [y, u] of [[0.35, -h2 + 0.03], [0.4, h2 - 0.07]]) part(new T.BoxGeometry(Wd * 0.9, 0.15, 0.08), trim, 0, y, u); // dark bumpers
+            part(new T.BoxGeometry(Wd * 0.84, 0.06, 0.06), new T.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xef4444, emissiveIntensity: 0.6 }), 0, suv ? 0.94 : 0.68, h2 - (suv ? 0.05 : 0.03)); // the rear light bar
+            part(new T.BoxGeometry(0.44, 0.1, 0.03), M(0xe2e8f0, { r: 0.6 }), 0, suv ? 0.62 : 0.5, h2 - 0.005); // the number plate
             this.cars.push({ g: car, entity: f.entities[0] || null, state: f.parked_state, t: 1, c: null, slide: 0, dir: [Math.sin(ang), Math.cos(ang)], base: [bx, bz] });
             break;
           }
