@@ -20,6 +20,7 @@ import { fireState, fireColors, plainFire } from '../src/fireplace.js';
 import { fireArt } from '../src/fireart.js';
 import { fireList, appliancesIn, readDevice, pieceDevice, pieceLinks, kindOf, nameKind, deviceIndex, toMinutes, keyOf, rolesOf } from '../src/devcard.js';
 import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUnder } from '../src/appliances.js';
+import { streamPaths } from '../src/camlive.js';
 import { cameraRoles, cameraOf, turnOf, reading, carLive } from '../src/sensorart.js';
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
@@ -2011,6 +2012,7 @@ test('sensors as objects: what a camera sees, what a thermometer reads, what is 
   assert.equal(cameraOf({ entities: B }, C('camera.patio', 'camera.patio_person', 'camera.pat')), 'camera.patio');
   assert.equal(cameraOf({ entities: [...B, 'camera.x'] }, C('camera.patio', 'camera.x')), 'camera.x'); assert.equal(cameraOf({ entities: B, camera: 'camera.gone' }, C('camera.patio')), null);
   assert.equal(cameraOf({ entities: B }, C('camera.a', 'camera.b'), { [B[0]]: { device_id: 'd' }, 'camera.b': { device_id: 'd' } }), 'camera.b'); assert.equal(cameraOf({ entities: B }, C('camera.a')), null);
+  assert.deepEqual(streamPaths('frigate', 'patio 1'), ['/api/frigate/frigate/mse/api/ws?src=patio%201', '/api/frigate/frigate/go2rtc/ws/api/ws?src=patio%201']);
   assert.ok(Math.abs(turnOf(90) - turnOf('e')) < 1e-9 && Math.abs(turnOf(180)) < 1e-9 && turnOf('x') === null);
   const T = (state, a = {}) => ({ state, attributes: a });
   assert.deepEqual(reading(['sensor.t', 'sensor.h'], S({ 'sensor.t': T('17.6', { device_class: 'temperature' }), 'sensor.h': T('48', { device_class: 'humidity' }) })), { t: 17.6, unit: '°', h: 48, heat: 0 });

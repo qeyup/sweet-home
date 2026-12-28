@@ -4,6 +4,7 @@
  * without any configuration the house is built from your Home Assistant areas.
  */
 import { cameraOf } from './sensorart.js';
+import { openLive, streamPaths } from './camlive.js';
 import { THREE_LIB } from './three.js'; // the parts of three.js the scene uses
 import INTER from './fonts/inter-latin-wght-normal.woff2'; // Inter (SIL Open Font License 1.1, see src/fonts/OFL-Inter.txt)
 import INTER_TR from './fonts/inter-turkish-wght-normal.woff2'; // …and its Turkish letters (Ğ ğ İ Ş ş), cut out of Inter's latin-ext file
@@ -259,7 +260,7 @@ export class SweetHomeCard extends HTMLElement {
     else if (this._gaveAway && this._built) { this._gaveAway = false; this._rebuild(false); } // its 3D view was handed over and is gone: build it again
   }
   disconnectedCallback() {
-    this._kioskOff(); // another view or dashboard: Home Assistant's bars come back
+    this._camWin?.close(); this._kioskOff(); // another view or dashboard: Home Assistant's bars come back
     if (this._edH) window.removeEventListener('sweet-home-editor', this._edH);
     this._three?.hold?.(false);
     if (this._popKey) { window.removeEventListener('keydown', this._popKey); this._popKey = null; }
@@ -1478,6 +1479,15 @@ export class SweetHomeCard extends HTMLElement {
 
   // a tap on a furniture piece that has entities: open its room with the piece at the top of the popup
   cameraOf(f) { return cameraOf(f, this._hass?.states || {}, this._hass?.entities || {}); }
+  // a camera's live picture: with `stream` (one of Frigate's go2rtc streams) in our own window, else in Home Assistant's
+  _openCam(f, id) {
+    const st = this.s(id), a = st?.attributes || {}, h = this._hass;
+    if (!f.stream || !a.client_id || !h?.callWS) { this.more(id); return; }
+    if (this._moreGuard(id)) return; this._camWin?.close();
+    const sign = async p => { const r = await h.callWS({ type: 'auth/sign_path', path: p, expires: 60 }); return new URL(h.hassUrl ? h.hassUrl(r.path) : r.path, location.href).href; };
+    this._camWin = openLive({ title: f.name && f.name !== 'Camera' ? f.name : a.friendly_name || id, poster: a.entity_picture ? (h.hassUrl ? h.hassUrl(a.entity_picture) : a.entity_picture) : null, paths: streamPaths(a.client_id, f.stream), sign, close: tr('Close'), icon: '✕',
+      onFail: () => { this._toast(tr('Full-quality video not available: this is Home Assistant’s own picture'), true, 6000); this.more(id); } });
+  }
   _selectFurn(idx) {
     const f = FURN[idx]; if (!f || !f.entities?.length) return;
     // a TV linked to one of the Media card's TVs: the Media tab opens on that TV (the room panel stays for the 3D-only card,
@@ -1486,7 +1496,7 @@ export class SweetHomeCard extends HTMLElement {
       const id = f.entities.find(e => (E.media.tvs || []).some(x => x.id === e));
       if (id) { this._tvPick(id, false); if (!this.constructor.SOLO && !this._secOff('media') && this._tabList().some(x => x[0] === 'media')) { this._setTab('media'); this._goCard('media'); return; } }
     }
-    if (f.type === 'camera') { const id = this.cameraOf(f); if (id) { this.more(id); return; } } // a camera: Home Assistant's own window with its live picture
+    if (f.type === 'camera') { const id = this.cameraOf(f); if (id) { this._openCam(f, id); return; } } // a camera: Home Assistant's own window with its live picture
     if (this._apPiece(f)) { this._openInfo('ap:' + idx); return; } // an appliance: its own card
     if (!f.room || !ROOM[f.room]) { this.more(f.entities[0]); return; }
     this._fsel = idx;
