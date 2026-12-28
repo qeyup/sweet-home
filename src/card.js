@@ -1482,11 +1482,11 @@ export class SweetHomeCard extends HTMLElement {
   // a camera's live picture: with `stream` (one of Frigate's go2rtc streams) in our own window, else in Home Assistant's
   _openCam(f, id) {
     const st = this.s(id), a = st?.attributes || {}, h = this._hass;
-    if (!f.stream || !a.client_id || !h?.callWS) { this.more(id); return; }
+    if (!f.stream || !h?.callWS) { this.more(id); return; }
     if (this._moreGuard(id)) return; this._camWin?.close();
     const sign = async p => { const r = await h.callWS({ type: 'auth/sign_path', path: p, expires: 60 }); return new URL(h.hassUrl ? h.hassUrl(r.path) : r.path, location.href).href; };
-    this._camWin = openLive({ title: f.name && f.name !== 'Camera' ? f.name : a.friendly_name || id, poster: a.entity_picture ? (h.hassUrl ? h.hassUrl(a.entity_picture) : a.entity_picture) : null, paths: streamPaths(a.client_id, f.stream), sign, close: tr('Close'), icon: '✕',
-      onFail: () => { this._toast(tr('Full-quality video not available: this is Home Assistant’s own picture'), true, 6000); this.more(id); } });
+    this._camWin = openLive({ stream: f.stream, title: f.name && f.name !== 'Camera' ? f.name : a.friendly_name || id, poster: a.entity_picture ? (h.hassUrl ? h.hassUrl(a.entity_picture) : a.entity_picture) : null, paths: streamPaths(a.client_id, f.stream), sign, close: tr('Close'), icon: '✕',
+      failed: tr('This video can’t be opened'), other: () => this.more(id) });
   }
   _selectFurn(idx) {
     const f = FURN[idx]; if (!f || !f.entities?.length) return;

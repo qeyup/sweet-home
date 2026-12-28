@@ -2182,7 +2182,7 @@ export default {
   "If Moonfin asks for a PIN, who's watching or to sign in, answer on the TV: the video starts by itself after that.": 'Se o Moonfin pedir um PIN, quem está assistindo ou para entrar, responda na TV: depois disso o vídeo começa sozinho.',
   'Moonfin could not open the video: install Moonfin 2.5 or newer on {0}': 'O Moonfin não conseguiu abrir o vídeo: instale o Moonfin 2.5 ou mais recente em {0}',
   'Send again': 'Enviar de novo',
-  'Full-quality video not available: this is Home Assistant’s own picture': 'Vídeo em qualidade total indisponível: esta é a imagem do Home Assistant',
+  'This video can’t be opened': 'Não é possível abrir este vídeo',
   'Close': 'Fechar',
   'your TV': 'sua TV',
   'the video': 'o vídeo',
