@@ -50,6 +50,8 @@ Each item of `house.rooms`:
   floor: carpet               # wood, tile, marble, carpet, stone, grass, asphalt (parking), and for gardens patio,
                               # slabs, gravel, bark, soil, decking
   outdoor: false
+  elevation: -0.3             # an outdoor area lower (or higher) than the house's floor, in metres; its furniture stands on it.
+                              # Areas at different heights side by side make steps. rail_elevation: its railing's own height
   walls: false                # no walls or railing of its own (a garden, a lawn, a yard); its neighbours keep theirs
   garage: building            # a garage with walls and a car in it; `open`: a parking space outside, with no walls
   level: 1                    # the floor (default 0, the ground floor)

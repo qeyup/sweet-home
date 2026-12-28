@@ -107,6 +107,13 @@ export class HouseScene {
   hold(v) { v = !!v; if (v === !!this.held) return; this.held = v; if (!v) { this.__dirty = true; this._wake?.(); } }
 
   w(x, z) { return [x - CX, z - CZ]; }
+  // how far floor `l`'s lowest area lies below it (`elevation`): 0, or a height below 0
+  _low(l) { return Math.min(0, ...ROOMS.filter(r => r.level === (l ?? 0)).map(r => r.elev || 0)); }
+  // the areas beside the middle of a line on the plan, one side and the other
+  _beside(x1, z1, x2, z2, l) {
+    const len = Math.hypot(x2 - x1, z2 - z1) || 1, nx = -(z2 - z1) / len * 0.3, nz = (x2 - x1) / len * 0.3, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
+    return [1, -1].map(s => ROOMS.find(r => r.level === (l ?? 0) && (r.poly ? inPoly(mx + s * nx, mz + s * nz, r.poly) : r.rects.some(([a, b, c, d]) => mx + s * nx > a && mx + s * nx < c && mz + s * nz > b && mz + s * nz < d))));
+  }
   // the group of the floor that is being built (`_cl`)
   _at() {
     const l = this._cl ?? 0; let g = this.lv[l];
@@ -178,7 +185,7 @@ export class HouseScene {
     return true;
   }
   setLevel(l) {
-    this.level = l; for (const k in this.lv) this.lv[k].visible = Number(k) === l;
+    this.level = l; this._lowerGround(); for (const k in this.lv) this.lv[k].visible = Number(k) === l;
     this.hover = null; this.hoverF = null; this.renderer.shadowMap.needsUpdate = true; this._dirty = true;
     // each floor framed on its own: switching floors (at the angled view's home, nothing selected) frames the shown one
     if ((this.fitView || this._startA()) && !this.sel && this.vmode !== 'top' && !this._focusR?.() && this._home()) { this.goal.radius = this.baseR; this.goal.target.copy(this.baseT); }
@@ -374,15 +381,20 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     g.globalCompositeOperation = 'destination-out'; g.fillStyle = mask; g.fillRect(0, 0, 512, 512);
     const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
     const m = new T.Mesh(new T.PlaneGeometry(Math.max(64, SPAN * 4), Math.max(64, SPAN * 4)), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
-    m.rotation.x = -Math.PI / 2; m.position.y = -0.25; m.renderOrder = -3; this.scene.add(m);
+    m.rotation.x = -Math.PI / 2; m.position.y = -0.25; m.renderOrder = -3; this.scene.add(m); this.under = [m];
     // base slab: drawn first and without depth, so a stairwell going down below the floor shows through it
     const slab = new T.Mesh(new T.BoxGeometry(PLAN_W + 0.6, 0.5, PLAN_D + 0.6), new T.MeshStandardMaterial({ color: 0x1b2337, roughness: 0.9, depthWrite: false }));
-    slab.position.set(PLAN_W / 2 - CX, -0.27, PLAN_D / 2 - CZ); slab.receiveShadow = true; slab.renderOrder = -2; this.scene.add(slab);
+    slab.position.set(PLAN_W / 2 - CX, -0.27, PLAN_D / 2 - CZ); slab.receiveShadow = true; slab.renderOrder = -2; this.scene.add(slab); this.under.push(slab);
     // shadow catcher
     const sc = new T.Mesh(new T.PlaneGeometry(PLAN_W + 24, PLAN_D + 24), new T.ShadowMaterial({ opacity: 0.35 }));
     sc.material.depthWrite = false; sc.renderOrder = -1;
-    sc.rotation.x = -Math.PI / 2; sc.position.y = -0.02; sc.receiveShadow = true; this.scene.add(sc);
+    sc.rotation.x = -Math.PI / 2; sc.position.y = -0.02; sc.receiveShadow = true; this.scene.add(sc); this.under.push(sc);
+    for (const o of this.under) o.userData.y = o.position.y;
+    this._lowerGround();
   }
+
+  // the ground lies under the lowest area of the shown floor
+  _lowerGround() { for (const o of this.under || []) o.position.y = o.userData.y + this._low(this.level); }
 
   _buildRooms() {
     const T = this.T;
@@ -390,6 +402,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     for (const r of ROOMS) {
       this._cl = r.level;
       const grp = new T.Group(); this._at().add(grp);
+      const elev = r.elev || 0, thick = 0.1 + (r.outdoor ? elev - this._low(r.level) : 0); grp.position.y = elev; // an outdoor area is solid down to the lowest one
       const mats = [];
       let minx = 1e9, minz = 1e9, maxx = -1e9, maxz = -1e9, area = 0, sx = 0, sz = 0;
       const rep = SURF_REP[r.floor] || 2.5;
@@ -399,8 +412,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         for (const [x1, z1, x2, z2] of r.holes || []) { const [a, b] = this.w(x1, z1), [c, d] = this.w(x2, z2); sh.holes.push(new T.Path([new T.Vector2(a, -b), new T.Vector2(c, -b), new T.Vector2(c, -d), new T.Vector2(a, -d)])); }
         texCache[r.floor] = texCache[r.floor] || this._tex(r.floor);
         const map = texCache[r.floor].clone(); map.needsUpdate = true; map.repeat.set(1 / rep, 1 / rep);
-        const mat = floorMat(map), m = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: false }), mat);
-        m.rotation.x = -Math.PI / 2; m.position.y = -0.1; m.receiveShadow = true; m.userData.room = r.id;
+        const mat = floorMat(map), m = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: false }), mat);
+        m.rotation.x = -Math.PI / 2; m.position.y = -thick; m.receiveShadow = true; m.userData.room = r.id;
         grp.add(m); this.pick.push(m); mats.push(mat);
         let a2 = 0; // centroid of the outline
         r.poly.forEach(([x1, z1], i) => { const [x2, z2] = r.poly[(i + 1) % r.poly.length], c = x1 * z2 - x2 * z1; a2 += c; sx += (x1 + x2) * c; sz += (z1 + z2) * c; minx = Math.min(minx, x1); minz = Math.min(minz, z1); maxx = Math.max(maxx, x1); maxz = Math.max(maxz, z1); });
@@ -414,8 +427,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         const mat = floorMat(map);
         const [cx, cz] = this.w((x1 + x2) / 2, (z1 + z2) / 2);
         const yOff = r.id === 'stairs' ? 0 : 0;
-        const m = new T.Mesh(new T.BoxGeometry(w - 0.02, 0.1, d - 0.02), mat);
-        m.position.set(cx, -0.05 + yOff, cz); m.receiveShadow = true; m.userData.room = r.id;
+        const m = new T.Mesh(new T.BoxGeometry(w - 0.02, thick, d - 0.02), mat);
+        m.position.set(cx, -thick / 2 + yOff, cz); m.receiveShadow = true; m.userData.room = r.id;
         grp.add(m); this.pick.push(m); mats.push(mat);
         minx = Math.min(minx, x1); minz = Math.min(minz, z1); maxx = Math.max(maxx, x2); maxz = Math.max(maxz, z2);
         area += w * d; sx += (x1 + x2) / 2 * w * d; sz += (z1 + z2) / 2 * w * d;
@@ -484,6 +497,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       // lamps, hanging lights, spots or strips (a room with no lights keeps it, as before)
       const kinds = (r.lights || []).map(l => r.lightFx?.[l] || 'center');
       if (kinds.length && (r.places?.center || !kinds.includes('center'))) { lamp.visible = false; halo.visible = false; pool.visible = false; }
+      if (!kinds.length && r.outdoor && r.noLabel) lamp.visible = halo.visible = false; // a step or a landing outside: no lamp over it
       if (r.lightFx) this._buildLightFx(this.rooms[r.id]);
     }
   }
@@ -730,6 +744,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const len = Math.hypot(x2 - x1, z2 - z1) || 1, nx = -(z2 - z1) / len * 0.3, nz = (x2 - x1) / len * 0.3, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
       const outer = !o && (!inside(mx + nx, mz + nz, lvl ?? 0) || !inside(mx - nx, mz - nz, lvl ?? 0));
       const t = o ? 0.1 : outer ? 0.22 : 0.12, over = o?.bent ? t * 0.6 : t;
+      const low = this._low(lvl), sides = low < 0 && !o ? this._beside(x1, z1, x2, z2, lvl) : [];
+      const ry = type === 'rail' || type === 'kerb' ? sides.filter(r => r?.outdoor && !r.noWalls).reduce((a, r) => Math.max(a, r.railElev), -Infinity) : 0, base = Number.isFinite(ry) ? ry : 0; // a railing stands on its own area
+      cur = cut = null;
+      if (low < 0 && !o && (!type || type === 'w' || type === 'win') && sides.some(r => !r || r.outdoor)) add(wallMat, x1, z1, x2, z2, low, -low, t, true, over); // the house's foot, down to the ground
       cur = fade && outer ? [] : null;
       cut = cutaway && (!type || type === 'w' || type === 'win') ? [] : null;
       if (type === 'half') { // a low wall (kitchen bar, stair rail): `height`, else about two thirds of the wall
@@ -755,11 +773,11 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         const n = Math.max(1, Math.round(len / 0.16)); // the boards, about 10 cm wide with a 6 cm gap
         for (let i = 0; i < n; i++) add(boardMat, ...at((i + 0.5) * len / n, 0.1), 0.04, h - 0.04, 0.025, false, 0);
       } else if (type === 'rail') {
-        add(wallMat, x1, z1, x2, z2, 0, 0.18, 0.18);
-        add(glassMat, x1, z1, x2, z2, 0.18, 0.72, 0.03, false);
-        add(frameMat, x1, z1, x2, z2, 0.9, 0.05, 0.07, false);
+        add(wallMat, x1, z1, x2, z2, base ? low : 0, (base ? base - low : 0) + 0.18, 0.18);
+        add(glassMat, x1, z1, x2, z2, base + 0.18, 0.72, 0.03, false);
+        add(frameMat, x1, z1, x2, z2, base + 0.9, 0.05, 0.07, false);
       } else if (type === 'kerb') { // around outdoor parking: a low concrete edge
-        add(kerbMat, x1, z1, x2, z2, 0, 0.09, 0.16);
+        add(kerbMat, x1, z1, x2, z2, base, 0.09, 0.16);
       } else if (type === 'win') {
         const sill = Math.min(WALL_H - 0.15, win?.sill ?? 0.75); // each window's own sill (0: down to the floor)
         const top = win?.top != null ? Math.min(WALL_H, Math.max(sill + 0.1, win.top)) : WALL_H; // and its top (a lintel above it)
@@ -1397,6 +1415,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         }
       } catch (err) { console.warn('sweet-home: furniture', f, err); }
       this.fmov[f.idx] = this._at().children.slice(before); curIdx = null;
+      const elev = ROOM[f.room]?.elev; if (elev) for (const o of this.fmov[f.idx]) o.position.y += elev; // it stands on its area's own height
       if (cur && cur.meshes.length) { // where its badge floats: above the middle of the piece
         const bb = new T.Box3(); for (const m of cur.meshes) { m.updateWorldMatrix(true, false); bb.expandByObject(m); }
         const c = bb.getCenter(new T.Vector3());
@@ -1546,7 +1565,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const T = this.T;
     for (const d of DOORS) {
       this._cl = d.level ?? 0;
-      const pivot = new T.Group(); const [px, pz] = this.w(d.x, d.z); pivot.position.set(px, 0, pz);
+      const pivot = new T.Group(); const [px, pz] = this.w(d.x, d.z); pivot.position.set(px, d.gate ? this._beside(d.x, d.z, d.x + d.vx * d.w, d.z + d.vz * d.w, d.level).filter(r => r?.outdoor && !r.noWalls).reduce((a, r) => Math.min(a, r.elev), 0) : 0, pz);
       if (d.axis === 'a') { // on a slanted wall: a base turned along the wall, the leaf swings inside it
         const base = new T.Group(); base.position.copy(pivot.position); base.rotation.y = -Math.atan2(d.vz, d.vx); pivot.position.set(0, 0, 0); base.add(pivot); this._at().add(base);
         const mat = this._doorMat(d, 0.5, 0);
@@ -1853,7 +1872,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const R of list) { const [a, b, c, d] = R.box; x0 = Math.min(x0, a, c); z0 = Math.min(z0, b, d); x1 = Math.max(x1, a, c); z1 = Math.max(z1, b, d); }
     if (!isFinite(x0)) return null;
-    const pts = []; for (const x of [x0, x1]) for (const z of [z0, z1]) for (const y of [0, WALL_H + 0.3]) pts.push(new T.Vector3(x, y, z));
+    const pts = []; for (const x of [x0, x1]) for (const z of [z0, z1]) for (const y of [whole ? 0 : this._low(this.level), WALL_H + 0.3]) pts.push(new T.Vector3(x, y, z));
     if (phi > 0.3 && !whole) for (const R of MODEL.roofs || []) if (R.level === this.level) for (const e of [R.lo, R.hi]) { const [x, z] = R.ridge === 'x' ? this.w(e, R.mid) : this.w(R.mid, e); pts.push(new T.Vector3(x, R.y0 + 0.2, z)); } // the ridge of its roof
     const cam = this.cam.clone(), tgt = new T.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), tv = Math.tan(this.cam.fov * Math.PI / 360), a = this.cam.aspect;
     // where the house may go, in screen units (-1 … 1): clear of the floor buttons on the right (only with several floors)

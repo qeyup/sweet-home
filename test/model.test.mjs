@@ -2202,6 +2202,10 @@ test('underfloor heating along its own pipes: moved with the plan, bad points le
   for (const v of [undefined, 'x', [], [[3, 4]]]) assert.deepEqual(pipes(v).furniture[0].pipes, []);
   const p = { type: 'floorheat', x: 3, z: 4, pipes: [[3, 4], [6, 4]] }; movePiece(p, 1, 0.5); assert.deepEqual(p.pipes, [[[4, 4.5], [7, 4.5]]]);
 });
+test('outdoor areas at their own height, with their railing on it unless it says otherwise', () => {
+  const r = buildModel({ house: { rooms: [{ id: 'a', rects: [[0, 0, 4, 4]] }, { id: 'b', outdoor: true, elevation: -0.3, rects: [[4, 0, 8, 4]] }, { id: 'c', outdoor: true, elevation: '-0.65', rail_elevation: -0.3, rects: [[8, 0, 9, 4]] }] } }, { states: {}, entities: {}, devices: {}, areas: {}, floors: {} }).rooms;
+  assert.deepEqual(r.map(q => [q.elev, q.railElev]), [[0, 0], [-0.3, -0.3], [-0.65, -0.3]]);
+});
 test('stairs with two flights: the landing keeps the room\'s shape, the climb fits the walls', () => {
   assert.deepEqual(clipBox([[0, 1], [1, 0], [2, 1], [2, 5], [0, 5]], [0, 0, 2, 2]).length, 5);
   assert.deepEqual(clipBox([[0, 0], [1, 0], [1, 1], [0, 1]], [2, 2, 3, 3]), []);
