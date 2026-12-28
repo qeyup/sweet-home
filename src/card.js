@@ -422,6 +422,12 @@ export class SweetHomeCard extends HTMLElement {
         <section class="stage card">
           <div class="stage-top">
             <div class="title"${this._config?.kiosk ? ' data-lp="kiosk"' : ''}>${ic('mdi:home-modern')}<div><b>${esc(MODEL.title)}</b><span>${this._config?.hint === false ? tr('Live 3D view') : tr('Live 3D view · tap a room')}</span></div></div>
+            ${this._config?.move_buttons ?? this._solo ? `<div class="seg navb" id="navb">
+              <button data-act="nav" data-nav="turn" title="${tr('Drag turns the view')}" aria-label="${tr('Drag turns the view')}" aria-pressed="${!this._navPan}" class="${this._navPan ? '' : 'on'}">${ic('mdi:rotate-orbit')}</button>
+              <button data-act="nav" data-nav="pan" title="${tr('Drag moves the view')}" aria-label="${tr('Drag moves the view')}" aria-pressed="${!!this._navPan}" class="${this._navPan ? 'on' : ''}">${ic('mdi:cursor-move')}</button>
+              <button data-act="nav" data-nav="in" title="${tr('Zoom in')}" aria-label="${tr('Zoom in')}">${ic('mdi:plus')}</button>
+              <button data-act="nav" data-nav="out" title="${tr('Zoom out')}" aria-label="${tr('Zoom out')}">${ic('mdi:minus')}</button>
+            </div>` : ''}
             ${modeBar}
             <div class="tools">
               <button class="ibtn edit-only svbtn" data-act="startview" title="${tr('Start view')}" aria-label="${tr('Start view')}">${ic('mdi:camera-outline')}</button>
@@ -438,13 +444,6 @@ export class SweetHomeCard extends HTMLElement {
             <div class="legend" id="legend"></div>
             <div class="hint" id="hint" role="note"></div>
             <div class="lvls" id="lvls" role="tablist" aria-label="${tr('Floors')}"></div>
-            ${this._config?.move_buttons ?? this._solo ? `<div class="navb" id="navb">
-              <button data-act="nav" data-nav="turn" title="${tr('Drag turns the view')}" aria-label="${tr('Drag turns the view')}" aria-pressed="${!this._navPan}" class="${this._navPan ? '' : 'on'}">${ic('mdi:rotate-orbit')}</button>
-              <button data-act="nav" data-nav="pan" title="${tr('Drag moves the view')}" aria-label="${tr('Drag moves the view')}" aria-pressed="${!!this._navPan}" class="${this._navPan ? 'on' : ''}">${ic('mdi:cursor-move')}</button>
-              <i></i>
-              <button data-act="nav" data-nav="in" title="${tr('Zoom in')}" aria-label="${tr('Zoom in')}">${ic('mdi:plus')}</button>
-              <button data-act="nav" data-nav="out" title="${tr('Zoom out')}" aria-label="${tr('Zoom out')}">${ic('mdi:minus')}</button>
-            </div>` : ''}
             <div class="loading" id="loading"><div class="spinner"></div><span>${tr('Building your home…')}</span></div>
             ${!this._solo && this._config?.room_backdrop !== false ? '<div class="rback" id="rback" data-act="roomclose"></div>' : ''}
             ${this._solo ? '' : '<aside class="drawer" id="drawer"></aside>'}
@@ -1607,7 +1606,7 @@ export class SweetHome3DCard extends SweetHomeCard {
   disconnectedCallback() { super.disconnectedCallback?.(); if (this._fillH) window.removeEventListener('resize', this._fillH); }
   _fill() {
     const F = this._config?.fill_screen, on = (F === true || (F !== false && this._layout === 'panel')) && this.isConnected && !this._previewProp && this._layout !== 'grid';
-    this.toggleAttribute('fill', on); if (!on) { this.style.removeProperty('--fill-h'); return; }
+    this.toggleAttribute('fill', on); this.toggleAttribute('bare', on && this._config?.show_title !== true); if (!on) { this.style.removeProperty('--fill-h'); return; }
     let under = 0; // the space Home Assistant keeps free under the card (a phone's gesture bar, a bottom tab bar)
     for (let n = this; n; n = n.assignedSlot || n.parentElement || n.getRootNode()?.host) { const s = getComputedStyle(n), px = v => parseFloat(v) || 0; under += px(s.marginBottom) + (n === this ? 0 : px(s.paddingBottom) + px(s.borderBottomWidth)); }
     const top = this.getBoundingClientRect().top + (document.scrollingElement?.scrollTop || 0), h = Math.max(280, Math.floor(window.innerHeight - top - under)), set = v => { if (this.style.getPropertyValue('--fill-h') !== v) this.style.setProperty('--fill-h', v); };

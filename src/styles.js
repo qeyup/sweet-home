@@ -729,12 +729,8 @@ main{scroll-margin-top:84px}
 .lvls{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:4px;padding:4px;border-radius:14px;background:rgba(var(--s1),.72);border:1px solid rgba(var(--ink),.1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:1}
 .lvls button{display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;font-size:12px;font-weight:600;color:var(--mu);min-height:36px}
 .lvls button.on{background:rgba(45,212,191,.2);color:var(--teal)}.lvls ha-icon{--mdc-icon-size:16px}
-.viewport:has(.drawer.open) :is(.lvls,.navb){display:none}
-.navb{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:4px;padding:4px;border-radius:14px;background:rgba(var(--s1),.72);border:1px solid rgba(var(--ink),.1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:2}
-.navb button{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:10px;color:var(--mu)}.navb button.on{background:rgba(45,212,191,.2);color:var(--teal)}.navb ha-icon{--mdc-icon-size:21px}.navb i{height:1px;margin:2px 6px;background:rgba(var(--ink),.14)}
-[dir=rtl] .navb{left:auto;right:12px}
+.viewport:has(.drawer.open) .lvls{display:none}
 .labels [data-act],.labels .lbl,.labels .fb,.labels .blbl,.labels .zbd{touch-action:none} /* a finger that starts on a label turns, moves or zooms the view too */
-@media (pointer:coarse){.navb button{width:44px;height:44px}}
 @media (pointer:coarse){.lvls button{min-height:44px}}
 .hint{position:absolute;left:50%;top:12px;transform:translate(-50%,-8px);max-width:min(460px,calc(100% - 24px));display:none;align-items:center;gap:8px;padding:8px 6px 8px 12px;padding-inline:12px 6px;border-radius:14px;background:rgba(var(--s1),.85);border:1px solid rgba(45,212,191,.45);font-size:12.5px;line-height:1.35;box-shadow:0 10px 30px -10px rgba(0,0,0,.6);z-index:2;opacity:0;transition:opacity .4s,transform .4s}
 .hint.on{display:flex;opacity:1;transform:translate(-50%,0)}.hint>ha-icon{color:var(--teal);flex:none}.hint span{flex:1}.hint .ibtn{flex:none;width:32px;height:32px}
@@ -1124,6 +1120,21 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([solo][fill]){display:block;height:var(--fill-h,calc(100dvh - var(--header-height,56px)));overflow:hidden}
 :host([solo][fill]) .sh-card,:host([solo][fill]) .app.solo{height:100%}
 :host([solo][fill]) .app.solo .viewport{flex:1 1 auto;height:auto;min-height:120px}
+/* a card that fills the window: no title (Home Assistant's bar has it), all its buttons in one row */
+:host([solo][bare]) .stage-top{flex-wrap:nowrap;gap:8px}
+:host([solo][bare]) .stage-top .title{display:none}
+:host([solo][bare]) .stage-top .tools{order:-1}
+:host([solo][bare]) #modeSeg{margin-inline-start:auto}
+@media (max-width:600px){
+  :host([solo][bare]) .stage{padding:6px}
+  :host([solo][bare]) .stage-top{gap:5px;margin-bottom:6px}
+  :host([solo][bare]) .stage-top .tools{flex:3 1 0;min-width:0;gap:3px}
+  :host([solo][bare]) .stage-top .seg{flex:3 1 0;min-width:0;padding:2px;border-radius:12px;margin:0}
+  :host([solo][bare]) .stage-top .navb{flex-grow:4}
+  :host([solo][bare]) .stage-top .seg button,:host([solo][bare]) .stage-top .tools .ibtn{flex:1 1 0;width:auto;min-width:0;height:36px;padding:0;justify-content:center}
+  :host([solo][bare]) .stage-top .tools .ibtn{height:42px}
+  :host([solo][bare]) .stage-top ha-icon{--mdc-icon-size:20px}
+}
 /* Sweet Home 3D sits among other cards, so it follows the dashboard theme like they do. It is drawn inside a real
    ha-card: the theme's card background, corners, border and shadow apply (and card-mod theme rules such as
    card-mod-card: ha-card {...}). Its text, dividers and buttons take the theme's colors; the 3D picture stays dark (like
