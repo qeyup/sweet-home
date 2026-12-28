@@ -1125,27 +1125,17 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([solo][bare]) .stage-top .title{display:none}
 :host([solo][bare]) .stage-top .tools{order:-1}
 :host([solo][bare]) #modeSeg{margin-inline-start:auto}
-/* the floors as a drop-down in the bar */
-.flsel{display:none;align-items:center;position:relative;height:42px;box-sizing:border-box;border-radius:12px;background:var(--panel2);border:1px solid var(--line);color:var(--teal);--mdc-icon-size:18px}
-.flsel>ha-icon{position:absolute;top:50%;transform:translateY(-50%);pointer-events:none;inset-inline-start:9px}.flsel>ha-icon:last-child{inset-inline:auto 6px;color:var(--mu)}
-.flsel select{appearance:none;-webkit-appearance:none;width:100%;height:100%;border:0;border-radius:12px;background:none;font:inherit;font-size:13px;font-weight:600;color:var(--tx);padding:0 28px 0 33px;padding-inline:33px 28px;cursor:pointer;text-overflow:ellipsis}
-.flsel select:focus-visible{outline:2px solid var(--teal)}.flsel option{background:var(--sheet);color:var(--tx)}
-:host([solo][flmenu]) .flsel:not([hidden]){display:inline-flex}:host([solo][flmenu]) .lvls{display:none!important}
+:host([solo]:not([flmenu])) .flbtn{display:none}.flbtn[hidden]{display:none!important}
+:host([solo][flmenu]:not([flopen])) .lvls{display:none!important} /* the floors show with their button in the bar */
 @media (max-width:600px){
   :host([solo][bare]) .stage{padding:6px}
   :host([solo][bare]) .stage-top{gap:5px;margin-bottom:6px}
-  :host([solo][bare]) .stage-top .tools{flex:3 1 0;min-width:0;gap:3px}
+  :host([solo][bare]) .stage-top .tools{flex:4 1 0;min-width:0;gap:3px}
   :host([solo][bare]) .stage-top .seg{flex:3 1 0;min-width:0;padding:2px;border-radius:12px;margin:0}
   :host([solo][bare]) .stage-top .navb{flex-grow:4}
   :host([solo][bare]) .stage-top .seg button,:host([solo][bare]) .stage-top .tools .ibtn{flex:1 1 0;width:auto;min-width:0;height:36px;padding:0;justify-content:center}
   :host([solo][bare]) .stage-top .tools .ibtn{height:42px}
   :host([solo][bare]) .stage-top ha-icon{--mdc-icon-size:20px}
-  :host([solo][bare]) .flsel:not([hidden]){flex:0 1 auto;min-width:0;max-width:34%}
-  :host([solo][bare]) .flsel>ha-icon:first-child{display:none}:host([solo][bare]) .flsel>ha-icon:last-child{--mdc-icon-size:16px;inset-inline-end:3px}
-  :host([solo][bare]) .flsel select{font-size:12px;padding-inline:8px 19px}
-  /* the drop-down takes the room of + and −: two fingers zoom */
-  :host([solo][bare][flmenu]) .flsel:not([hidden])~.navb [data-nav=in],:host([solo][bare][flmenu]) .flsel:not([hidden])~.navb [data-nav=out]{display:none}
-  :host([solo][bare][flmenu]) .flsel:not([hidden])~.navb{flex-grow:2}
 }
 /* Sweet Home 3D sits among other cards, so it follows the dashboard theme like they do. It is drawn inside a real
    ha-card: the theme's card background, corners, border and shadow apply (and card-mod theme rules such as

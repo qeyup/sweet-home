@@ -423,7 +423,6 @@ export class SweetHomeCard extends HTMLElement {
         <section class="stage card">
           <div class="stage-top">
             <div class="title"${this._config?.kiosk ? ' data-lp="kiosk"' : ''}>${ic('mdi:home-modern')}<div><b>${esc(MODEL.title)}</b><span>${this._config?.hint === false ? tr('Live 3D view') : tr('Live 3D view · tap a room')}</span></div></div>
-            ${this._solo ? `<label class="flsel" id="flsel" hidden>${ic('mdi:layers-outline')}<select data-flsel aria-label="${tr('Floors')}"></select>${ic('mdi:chevron-down')}</label>` : ''}
             ${this._config?.move_buttons ?? this._solo ? `<div class="seg navb" id="navb">
               <button data-act="nav" data-nav="turn" title="${tr('Drag turns the view')}" aria-label="${tr('Drag turns the view')}" aria-pressed="${!this._navPan}" class="${this._navPan ? '' : 'on'}">${ic('mdi:rotate-orbit')}</button>
               <button data-act="nav" data-nav="pan" title="${tr('Drag moves the view')}" aria-label="${tr('Drag moves the view')}" aria-pressed="${!!this._navPan}" class="${this._navPan ? 'on' : ''}">${ic('mdi:cursor-move')}</button>
@@ -436,6 +435,7 @@ export class SweetHomeCard extends HTMLElement {
               <button class="ibtn" data-act="view" data-view="top" title="${tr('Top view')}">${ic('mdi:floor-plan')}</button>
               <button class="ibtn" data-act="view" data-view="reset" title="${tr('3D view')}">${ic('mdi:rotate-3d-variant')}</button>
               <button class="ibtn" data-act="spin" id="spinBtn" title="${tr('Auto-rotate')}">${ic('mdi:autorenew')}</button>
+              ${this._solo ? `<button class="ibtn flbtn${this.hasAttribute('flopen') ? ' on' : ''}" data-act="floors" id="flBtn" title="${tr('Floors')}" aria-label="${tr('Floors')}" aria-controls="lvls" aria-expanded="${this.hasAttribute('flopen')}" hidden>${ic('mdi:layers-outline')}</button>` : ''}
               ${this._hass?.user?.is_admin && !MODEL.gltf ? `<button class="ibtn edit-only ${this._arrange ? 'on' : ''}" data-act="arrange" id="arrBtn" title="${tr('Move furniture')}" aria-label="${tr('Move furniture')}">${ic('mdi:cursor-move')}</button>` : ''}
             </div>
           </div>
@@ -501,7 +501,6 @@ export class SweetHomeCard extends HTMLElement {
     this.shadowRoot.addEventListener('error', e => { if (e.target?.tagName === 'IMG' && e.target.closest('.jfimg')) e.target.remove(); }, true);
     this.shadowRoot.addEventListener('input', e => { if (e.target.matches?.('input[type=range],input[type=color]')) this._dragging = e.target; this._onSlide(e, false); });
     this.shadowRoot.addEventListener('change', e => { if (e.target.matches?.('[data-rename]')) { this._rename(e.target.dataset.rename, e.target.value); return; } });
-    this.shadowRoot.addEventListener('change', e => { if (e.target.matches?.('[data-flsel]')) { this.haptic('selection'); this._setLevel(Number(e.target.value)); e.target.blur(); } }); // the floor drop-down
     // the Zigbee sheet's area and sort pickers
     this.shadowRoot.addEventListener('change', e => { const k = e.target.dataset?.zbsel; if (k && this._zbF) { this._zbF[k] = e.target.value; this._zbF.open = null; this._renderInfo(); } });
     this.shadowRoot.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-rename]')) e.target.blur(); });
@@ -1163,6 +1162,7 @@ export class SweetHomeCard extends HTMLElement {
       case 'press': this.call(id.split('.')[0], 'press', { entity_id: id }); this._toast(tr('Pressed')); break;
       case 'dfold': { const k = t.dataset.k; (this._dOpen ||= new Set()).has(k) ? this._dOpen.delete(k) : this._dOpen.add(k); this._rerender('drawer'); break; }
       case 'hintx': this._hintDone(); break;
+      case 'floors': { const on = this.toggleAttribute('flopen'); t.classList.toggle('on', on); t.setAttribute('aria-expanded', on); break; } // shows / hides the floor buttons
       case 'level': this._setLevel(Number(t.dataset.level)); break;
       case 'arrange': {
         if (!this._editing && !this._arrange) break;
@@ -1402,11 +1402,7 @@ export class SweetHomeCard extends HTMLElement {
   // floor buttons on the 3D view (only with more than one floor)
   _renderLevels() {
     const el = this.$?.('lvls'), L = MODEL?.levels || []; if (!el) return;
-    const menu = this.$('flsel'), label = l => (l.name.startsWith('Floor ') ? tr('Floor {0}', l.level) : tr(l.name)); // the same as a drop-down in the bar (styles: [flmenu])
-    if (menu) {
-      menu.hidden = L.length < 2 || !!this._focus; const sel = menu.querySelector('select'), html = [...L].reverse().map(l => `<option value="${l.level}">${esc(label(l))}</option>`).join('');
-      if (sel._html !== html) { sel._html = html; sel.innerHTML = html; } sel.value = String(this._level);
-    }
+    const label = l => (l.name.startsWith('Floor ') ? tr('Floor {0}', l.level) : tr(l.name)), btn = this.$('flBtn'); if (btn) btn.hidden = L.length < 2 || !!this._focus; // the button that shows and hides them (styles: [flmenu], [flopen])
     if (L.length < 2 || this._focus) { el.innerHTML = ''; el.style.display = 'none'; return; } // one room: no floor buttons
     el.style.display = '';
     el.innerHTML = [...L].reverse().map(l => `<button data-act="level" data-level="${l.level}" role="tab" aria-selected="${l.level === this._level}" class="${l.level === this._level ? 'on' : ''}" title="${esc(tr(l.name, l.level))}">${l.icon ? ic(l.icon) : ''}<span>${esc(label(l))}</span></button>`).join('');
