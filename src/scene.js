@@ -8,6 +8,7 @@ import { outerWalls, bulbsAlong, treeSpot, BULB_COLORS } from './christmas.js';
 import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon, liteGL, lightsCss } from './core.js';
 import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildFloorHeat, buildRadiator, tendHeat, heatOfAll } from './heatart.js';
+import { facadeMaterial, metreUV } from './facade.js';
 import { buildBelow, showBelow } from './floorsbelow.js';
 import { buildRoof, roofEdge, tendRoof } from './roofart.js';
 import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
@@ -186,7 +187,8 @@ export class HouseScene {
     return true;
   }
   setLevel(l) {
-    this.level = l; this._lowerGround(); for (const k in this.lv) this.lv[k].visible = Number(k) === l;
+    const was = this.homePhi; this.level = l; if (this.vmode !== 'top' && !this.sel && Math.abs(this.goal.phi - was) < 0.01) this.goal.phi = this.homePhi;
+    this._lowerGround(); for (const k in this.lv) this.lv[k].visible = Number(k) === l;
     this.hover = null; this.hoverF = null; this.renderer.shadowMap.needsUpdate = true; this._dirty = true;
     // each floor framed on its own: switching floors (at the angled view's home, nothing selected) frames the shown one
     if ((this.fitView || this._startA()) && !this.sel && this.vmode !== 'top' && !this._focusR?.() && this._home()) { this.goal.radius = this.baseR; this.goal.target.copy(this.baseT); }
@@ -734,12 +736,14 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const T = this.T;
     const wallMat = new T.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.85 });
     const capMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+    const facade = this.facade = MODEL.facade && facadeMaterial(T, MODEL.facade, toColor);
     const glassMat = new T.MeshPhysicalMaterial({ color: 0x9ad7ff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.15 });
     const frameMat = new T.MeshStandardMaterial({ color: 0x5b6472, roughness: 0.5, metalness: 0.4 });
     // a wall piece in any direction (slanted and bent walls too: a bent one is many short pieces that overlap a little)
     const add = (mat, x1, z1, x2, z2, y0, h, thick, cast = true, over = thick) => {
-      const len = Math.hypot(x2 - x1, z2 - z1);
-      const m = new T.Mesh(new T.BoxGeometry(len + over, h, thick), mat);
+      const len = Math.hypot(x2 - x1, z2 - z1), g = new T.BoxGeometry(len + over, h, thick), u0 = ((x1 + x2) * (x2 - x1) + (z1 + z2) * (z2 - z1)) / 2 / (len || 1);
+      if (mat === facade) metreUV(g, h, u0, y0);
+      const m = new T.Mesh(g, mat); if (mat === facade) m.userData.uv = [u0, y0];
       const [cx, cz] = this.w((x1 + x2) / 2, (z1 + z2) / 2);
       m.position.set(cx, y0 + h / 2, cz); m.rotation.y = -Math.atan2(z2 - z1, x2 - x1); m.castShadow = cast; m.receiveShadow = true; this._at().add(m); cur?.push(m); yard?.push(m);
       if (cut) { m.userData.y0 = y0; m.userData.h = h; m.userData.cap = mat === capMat; cut.push(m); }
@@ -765,9 +769,12 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const low = this._low(lvl), sides = low < 0 && !o ? this._beside(x1, z1, x2, z2, lvl) : [];
       const ry = type === 'rail' || type === 'kerb' ? sides.filter(r => r?.outdoor && !r.noWalls).reduce((a, r) => Math.max(a, r.railElev), -Infinity) : 0, base = Number.isFinite(ry) ? ry : 0; // a railing stands on its own area
       cur = cut = null; yard = ['rail', 'kerb', 'fence'].includes(type) ? ((this.yard ||= {})[lvl ?? 0] ||= []) : null;
-      if (low < 0 && !o && (!type || type === 'w' || type === 'win') && sides.some(r => !r || r.outdoor)) add(wallMat, x1, z1, x2, z2, low, -low, t, true, over); // the house's foot, down to the ground
+      if (low < 0 && !o && (!type || type === 'w' || type === 'win') && sides.some(r => !r || r.outdoor)) add(facade || wallMat, x1, z1, x2, z2, low, -low, t, true, over); // the house's foot, down to the ground
       cur = fade && outer ? [] : null;
       cut = cutaway && (!type || type === 'w' || type === 'win') ? [] : null;
+      // the facade: a thin skin on the outside of an outer wall
+      const inP = facade && outer && inside(mx + nx, mz + nz, lvl ?? 0), skin = facade && outer && (!type || type === 'w' || type === 'win') && inP !== inside(mx - nx, mz - nz, lvl ?? 0)
+        ? (y0, h) => { const s = (inP ? -1 : 1) * (t / 2 + 0.005) / 0.3; add(facade, x1 + nx * s, z1 + nz * s, x2 + nx * s, z2 + nz * s, y0, h, 0.02, false, type === 'win' ? 0 : t + 0.02); } : () => {};
       if (type === 'half') { // a low wall (kitchen bar, stair rail): `height`, else about two thirds of the wall
         const h = Math.min(WALL_H, o?.h ?? Math.max(0.5, WALL_H * 0.62));
         add(wallMat, x1, z1, x2, z2, 0, h, t, true, over); add(capMat, x1, z1, x2, z2, h, 0.04, t + 0.01, false, over);
@@ -791,7 +798,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         const n = Math.max(1, Math.round(len / 0.16)); // the boards, about 10 cm wide with a 6 cm gap
         for (let i = 0; i < n; i++) add(boardMat, ...at((i + 0.5) * len / n, 0.1), 0.04, h - 0.04, 0.025, false, 0);
       } else if (type === 'rail') {
-        add(wallMat, x1, z1, x2, z2, base ? low : 0, (base ? base - low : 0) + 0.18, 0.18);
+        add(lvl > 0 ? wallMat : facade || wallMat, x1, z1, x2, z2, base ? low : 0, (base ? base - low : 0) + 0.18, 0.18);
         add(glassMat, x1, z1, x2, z2, base + 0.18, 0.72, 0.03, false);
         add(frameMat, x1, z1, x2, z2, base + 0.9, 0.05, 0.07, false);
       } else if (type === 'kerb') { // around outdoor parking: a low concrete edge
@@ -799,17 +806,17 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       } else if (type === 'win') {
         const sill = Math.min(WALL_H - 0.15, win?.sill ?? 0.75); // each window's own sill (0: down to the floor)
         const top = win?.top != null ? Math.min(WALL_H, Math.max(sill + 0.1, win.top)) : WALL_H; // and its top (a lintel above it)
-        if (sill > 0.02) add(wallMat, x1, z1, x2, z2, 0, sill, t);
+        if (sill > 0.02) { add(wallMat, x1, z1, x2, z2, 0, sill, t); skin(0, sill); }
         // the frame bar under the glass, as long as the glass (a longer one showed past it on the wall); a floor-length window
         // (sill 0) has none: the glass meets the floor, with no dark bar along it
         const low = sill > 0.02 ? sill + 0.04 : 0;
         if (low) add(frameMat, x1, z1, x2, z2, sill, 0.04, t + 0.02, true, 0);
         add(glassMat, x1, z1, x2, z2, low, top - low, 0.04, false);
-        if (top < WALL_H - 0.02) { add(frameMat, x1, z1, x2, z2, top - 0.04, 0.04, t + 0.02, true, 0); add(wallMat, x1, z1, x2, z2, top, WALL_H - top, t); }
+        if (top < WALL_H - 0.02) { add(frameMat, x1, z1, x2, z2, top - 0.04, 0.04, t + 0.02, true, 0); add(wallMat, x1, z1, x2, z2, top, WALL_H - top, t); skin(top, WALL_H - top); }
         add(capMat, x1, z1, x2, z2, WALL_H, 0.04, t);
       } else {
         const h = o?.h ? Math.min(WALL_H, o.h) : eave ?? WALL_H;
-        add(wallMat, x1, z1, x2, z2, 0, h, t, true, over);
+        add(wallMat, x1, z1, x2, z2, 0, h, t, true, over); if (!o) skin(0, h);
         add(capMat, x1, z1, x2, z2, h, 0.04, t + 0.005, false, over);
       }
       if (cur?.length) { // its own materials, so it can fade alone; `out`: the side away from the rooms
@@ -825,7 +832,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     }
     cur = null; cut = null; yard = null;
     this.roofs3 = (MODEL.roofs || []).map(R => { // sloped roofs (roofart.js)
-      this._cl = R.level; const A = buildRoof(T, R, (x, z) => this.w(x, z), toColor(R.color, 0x9a5540)); this._at().add(A.g); return A;
+      this._cl = R.level; const A = buildRoof(T, R, (x, z) => this.w(x, z), toColor(R.color, 0x9a5540), facade); this._at().add(A.g); return A;
     });
   }
 
@@ -869,6 +876,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         const nh = Math.min(y0 + h, C) - y0;
         m.visible = nh > 0.005; if (!m.visible) continue;
         m.scale.y = nh / h; m.position.y = y0 + nh / 2;
+        if (m.userData.uv) { const uv = m.geometry.attributes.uv, p = m.geometry.attributes.position, n = m.geometry.attributes.normal; for (let i = 0; i < p.count; i++) if (Math.abs(n.getY(i)) < 0.5) uv.setY(i, m.userData.uv[1] + (p.getY(i) + h / 2) * nh / h); uv.needsUpdate = true; } // the bricks keep their size
       }
     }
     return mv;
@@ -1304,8 +1312,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             // the bay: painted lines on the floor, always there
             const bay = new T.Group(); const [bx, bz] = this.w(x, z); bay.position.set(bx, 0.012, bz); bay.rotation.y = ang; this._at().add(bay);
             const paint = M(0xe2e8f0, { r: 0.9 }), bw = Wd + 0.9, bl = L + 0.9;
-            for (const [px, pz, sw, sd] of [[-bw / 2, 0, 0.08, bl], [bw / 2, 0, 0.08, bl], [0, bl / 2, bw + 0.08, 0.08]]) { const pm = new T.Mesh(new T.BoxGeometry(sw, 0.01, sd), paint); pm.position.set(px, 0, pz); pm.receiveShadow = true; bay.add(pm); }
-            const stop = new T.Mesh(new T.BoxGeometry(Wd * 0.8, 0.1, 0.14), M(0xaeb6c0, { r: 0.95 })); stop.position.set(0, 0.05, bl / 2 - 0.2); stop.castShadow = stop.receiveShadow = true; bay.add(stop); // the wheel stop
+            for (const [px, pz, sw, sd] of [[-bw / 2, 0, 0.08, bl], [bw / 2, 0, 0.08, bl], [0, bl / 2, bw + 0.08, 0.08]]) { if (f.bay === false) break; const pm = new T.Mesh(new T.BoxGeometry(sw, 0.01, sd), paint); pm.position.set(px, 0, pz); pm.receiveShadow = true; bay.add(pm); }
+            const stop = new T.Mesh(new T.BoxGeometry(Wd * 0.8, 0.1, 0.14), M(0xaeb6c0, { r: 0.95 })); stop.position.set(0, 0.05, bl / 2 - 0.2); stop.castShadow = stop.receiveShadow = true; if (f.bay !== false) bay.add(stop); // the wheel stop
             // the car, built facing -z (north) and turned
             const car = new T.Group(); car.position.set(bx, 0, bz); car.rotation.y = ang; this._at().add(car);
             const body = M(C(f.color, 0x2563eb), { r: 0.32, m: 0.4 }), glass = M(0x23344d, { r: 0.15, m: 0.2 }), tyre = M(0x14181f, { r: 0.9 }), rim = M(0xc5ccd6, { r: 0.3, m: 0.6 }), trim = M(0x1b212b, { r: 0.7 });
@@ -1952,6 +1960,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const framed = f && Math.hypot(g.target.x - f.target.x, g.target.z - f.target.z) < 0.3; // not moved: no x / z, each floor framed
     return { theta: r3(th), phi: r3(g.phi), zoom: r3(g.radius / (f ? f.radius : 27)), ...(framed ? {} : { x: r3(g.target.x), z: r3(g.target.z) }) };
   }
+  // the angled view's own angle for the shown floor: under a sloped roof from higher up, so both slopes and their skylights show
+  _homePhi(l = this.level) { const p = this._phi0 ?? 0.92; return !this._startA() && (MODEL.roofs || []).some(R => R.level === l) ? Math.min(p, 0.66) : p; }
+  get homePhi() { return this._homePhi(); }
+  set homePhi(v) { this._phi0 = v; }
   _home() { // the angled view's framing for the shown floor
     const A = this._startA(); if (A) { const h = this._homeA(A); this.baseR = h.radius; this.baseT = h.target; return h; }
     const f = this._fit(this.goal.theta, this.homePhi ?? 0.92);
@@ -2397,8 +2409,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       else if (K.t !== K.c) { K.c = K.t; K.slide = K.t ? 3.5 : 0; K.g.visible = true; }
       if (K.c && K.slide > 0.002) { K.slide += -K.slide * Math.min(1, dt * 2.5); anim = true; mv += 0.05; }
       else if (!K.c && K.g.visible) { K.slide += dt * 4; anim = true; mv += 0.05; if (K.slide > 3.5) K.g.visible = false; }
+      const at = K.g.visible ? K.slide : -1; if (K.at != null && K.at !== at) this.renderer.shadowMap.needsUpdate = true; K.at = at; // its shadow goes with it
       const off = K.c ? K.slide : -K.slide; // + behind the car, − in front of it
       K.g.position.x = K.base[0] + K.dir[0] * off; K.g.position.z = K.base[1] + K.dir[1] * off;
+      if (K.twin) { K.twin.visible = K.g.visible; K.twin.position.copy(K.g.position); } // the one drawn under an upper floor
     }
     for (const S of this.sprinklers || []) {
       S.on += (S.onT - S.on) * Math.min(1, dt * 3); S.pts.material.opacity = S.on * 0.85;

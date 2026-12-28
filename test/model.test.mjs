@@ -1,3 +1,4 @@
+import { facadeOf, BRICK } from '../src/facade.js';
 import { outerSide, lidParts } from '../src/floorsbelow.js';
 // Model tests: run with `node test/model.test.mjs` (part of `npm test`). No browser needed.
 import { roofEdge } from '../src/roofart.js';
@@ -2206,6 +2207,10 @@ test('underfloor heating along its own pipes: moved with the plan, bad points le
 test('outdoor areas at their own height, with their railing on it unless it says otherwise', () => {
   const r = buildModel({ house: { rooms: [{ id: 'a', rects: [[0, 0, 4, 4]] }, { id: 'b', outdoor: true, elevation: -0.3, rects: [[4, 0, 8, 4]] }, { id: 'c', outdoor: true, elevation: '-0.65', rail_elevation: -0.3, rects: [[8, 0, 9, 4]] }] } }, { states: {}, entities: {}, devices: {}, areas: {}, floors: {} }).rooms;
   assert.deepEqual(r.map(q => [q.elev, q.railElev]), [[0, 0], [-0.3, -0.3], [-0.65, -0.3]]);
+});
+test('facade: brick, a colour, or both', () => {
+  assert.deepEqual(facadeOf('brick'), { brick: true, color: BRICK }); assert.deepEqual(facadeOf('#abc'), { brick: false, color: '#abc' });
+  assert.deepEqual(facadeOf({ material: 'brick', color: 'red' }), { brick: true, color: 'red' }); for (const v of [null, '', false, {}]) assert.equal(facadeOf(v), null);
 });
 test('floors below: which walls are outer ones, and lids that leave the stairwell open', () => {
   const R = [{ id: 'a', rects: [[0, 0, 4, 4]] }, { id: 'b', rects: [[4, 0, 8, 4]] }, { id: 'c', outdoor: true, rects: [[8, 0, 9, 4]] }];

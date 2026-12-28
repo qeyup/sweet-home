@@ -8,6 +8,7 @@
 import { zbConfig } from './zigbee.js';
 import { doorMaterial } from './doormat.js';
 import { CAL_MODES, CAL_VIEWS, CAL_BADGE, CAL_DAYS, CAL_PALETTE } from './calendar.js';
+import { facadeOf } from './facade.js';
 import { carFind, carModel, guessModel, carKind } from './car.js';
 import { chargeMeter } from './carcost.js';
 import { isPeopleCount, peopleSensors } from './people.js';
@@ -1610,6 +1611,7 @@ export function buildModel(cfg = {}, hass) {
     plan: { W, D, CX: W / 2, CZ: D / 2 },
     wallH: num(house.wall_height, 1.35),
     storeyH: Math.max(1.8, num(house.storey_height, 2.7)), // from one floor to the next (`floors_below`)
+    facade: facadeOf(house.facade), // the outside of the outer walls
     roofs: arr(house.roofs).map(f => roofOf(f, sx, sz, f.level != null ? lvOf(f.level) : levels[levels.length - 1]?.level ?? 0)).filter(Boolean),
     title: cfg.title || 'My Home', auto, has, hasMS,
     gltf: house.type === 'gltf' ? { url: house.url, scale: num(house.scale, 1), rotation: num(house.rotation, 0), offset: house.offset || [0, 0, 0], rooms: house.mesh_rooms || {} } : null,

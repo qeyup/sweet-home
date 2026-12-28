@@ -45,7 +45,7 @@ function tileTexture(T) {
 }
 
 // Returns { g, parts }: each part has its outward direction `n` (scene x, y, z) and its meshes, for tendRoof.
-export function buildRoof(T, R, w, color) {
+export function buildRoof(T, R, w, color, facade = null) {
   const g = new T.Group(), th = R.pitch * Math.PI / 180, cos = Math.cos(th), sin = Math.sin(th), parts = [];
   const at = (a, b) => (R.ridge === 'x' ? w(a, b) : w(b, a));
   const flat = (a, b) => (R.ridge === 'x' ? [a, b] : [b, a]);
@@ -89,9 +89,13 @@ export function buildRoof(T, R, w, color) {
   }
   for (const e of [-1, 1]) { // the gables, above the walls (which end at the eaves)
     const S = new T.Shape(); S.moveTo(-R.half - 0.11, R.eave); S.lineTo(R.half + 0.11, R.eave); S.lineTo(0, R.y0 + 0.11 * R.tan); S.lineTo(-R.half - 0.11, R.eave);
-    const geo = new T.ExtrudeGeometry(S, { depth: 0.24, bevelEnabled: false }), p = geo.attributes.position, a0 = e < 0 ? R.lo : R.hi;
-    for (let i = 0; i < p.count; i++) { const [x, z] = at(a0 + p.getZ(i) - 0.12, R.mid + p.getX(i)); p.setXYZ(i, x, p.getY(i), z); }
-    geo.computeVertexNormals(); const [nx, nz] = flat(e, 0); mesh(part([nx, 0, nz]), geo, std(0xf3eee6), 0.07);
+    const [nx, nz] = flat(e, 0), P = part([nx, 0, nz]), a0 = e < 0 ? R.lo : R.hi;
+    const layer = (o, depth, mat) => { // `o`: from the middle of the wall outwards
+      const geo = new T.ExtrudeGeometry(S, { depth, bevelEnabled: false }), p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) { const [x, z] = at(a0 + e * (o + p.getZ(i)), R.mid + p.getX(i)); p.setXYZ(i, x, p.getY(i), z); }
+      geo.computeVertexNormals(); mesh(P, geo, mat, 0.07);
+    };
+    layer(-0.12, 0.24, std(0xf3eee6)); if (facade) { const m = facade.clone(); m.side = T.DoubleSide; layer(0.12, 0.02, m); } // the facade's skin outside
   }
   for (const P of parts) for (const m of P.meshes) { m.material = m.material.clone(); m.receiveShadow = false; }
   return { g, parts, level: R.level };

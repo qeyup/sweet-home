@@ -4,6 +4,7 @@
  * outerSide / lidParts are pure; buildBelow gets the scene.
  */
 import { clipBox, inPoly } from './model.js';
+import { metreUV } from './facade.js';
 
 const inRoom = (r, x, z) => (r.poly ? inPoly(x, z, r.poly) : r.rects.some(([a, b, c, d]) => x > a && x < c && z > b && z < d));
 // which way the outside is from a line on the plan: [x, z] of length 1, or null (rooms on both sides, or none)
@@ -24,13 +25,14 @@ export function lidParts(r, wells = []) {
 // a skirt closes the gap under an upper floor that sticks out over the one below.
 export function buildBelow(S, { rooms, walls, doors, furn, height }) {
   const T = S.T, levels = [...new Set(rooms.map(r => r.level ?? 0))].sort((a, b) => a - b), shells = {}, skirts = {}, SLAB = 0.3;
-  const wall = new T.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.9 }), roof = new T.MeshStandardMaterial({ color: 0x9a948b, roughness: 0.95, side: T.DoubleSide });
+  const wall = S.facade || new T.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.9 }), roof = new T.MeshStandardMaterial({ color: 0x9a948b, roughness: 0.95, side: T.DoubleSide });
   const pane = new T.MeshStandardMaterial({ color: 0x24364f, roughness: 0.12, metalness: 0.55 }), frame = new T.MeshStandardMaterial({ color: 0x5b6472, roughness: 0.5, metalness: 0.4 });
   const wells = l => furn.filter(f => f.type === 'stairs' && f.well && (rooms.find(r => r.id === f.room)?.level ?? 0) === l).map(f => f.well);
   const put = (g, m, cast = true) => { m.castShadow = cast; m.receiveShadow = true; m.raycast = () => {}; g.add(m); return m; };
   const box = (g, mat, [x1, z1, x2, z2], y0, y1, t, over = 0, [ox, oz] = [0, 0]) => {
-    if (y1 - y0 < 0.01) return; const len = Math.hypot(x2 - x1, z2 - z1), m = put(g, new T.Mesh(new T.BoxGeometry(len + over, y1 - y0, t), mat)), [cx, cz] = S.w((x1 + x2) / 2 + ox, (z1 + z2) / 2 + oz);
+    if (y1 - y0 < 0.01) return; const len = Math.hypot(x2 - x1, z2 - z1), b = new T.BoxGeometry(len + over, y1 - y0, t), m = put(g, new T.Mesh(b, mat)), [cx, cz] = S.w((x1 + x2) / 2 + ox, (z1 + z2) / 2 + oz);
     m.position.set(cx, (y0 + y1) / 2, cz); m.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+    if (mat === S.facade) metreUV(b, y1 - y0, ((x1 + x2) * (x2 - x1) + (z1 + z2) * (z2 - z1)) / 2 / (len || 1), y0);
   };
   const lid = (g, l, y, holes) => { for (const r of rooms) if ((r.level ?? 0) === l && !r.outdoor) for (const P of lidParts(r, holes)) {
     const m = put(g, new T.Mesh(new T.ShapeGeometry(new T.Shape(P.map(([x, z]) => { const [a, b] = S.w(x, z); return new T.Vector2(a, -b); }))), roof), false); m.rotation.x = -Math.PI / 2; m.position.y = y;
@@ -56,7 +58,7 @@ export function buildBelow(S, { rooms, walls, doors, furn, height }) {
     for (const [d, s] of gates) { box(g, S._doorMat(d, 0.5, 0), s, 0, 2.05, 0.08); box(g, wall, s, 2.05, top, 0.22); box(g, wall, s, foot, 0, 0.22); }
     lid(g, l, height - 0.06, wells(levels[i + 1]));
     // the garden as it is drawn on its own floor
-    const copy = o => { const c = o.clone(true); c.traverse(m => { m.raycast = () => {}; }); g.add(c); };
+    const copy = o => { const c = o.clone(true); c.traverse(m => { m.raycast = () => {}; }); g.add(c); const K = S.cars?.find(k => k.g === o); if (K) K.twin = c; };
     for (const r of here) if (r.outdoor) { const R = S.rooms[r.id]; for (const m of R.floors || []) { const c = m.clone(); c.position.y += r.elev || 0; c.raycast = () => {}; g.add(c); } }
     for (const m of S.yard?.[l] || []) copy(m);
     for (const f of furn) if (f.type !== 'floorheat' && here.some(r => r.outdoor && r.id === f.room)) for (const o of S.fmov[f.idx] || []) copy(o);
