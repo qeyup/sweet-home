@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Furniture: `solar` panels (they lie on the slope of the roof over them), an `inverter` with its power on its screen, and a `router` can hang on a wall (`style: wall`).
 - Furniture: a computer (`pc`), a `router` and an irrigation controller (`irrigation`) under Lights & devices, which show what their linked device does.
 - Editor: four arrows under the plan move the picked piece of furniture 5 cm at a time (hold one to go on).
 - Sweet Home 3D: a tap on a piece linked to a device, or on the dot over it, opens that device's controls and sensors (with `area_devices`).

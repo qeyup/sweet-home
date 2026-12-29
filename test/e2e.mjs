@@ -2168,9 +2168,11 @@ try {
     const f = () => editor._config.house.rooms[2].furniture.at(-1), set = v => { const s = editor.querySelector('.sh-piece ha-form select[name=style]'); s.value = v; s.dispatchEvent(new Event('change')); };
     set('side'); const a = f().w; f().w = 1.1; editor._render(); set('top'); const b = f().w; editor._config.house.rooms[2].furniture.pop(); editor._fsel = null; editor._palQ = ''; editor._emit(); editor._render(); return (a === 0.9 && b === 1.1) || [a, b].join();
   }) === true);
-  check('Lights & devices has a computer, a router and an irrigation controller; placed by a wall they face the room', await p.evaluate(() => {
-    editor.querySelector('[data-palg="devices"]').click(); const has = ['pc', 'router', 'irrigation'].every(k => editor.querySelector(`[data-pal="${k}"]`)), out = [];
-    for (const k of ['pc', 'router', 'irrigation']) { editor._addPiece(editor._sel, k, 3, 5.2); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1); editor._render(); out.push(f.type === k && f.facing === 's' && !!editor.querySelector('.sh-piece ha-form')); r.furniture.pop(); }
+  check('Lights & devices has a computer, a router, an irrigation controller, panels and an inverter; placed by a wall they face the room; a router can hang on it', await p.evaluate(() => {
+    editor.querySelector('[data-palg="devices"]').click(); const has = ['pc', 'router', 'irrigation', 'solar', 'inverter'].every(k => editor.querySelector(`[data-pal="${k}"]`)), out = [];
+    for (const k of ['pc', 'router', 'irrigation', 'inverter']) { editor._addPiece(editor._sel, k, 3, 5.2); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1); editor._render(); out.push(f.type === k && f.facing === 's' && !!editor.querySelector('.sh-piece ha-form')); r.furniture.pop(); }
+    { editor._addPiece(editor._sel, 'router', 3, 5.2); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1); editor._render(); const s = editor.querySelector('.sh-piece ha-form select[name=style]'), set = v => { const e = editor.querySelector('.sh-piece ha-form select[name=style]'); e.value = v; e.dispatchEvent(new Event('change')); };
+      set('wall'); out.push(!!s && f.style === 'wall' && f.d === 0.06 && f.facing === 's' && Math.abs(f.z - 0.03 - 5.06) < 0.011); set('table'); out.push(!f.style && f.d === 0.2); r.furniture.pop(); }
     editor._fsel = null; editor._palQ = ''; editor._palGroup = ''; editor._emit(); editor._render(); return (has && out.every(Boolean)) || JSON.stringify([has, out]);
   }) === true);
   await p.click('[data-pal="blinds"]'); await p.mouse.click(...await pt(3, 5.2)); await p.waitForTimeout(150);

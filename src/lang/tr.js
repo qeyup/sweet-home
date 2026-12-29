@@ -769,6 +769,8 @@ export default {
   'Move left': 'Sola taşı', 'Move right': 'Sağa taşı',
   'No layer': 'Katman yok',
   'Computer': 'Bilgisayar', 'Irrigation controller': 'Sulama kontrol cihazı', 'Switch, power sensor or tracker (its screen lights up while it is on)': 'Anahtar, güç sensörü veya izleyici (açıkken ekranı yanar)', 'Connection sensor or tracker (green lights while it is online, a red one while it is down)': 'Bağlantı sensörü veya izleyici (çevrimiçiyken yeşil, çevrimdışıyken kırmızı ışık)', 'Valves or switches, one per zone (water runs while one is open)': 'Vanalar veya anahtarlar, bölge başına bir tane (biri açıkken su akar)',
+  'Solar panels': 'Güneş panelleri', 'Inverter': 'İnvertör', 'On a table': 'Masada', 'On the wall': 'Duvarda', 'Tilt': 'Eğim', 'Solar power sensor (the panels shine more the more they make)': 'Güneş gücü sensörü (paneller ne kadar çok üretirse o kadar parlar)', 'Power sensor, status… (its screen shows the first power sensor)': 'Güç sensörü, durum… (ekranı ilk güç sensörünü gösterir)', 'Tilted towards (on a sloped roof: by itself)': 'Eğim yönü (eğimli çatıda: kendiliğinden)', 'Height above the floor (empty: on the roof over it, else on the ground)': 'Yerden yükseklik (boş: üstündeki çatıda, yoksa yerde)', 'Height above the floor (empty: on the table under it, or 0.85 m on a wall)': 'Yerden yükseklik (boş: altındaki masada veya duvarda 0,85 m)',
+  'Monitor, keyboard and tower': 'Monitör, klavye ve kasa', 'Only the tower': 'Yalnızca kasa',
   'Collapse all': 'Tümünü daralt',
   'Expand all': 'Tümünü genişlet',
   'No device': 'Cihazsız',

@@ -1,11 +1,12 @@
 /*
- * Sweet Home — a computer, a router and an irrigation controller in the 3D view. pcOn / netState / wetOf are pure; the
+ * Sweet Home — a computer, a router, an irrigation controller, solar panels and an inverter in the 3D view. pcOn / netState / wetOf /
+ * powerOf / inverterOf / onRoof are pure; the
  * build functions get three.js as `T`. All look to +z and are live objects of sensorart.js (`kind`, `sync`, `tend`).
  */
 import { BAD } from './core.js';
 import { runs } from './appliances.js';
 
-export const NET_SIZE = { pc: [1, 0.45], router: [0.32, 0.2], irrigation: [0.5, 0.14] }; // [along its front, depth]
+export const NET_SIZE = { pc: [1, 0.45], router: [0.32, 0.2], irrigation: [0.5, 0.14], 'router.wall': [0.32, 0.06], 'pc.tower': [0.2, 0.4], solar: [2.1, 1.25], inverter: [0.46, 0.16] }; // [along its front, depth]
 const word = st => String(st?.state ?? '').toLowerCase().trim(), dom = id => String(id).split('.')[0];
 const UP = ['on', 'home', 'online', 'connected', 'up', 'active', 'running', 'ok', 'true'], DOWN = ['off', 'not_home', 'offline', 'disconnected', 'down', 'inactive', 'false', 'error', 'no_connection'];
 const STATEFUL = ['binary_sensor', 'device_tracker', 'switch', 'input_boolean', 'sensor', 'media_player', 'remote', 'light'];
@@ -44,7 +45,8 @@ function maker(T, k) {
 const ease = (v, to, dt, r = 4) => (Math.abs(to - v) < 0.002 ? to : v + (to - v) * Math.min(1, dt * r));
 
 // a monitor on its stand, a keyboard, a mouse and the tower; the screen and the tower's lights shine while it is on
-export function buildPc(T, k, color) {
+// `tower`: only the tower, to stand on the floor
+export function buildPc(T, k, color, tower = false) {
   const { g, meshes, put, box } = maker(T, k), body = mat(T, color, { r: 0.45, m: 0.25 }), dark = mat(T, 0x111827, { r: 0.4 }), key = mat(T, 0x374151, { r: 0.7 });
   const c = document.createElement('canvas'); c.width = 320; c.height = 180; const x = c.getContext('2d'), G = x.createLinearGradient(0, 0, 320, 180);
   G.addColorStop(0, '#1d4ed8'); G.addColorStop(0.55, '#0ea5e9'); G.addColorStop(1, '#7c3aed'); x.fillStyle = G; x.fillRect(0, 0, 320, 180);
@@ -53,23 +55,34 @@ export function buildPc(T, k, color) {
   x.fillStyle = 'rgba(15,23,42,.75)'; x.fillRect(0, 164, 320, 16);
   const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
   const scr = new T.MeshStandardMaterial({ color: 0x05070c, roughness: 0.3, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0 }), led = mat(T, 0x0b1220, { e: 0x22d3ee });
-  box(0.24, 0.015, 0.17, body, -0.14, 0, -0.08); box(0.05, 0.14, 0.03, body, -0.14, 0.01, -0.12); box(0.62, 0.37, 0.03, dark, -0.14, 0.11, -0.09);
-  put(new T.PlaneGeometry(0.59, 0.335), scr, -0.14, 0.297, -0.073, false);
-  box(0.4, 0.018, 0.13, key, -0.16, 0, 0.13); for (const z of [0.095, 0.13, 0.165]) box(0.37, 0.006, 0.022, dark, -0.16, 0.018, z, false);
-  box(0.055, 0.025, 0.09, key, 0.12, 0, 0.13);
-  box(0.19, 0.42, 0.4, body, 0.385, 0, 0); box(0.165, 0.39, 0.004, dark, 0.385, 0.015, 0.201, false);
-  for (const y of [0.12, 0.29]) put(new T.TorusGeometry(0.055, 0.009, 10, 32), led, 0.385, y, 0.206, false);
+  if (!tower) {
+    box(0.24, 0.015, 0.17, body, -0.14, 0, -0.08); box(0.05, 0.14, 0.03, body, -0.14, 0.01, -0.12); box(0.62, 0.37, 0.03, dark, -0.14, 0.11, -0.09);
+    put(new T.PlaneGeometry(0.59, 0.335), scr, -0.14, 0.297, -0.073, false);
+    box(0.4, 0.018, 0.13, key, -0.16, 0, 0.13); for (const z of [0.095, 0.13, 0.165]) box(0.37, 0.006, 0.022, dark, -0.16, 0.018, z, false);
+    box(0.055, 0.025, 0.09, key, 0.12, 0, 0.13);
+  }
+  const X = tower ? 0 : 0.385;
+  box(0.19, 0.42, 0.4, body, X, 0, 0); box(0.165, 0.39, 0.004, dark, X, 0.015, 0.201, false);
+  for (const y of [0.12, 0.29]) put(new T.TorusGeometry(0.055, 0.009, 10, 32), led, X, y, 0.206, false);
   return { kind: 'net', g, meshes, a: 0, t: 0, sync: s => pcOn(g.userData.ents, s) ? 1 : 0, draw: a => { scr.emissiveIntensity = a * 0.95; led.emissiveIntensity = a * 1.8; } };
 }
 
 // a router with its antennas: green lights and radio waves while it is online, a red light that blinks while it is down
-export function buildRouter(T, k, color) {
+// `wall`: the height it hangs at, upright on a wall; null: it lies on a table
+export function buildRouter(T, k, color, wall = null) {
   const { g, meshes, put, box } = maker(T, k), body = mat(T, color, { r: 0.4 }), dark = mat(T, 0x1f2937), led = mat(T, 0x0b1220, { e: 0x22c55e });
-  box(0.32, 0.045, 0.19, body, 0, 0.008, 0); box(0.29, 0.008, 0.16, dark, 0, 0, 0); box(0.3, 0.018, 0.004, dark, 0, 0.02, 0.095, false);
-  for (const x of [-0.14, -0.05, 0.05, 0.14]) { const m = put(new T.CapsuleGeometry(0.0095, 0.17, 4, 10), dark, x * 1.08, 0.13, -0.085); m.rotation.z = -x * 1.1; }
-  for (let i = 0; i < 5; i++) put(new T.SphereGeometry(0.0085, 10, 8), led, -0.1 + i * 0.05, 0.029, 0.098, false);
+  const W = wall == null ? null : wall / k;
+  if (W == null) {
+    box(0.32, 0.045, 0.19, body, 0, 0.008, 0); box(0.29, 0.008, 0.16, dark, 0, 0, 0); box(0.3, 0.018, 0.004, dark, 0, 0.02, 0.095, false);
+    for (const x of [-0.14, -0.05, 0.05, 0.14]) { const m = put(new T.CapsuleGeometry(0.0095, 0.17, 4, 10), dark, x * 1.08, 0.13, -0.085); m.rotation.z = -x * 1.1; }
+    for (let i = 0; i < 5; i++) put(new T.SphereGeometry(0.0085, 10, 8), led, -0.1 + i * 0.05, 0.029, 0.098, false);
+  } else {
+    box(0.32, 0.2, 0.045, body, 0, W, 0.0225); box(0.3, 0.018, 0.004, dark, 0, W + 0.025, 0.046, false);
+    for (const x of [-0.14, -0.05, 0.05, 0.14]) { const m = put(new T.CapsuleGeometry(0.0095, 0.17, 4, 10), dark, x * 1.08, W + 0.27, 0.02); m.rotation.z = -x * 1.1; }
+    for (let i = 0; i < 5; i++) put(new T.SphereGeometry(0.0085, 10, 8), led, -0.1 + i * 0.05, W + 0.034, 0.049, false);
+  }
   const air = new T.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide }), arcs = [];
-  for (const [i, r] of [0.07, 0.13, 0.19].entries()) { const m = new T.Mesh(new T.RingGeometry(r - 0.011, r + 0.011, 28, 1, Math.PI / 4, Math.PI / 2), air); m.position.set(0, 0.23 * k, -0.02 * k); m.scale.setScalar(k); m.userData.i = i; g.add(m); arcs.push(m); }
+  for (const [i, r] of [0.07, 0.13, 0.19].entries()) { const m = new T.Mesh(new T.RingGeometry(r - 0.011, r + 0.011, 28, 1, Math.PI / 4, Math.PI / 2), air); m.position.set(0, (W == null ? 0.23 : W + 0.37) * k, (W == null ? -0.02 : 0.03) * k); m.scale.setScalar(k); m.userData.i = i; g.add(m); arcs.push(m); }
   const S = { kind: 'net', g, meshes, a: 0, t: 0, sync: s => netState(g.userData.ents, s) };
   S.draw = (a, tt, calm) => {
     const down = S.t < 0; led.emissive.setHex(down ? 0xef4444 : 0x22c55e); led.emissiveIntensity = down ? (calm ? 1.8 : 1.1 + 0.9 * Math.sin(tt * 4)) : Math.max(0, a) * 1.8;
@@ -107,7 +120,101 @@ export function buildIrrigation(T, k, y, color) {
   return S;
 }
 export function tendNet(S, dt, tt, calm) {
-  const a = ease(S.a, S.t, dt), mv = Math.abs(a - S.a), alive = !calm && !!S.lively?.(); S.a = a;
+  const a = ease(S.a, S.t, dt), mv = Math.abs(a - S.a), alive = !calm && !!S.lively?.(tt); S.a = a;
   if (mv || alive || !S.drawn) { S.drawn = true; S.draw(a, tt, calm); }
   return { mv, alive, shade: false };
+}
+
+/* ---------- solar panels, inverter ---------- */
+// the power a piece shows, in W: its first power sensor (null: none, or not answering), and whether one is linked
+export function powerOf(ids, s) {
+  for (const id of ids) { const st = s(id), u = st?.attributes?.unit_of_measurement, k = { W: 1, kW: 1000, MW: 1e6 }[u]; if (!k && st?.attributes?.device_class !== 'power') continue; const n = parseFloat(st.state); return { has: true, w: isNaN(n) ? null : Math.max(0, n * (k || 1)) }; }
+  return { has: false, w: null };
+}
+export const powerText = w => (w == null ? '–' : w >= 9995 ? `${(w / 1000).toFixed(1)} kW` : w >= 1000 ? `${(w / 1000).toFixed(2)} kW` : `${Math.round(w)} W`);
+// an inverter: its power, and 1 working / 0 resting (at night, or no answer) / -1 it says it has a fault
+export function inverterOf(ids, s) {
+  const p = powerOf(ids, s), bad = ids.some(id => { const st = s(id); return st && !BAD.includes(word(st)) && ((dom(id) === 'binary_sensor' && st.attributes?.device_class === 'problem' && word(st) === 'on') || (dom(id) === 'sensor' && /fault|error|alarm|fallo|averia/.test(word(st)) && !/^(no|sin|0)[ _]/.test(word(st)))); });
+  const on = p.w != null ? p.w > 0 : !p.has && ids.some(id => ['on', 'running', 'normal', 'producing', 'generating', 'on_grid', 'on-grid', 'grid connected', 'connected', 'mppt', 'online'].includes(word(s(id))));
+  return { w: p.w, has: p.has, t: bad ? -1 : on ? 1 : 0 };
+}
+// Where solar panels lie on a sloped roof (roofOf), or null: `f` as on the plan (its middle, `w` along x, `d` along z). `s`:
+// which slope; `a`: the middle along the ridge, `v`: down the slope from the ridge; `len`, `run`: their size on the slope
+export function onRoof(R, f) {
+  const x = R.ridge === 'x', a = x ? f.x : f.z, b = x ? f.z : f.x, L = x ? f.w : f.d, D = x ? f.d : f.w, cos = Math.cos(Math.atan(R.tan)), far = Math.abs(b - R.mid);
+  if (a < R.lo - 0.05 || a > R.hi + 0.05 || far > R.half + R.overhang * cos) return null;
+  const len = Math.min(L, R.hi - R.lo), run = Math.min(D / cos, R.half / cos + R.overhang - 0.15), at = Math.min(R.hi - len / 2, Math.max(R.lo + len / 2, a));
+  return { s: b < R.mid ? -1 : 1, a: at, v: Math.min(R.half / cos + R.overhang - 0.05 - run / 2, Math.max(0.1 + run / 2, far / cos)), len, run };
+}
+// how many panels fill an area: about 1 x 1.7 m each, standing
+export const panelGrid = (len, run) => [Math.max(1, Math.round(len / 1.05)), Math.max(1, Math.round(run / 1.7))];
+
+// the panels of an area, each { x, y, w, h } from its middle
+const gridOf = (len, run) => { const [nx, ny] = panelGrid(len, run), w = len / nx, h = run / ny, out = []; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) out.push({ x: (i + 0.5) * w - len / 2, y: (j + 0.5) * h - run / 2, w, h }); return out; };
+// `panels` of a piece: one by one, as [x, z] or [x, z, 'h'] (lying on its long side) from the piece's own x and z, in plan metres
+export const panelsOf = f => (Array.isArray(f.panels) ? f.panels : []).filter(p => Array.isArray(p) && [p[0], p[1]].every(v => Number.isFinite(Number(v)))).map(p => ({ x: Number(p[0]), z: Number(p[1]), size: p[2] === 'h' ? [1.7, 1] : [1, 1.7] }));
+// the same on a roof: { s, a, v } of the piece's middle, and each panel around it (x along, y up the slope); null when none lies on it
+export function panelsOnRoof(R, f) {
+  const X = R.ridge === 'x', cos = Math.cos(Math.atan(R.tan)), b = X ? f.z : f.x, a = X ? f.x : f.z, s = b < R.mid ? -1 : 1, v = Math.abs(b - R.mid) / cos, list = [];
+  for (const p of panelsOf(f)) {
+    const [w, h] = p.size, q = onRoof(R, X ? { x: a + p.x, z: b + p.z, w, d: h * cos } : { x: b + p.x, z: a + p.z, w: h * cos, d: w }); if (q && q.s === s) list.push({ x: (q.a - a) * (X ? s : -s), y: v - q.v, w: q.len, h: q.run });
+  }
+  return list.length ? { s, a, v, list } : null;
+}
+
+// panels in a frame, lying in x (along) and y (up the slope), looking to +z; the light runs over them while they make power
+function panels(T, list) {
+  const g = new T.Group(), meshes = [], C = 6, W = 180, H = 300, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  const G = x.createLinearGradient(0, 0, W, H); G.addColorStop(0, '#1e3a8a'); G.addColorStop(0.5, '#1d4ed8'); G.addColorStop(1, '#172554'); x.fillStyle = G; x.fillRect(0, 0, W, H);
+  x.strokeStyle = 'rgba(203,213,225,.75)'; x.lineWidth = 2; for (let i = 1; i < C; i++) { x.beginPath(); x.moveTo(i * W / C, 0); x.lineTo(i * W / C, H); x.stroke(); } for (let i = 1; i < 10; i++) { x.beginPath(); x.moveTo(0, i * H / 10); x.lineTo(W, i * H / 10); x.stroke(); }
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+  const cell = new T.MeshStandardMaterial({ map: tex, roughness: 0.22, metalness: 0.25, emissive: 0x2563eb, emissiveMap: tex, emissiveIntensity: 0 }), frame = mat(T, 0xcbd5e1, { r: 0.35, m: 0.6 }), shine = new T.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0, depthWrite: false });
+  const put = (geo, m, px, py, pz) => { const o = new T.Mesh(geo, m); o.position.set(px, py, pz); g.add(o); meshes.push(o); return o; };
+  for (const { x: px, y: py, w: pw, h: ph } of list) {
+    put(new T.BoxGeometry(pw - 0.03, ph - 0.03, 0.04), frame, px, py, 0.02); const face = new T.PlaneGeometry(pw - 0.09, ph - 0.09);
+    if (pw > ph) { const uv = face.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i)); } // on its long side: so are its cells
+    put(face, cell, px, py, 0.043);
+  }
+  // the glint: one bar per panel, so it never crosses what lies between them (a skylight)
+  const bars = list.map(q => { const m = new T.Mesh(new T.PlaneGeometry(0.12, q.h - 0.1), shine); m.position.set(q.x, q.y, 0.048); m.visible = false; g.add(m); return [m, q]; });
+  return { g, meshes, cell, frame, shine, bars, n: list.length };
+}
+// `lie`: null for panels on the ground or a flat roof (tilted by `tilt` degrees, on two legs), else their place on a slope
+export function buildSolar(T, len, run, tilt, y, list = null) {
+  const g = new T.Group(), th = tilt * Math.PI / 180, slope = tilt == null ? run : run / Math.max(0.2, Math.cos(th)), P = panels(T, list || gridOf(len, slope)), meshes = [...P.meshes]; g.userData.live = true; g.add(P.g);
+  if (tilt != null) {
+    const low = y + 0.08, high = low + slope * Math.sin(th); P.g.rotation.x = th - Math.PI / 2; P.g.position.set(0, (low + high) / 2, 0);
+    for (const m of P.meshes) m.castShadow = true;
+    const leg = (x, z, h) => { if (h < 0.03) return; const o = new T.Mesh(new T.BoxGeometry(0.05, h, 0.05), P.frame); o.position.set(x, y + h / 2, z); o.castShadow = true; g.add(o); meshes.push(o); };
+    const zz = slope * Math.cos(th) / 2 - 0.06; for (const x of [-len / 2 + 0.12, len / 2 - 0.12]) { leg(x, -zz, high - y - 0.05); leg(x, zz, 0.06); }
+  }
+  const S = { kind: 'net', g, meshes, a: 0, t: 0, panels: P };
+  S.sync = s => { const p = powerOf(g.userData.ents, s), on = p.has ? p.w || 0 : g.userData.ents.some(id => ['on', 'home'].includes(word(s(id)))) ? P.n * 200 : 0; return on > 0 ? Math.min(1, 0.25 + 0.75 * on / (P.n * 400)) : 0; }; // brighter the more they make: about 400 W a panel at its best
+  // a glint every 6 s, so the view can rest in between
+  S.draw = (a, tt, calm) => { const l = (tt % 6) / 1.4, go = !calm && a > 0.02 && l < 1; P.cell.emissiveIntensity = a * 0.4; for (const [m, q] of P.bars) { m.visible = go; if (go) m.position.x = q.x + (l - 0.5) * (q.w - 0.22); } if (go) P.shine.opacity = Math.sin(Math.PI * l) * 0.55 * (S.fade?.() ?? 1); };
+  S.lively = tt => S.t > 0 && (tt % 6 < 1.4 || P.bars[0]?.[0].visible);
+  return S;
+}
+
+// a wall inverter: its power on a screen, a bar that fills with it, a green light at work, a red one that blinks on a fault
+export function buildInverter(T, k, y, color) {
+  const { g, meshes, put, box } = maker(T, k), Y = y / k, body = mat(T, color, { r: 0.4 }), dark = mat(T, 0x1f2937), led = mat(T, 0x0b1220, { e: 0x22c55e }), grey = mat(T, 0x64748b, { r: 0.6 });
+  const cn = document.createElement('canvas'); cn.width = 256; cn.height = 128; const tex = new T.CanvasTexture(cn); tex.colorSpace = T.SRGBColorSpace;
+  box(0.46, 0.56, 0.16, body, 0, Y, 0); box(0.46, 0.05, 0.004, mat(T, 0xf59e0b), 0, Y + 0.12, 0.081, false); box(0.38, 0.2, 0.004, dark, 0, Y + 0.27, 0.081, false);
+  put(new T.PlaneGeometry(0.35, 0.175), new T.MeshBasicMaterial({ map: tex, toneMapped: false }), 0, Y + 0.37, 0.085, false);
+  put(new T.SphereGeometry(0.014, 12, 8), led, 0.17, Y + 0.51, 0.083, false);
+  for (const x of [-0.13, 0, 0.13]) put(new T.CylinderGeometry(0.016, 0.016, 0.1, 10), grey, x, Y - 0.05, 0);
+  for (let i = 0; i < 7; i++) box(0.008, 0.4, 0.12, grey, i % 2 ? 0.232 : -0.232, Y + 0.08, 0, false);
+  const S = { kind: 'net', g, meshes, a: 0, t: 0 };
+  S.sync = s => {
+    const r = inverterOf(g.userData.ents, s), q = powerText(r.w) + r.t; if (q !== S.sig) {
+      S.sig = q; const x = cn.getContext('2d'); x.fillStyle = r.t < 0 ? '#7f1d1d' : r.t ? '#064e3b' : '#0f172a'; x.fillRect(0, 0, 256, 128); x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = r.t < 0 ? '#fecaca' : r.t ? '#a7f3d0' : '#94a3b8'; x.font = '700 56px system-ui, sans-serif'; x.fillText(r.t < 0 && r.w == null ? '!' : !r.has && r.t > 0 ? 'ON' : powerText(r.w), 128, 52, 236);
+      x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(16, 98, 224, 12); if (r.w) { x.fillStyle = '#fbbf24'; x.fillRect(16, 98, 224 * Math.min(1, r.w / 5000), 12); } tex.needsUpdate = true;
+    }
+    return r.t;
+  };
+  S.draw = (a, tt, calm) => { const f = S.t < 0; led.emissive.setHex(f ? 0xef4444 : 0x22c55e); led.emissiveIntensity = f ? (calm ? 1.8 : 1.1 + 0.9 * Math.sin(tt * 4)) : Math.max(0, a) * 2; };
+  S.lively = () => S.t < 0;
+  return S;
 }
