@@ -61,7 +61,8 @@ export function buildBelow(S, { rooms, walls, doors, furn, height, leans = [] })
       if (d.style) { // a glass door: a pane in its frame
         const m = d.color != null ? S._doorMat(d, 0.5, 0) : frame, [x1, z1, x2, z2] = s, kx = (x2 - x1) / d.w * 0.08, kz = (z2 - z1) / d.w * 0.08;
         box(g, pane, s, 0, 2.05, 0.06); box(g, m, s, 0, 0.12, 0.16); box(g, m, s, 1.95, 2.05, 0.16); box(g, m, [x1, z1, x1 + kx, z1 + kz], 0, 2.05, 0.16); box(g, m, [x2 - kx, z2 - kz, x2, z2], 0, 2.05, 0.16);
-      } else box(g, S._doorMat(d, 0.5, 0), s, 0, 2.05, 0.08);
+      } else if (d.garage) box(g, S._doorMat(d, 0.5, 0), s, 0, 2.05, 0.08);
+      else { const D = S._woodDoor(d, S._doorMat(d, 0.5, 0), null, 2.05, 0.22), [px, pz] = S.w(d.x, d.z); D.position.set(px, 0, pz); D.rotation.y = -Math.atan2(d.vz, d.vx); D.traverse(m => { m.raycast = () => {}; }); g.add(D); }
       box(g, wall, s, 2.05, full, 0.22); box(g, wall, s, foot, 0, 0.22); }
     lid(g, l, height - 0.06, [...wells(levels[i + 1]), ...own.map(L => L.box)]);
     for (const L of own) g.add(buildLean(T, L, (x, z) => S.w(x, z), L.tint, wall));

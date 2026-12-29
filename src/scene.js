@@ -9,7 +9,8 @@ import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN
 import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildFloorHeat, buildRadiator, tendHeat, heatOfAll } from './heatart.js';
 import { facadeMaterial, metreUV } from './facade.js';
-import { buildBelow, showBelow } from './floorsbelow.js';
+import { buildDoor } from './doorart.js';
+import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
 import { turnOf, buildCamera, buildThermo, buildCarLive, buildCable, syncSensor, sensorSig, tendSensor, follow } from './sensorart.js';
 import { buildRoof, roofEdge, tendRoof } from './roofart.js';
 import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
@@ -1658,9 +1659,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         if (d.garage) { const g = this._garageLeaf(d); pivot.add(g.g); this.doors.push({ d, pivot, mat: g.mat, a: 0, ang: 0, roll: g }); continue; }
         if (d.gate) { pivot.add(this._gateLeaf(d, mat)); this.doors.push({ d, pivot, mat, a: 0, ang: -1.35 * d.side }); continue; }
         if (d.style) { const g = this._glassLeaf(d); pivot.add(g.g); this.doors.push({ d, pivot, mat: g.mat, a: 0, ang: d.style === 'sliding' ? 0 : -1.35 * d.side, roll: g.roll ? g : null }); continue; }
-        const dh = Math.max(0.5, WALL_H - 0.08), panel = new T.Mesh(this._doorBox(d, d.w - 0.04, dh, 0.06, 'y'), mat); panel.castShadow = true;
-        panel.position.set(d.w / 2, dh / 2, 0); pivot.add(panel);
-        this.doors.push({ d, pivot, mat, a: 0, ang: -1.35 * d.side }); continue;
+        base.add(this._woodDoor(d, mat, pivot)); this.doors.push({ d, pivot, mat, a: 0, ang: -1.35 * d.side }); continue;
       }
       const mat = this._doorMat(d, 0.5, 0);
       if (d.garage) { // a garage door: a roller door across the gap, turned along x / z; it rolls up while open
@@ -1675,11 +1674,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         const g = this._glassLeaf(d); if (d.axis === 'z') g.g.rotation.y = -Math.PI / 2 * d.dir; else if (d.dir < 0) g.g.rotation.y = Math.PI;
         pivot.add(g.g); this._at().add(pivot); this.doors.push({ d, pivot, mat: g.mat, a: 0, ang: d.style === 'sliding' ? 0 : -1.35 * d.side, roll: g.roll ? g : null }); continue;
       }
-      const dh = Math.max(0.5, WALL_H - 0.08);
-      const geo = d.axis === 'z' ? this._doorBox(d, 0.06, dh, d.w - 0.04, 'y') : this._doorBox(d, d.w - 0.04, dh, 0.06, 'y');
-      const panel = new T.Mesh(geo, mat); panel.castShadow = true;
-      if (d.axis === 'z') panel.position.set(0, dh / 2, d.dir * d.w / 2); else panel.position.set(d.dir * d.w / 2, dh / 2, 0);
-      pivot.add(panel); this._at().add(pivot);
+      const base = new T.Group(); base.position.copy(pivot.position); base.rotation.y = -Math.atan2(d.vz, d.vx); pivot.position.set(0, 0, 0); base.add(pivot, this._woodDoor(d, mat, pivot)); this._at().add(base);
       // open angle: the leaf (from → to) swings to the side the floor plan draws its arc on: (-vz, vx) for side 1, the other side for -1
       // (the same as on a slanted wall). A -y rotation turns (vx, vz) towards (-vz, vx), whichever way the door was drawn.
       const ang = -1.35 * d.side;
@@ -1717,6 +1712,15 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const g = new this.T.BoxGeometry(w, h, dep);
     if (d.material) g.setAttribute('uv', new this.T.BufferAttribute(grainUV(g.attributes.uv.array, w, h, dep, along, ox + d.x * 0.37 + d.z * 0.61, oy + d.x * 0.53), 2));
     return g;
+  }
+
+  // a wooden door (doorart.js) from 0 along +x: hangs its leaf on `pivot`, flush with the side it opens to; returns what stays still
+  _woodDoor(d, mat, pivot, h = Math.max(0.5, WALL_H - 0.08), wall = null) {
+    const t = wall ?? (outerSide(ROOMS.filter(r => (r.level ?? 0) === (d.level ?? 0)), d.x, d.z, d.x + d.vx * d.w, d.z + d.vz * d.w) ? 0.22 : 0.12);
+    const D = buildDoor(this.T, { w: d.w, h, wall: t, main: d.main, side: d.sideLeaf, mat, box: (w, hh, dep, along, x, y) => this._doorBox(d, w, hh, dep, along, x, y) });
+    const z = d.side * (t / 2 - 0.02), still = new this.T.Group(); still.add(D.frame); if (D.fixed) { D.fixed.position.z = z; still.add(D.fixed); }
+    if (!pivot) { D.leaf.position.z = z; still.add(D.leaf); return still; }
+    pivot.position.set(0.045, 0, z + d.side * 0.03); D.leaf.position.set(-0.045, 0, -d.side * 0.03); pivot.add(D.leaf); return still;
   }
 
   // a garage door, from 0 along +x to its width: a roller curtain with slats, under its box at the top. `roll(a)`

@@ -32,6 +32,7 @@ import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energy
 import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepMonth } from '../src/daterange.js';
 import { parseColor, apart, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
+import { leafSpans, panels } from '../src/doorart.js';
 import { buildModel, discoverRoom, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightRegions, lightPlaces, zonesClash, placesClash, placePts, FURN_TYPES } from '../src/model.js';
 // is there a wall running beside the middle part of segment g (within 0.3 m, roughly its direction)?
 const wallBeside = (walls, [x1, z1, x2, z2], lvl = 0) => { const gx = x2 - x1, gz = z2 - z1, gl = Math.hypot(gx, gz); return [0.4, 0.5, 0.6].some(f => { const px = x1 + gx * f, pz = z1 + gz * f; return walls.some(w => { if ((w[5] ?? 0) !== lvl) return false; const dx = w[2] - w[0], dz = w[3] - w[1], L = Math.hypot(dx, dz); if (!L || Math.abs(dx * gx + dz * gz) / (L * gl) < 0.5) return false; const t = Math.max(0, Math.min(1, ((px - w[0]) * dx + (pz - w[1]) * dz) / (L * L))); return Math.hypot(w[0] + t * dx - px, w[1] + t * dz - pz) < 0.2; }); }); };
@@ -2271,4 +2272,17 @@ test('Charging card: the car from the side, drawn from its body style and color'
   assert.ok(m3.includes('stop-color="#e8eaec"') && m3.includes('class="roofk"') && /class="cbarf"[^>]*width="64"/.test(m3), 'the color, the glass roof, charging');
   assert.ok(!/NaN|undefined/.test(bodies.map(b => carSide({ body: b }) + carSide({ body: b, roof: 'black' })).join('')), 'every number drawn');
   assert.ok(carSide({ body: 'suv' }).includes('class="rail"') && !carSide({ body: 'sedan' }).includes('class="rail"'));
+});
+
+test('wooden doors: the leaves share the opening, and the panels stay inside their leaf', () => {
+  const one = leafSpans(0.8), two = leafSpans(1.25, 0.42);
+  assert.equal(one.length, 1); assert.equal(two.length, 2);
+  assert.ok(Math.abs(two[1][1] - two[1][0] - 0.42) < 1e-9 && two[0][1] < two[1][0] && two[0][0] > 0 && two[1][1] < 1.25);
+  assert.ok(leafSpans(0.5, 0.45).every(([a, b]) => b - a > 0.15), 'the narrow leaf never takes more than half');
+  for (const [w, h, main, n] of [[0.7, 1.2, false, 4], [0.45, 1.2, false, 2], [0.7, 1.2, true, 6], [0.42, 2, true, 3], [0.3, 0.5, true, 3]]) {
+    const P = panels(w, h, main); assert.equal(P.length, n);
+    assert.ok(P.every(([a, b, c, d]) => a > 0 && b > 0 && c < w && d < h && c > a && d > b), `${w} x ${h}`);
+  }
+  const H = { rooms: [{ id: 'a', name: 'A', rects: [[0, 0, 4, 4]] }], doors: [{ from: [1, 4], to: [2.2, 4], main: true, side_leaf: 0.4 }] };
+  assert.equal(buildModel({ house: H }, {}).doors[0].sideLeaf, 0.4);
 });
