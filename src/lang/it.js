@@ -764,6 +764,7 @@ export default {
   'Exceptional': 'Eccezionale',
   "Tap a room's ball to see and control what's in it.": 'Tocca la sfera di una stanza per vedere e controllare cosa contiene.',
   'Floor above': 'Piano superiore', 'Floor below': 'Piano inferiore',
+  'Simple': 'Semplice', 'Wooden': 'In legno', 'Office chair': 'Sedia da ufficio', 'Custom piece': 'Pezzo personalizzato',
   'Collapse all': 'Comprimi tutto',
   'Expand all': 'Espandi tutto',
   'No device': 'Senza dispositivo',

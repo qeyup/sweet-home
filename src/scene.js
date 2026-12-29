@@ -1,7 +1,7 @@
 // Sweet Home — the Three.js scene: the house in 3D (walls, rooms, furniture, lights, doors, labels, camera)
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { doorColor, doorMaterial, grain, grainUV, isStone, pieceColor, pieceMaterial, topColor, wallTable } from './doormat.js';
-import { toColor, lineOf, inPoly, clipBox, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions } from './model.js';
+import { toColor, lineOf, inPoly, clipBox, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions, groupParts } from './model.js';
 import { t as tr } from './i18n.js';
 import { plantParts } from './plants.js';
 import { outerWalls, bulbsAlong, treeSpot, BULB_COLORS } from './christmas.js';
@@ -1003,6 +1003,22 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const bx = face === 'e' ? -0.21 : face === 'w' ? 0.21 : 0, bz = face === 's' ? -0.21 : face === 'n' ? 0.21 : 0;
       box(room, x + bx, z + bz, bx ? 0.05 : 0.46, bz ? 0.05 : 0.46, 0.52, color, 0.46, { r: 0.6 });
     };
+    // `style: wood`: four legs, a cushion and a back of two rails. `style: office`: on a star base with castors, with armrests
+    const FWD = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
+    const woodChair = (room, x, z, face, f) => {
+      const [dx, dz] = FWD[face] || FWD.n, g = { ...f, type: 'box', material: f.material || 'oak' }, m = pieceMaterial(g), col = toColor(g.color, pieceColor(g));
+      const p = (a, l, wa, wl, y, h, along = 'y') => slab(room, x + dx * a - dz * l, z + dz * a + dx * l, dx ? wa : wl, dx ? wl : wa, h, y, g, along, m, col, {}), side = dx ? 'z' : 'x';
+      for (const l of [-0.19, 0.19]) { p(0.18, l, 0.04, 0.04, 0, 0.42); p(-0.19, l, 0.04, 0.04, 0, 0.92); }
+      p(0, 0, 0.44, 0.44, 0.42, 0.035, side); p(-0.19, 0, 0.025, 0.36, 0.76, 0.13, side); p(-0.19, 0, 0.02, 0.36, 0.6, 0.05, side);
+      box(room, x + dx * 0.01, z + dz * 0.01, 0.38, 0.38, 0.03, C(f.seat, 0xd9d3c7), 0.455, { r: 0.95 });
+    };
+    const officeChair = (room, x, z, face, f) => {
+      const [dx, dz] = FWD[face] || FWD.n, col = C(f.color, 0x3a3f4a), seat = C(f.seat, col), G = 0x6b7280, gm = { r: 0.35, m: 0.6 }, o = { r: 0.8 };
+      const p = (a, l, wa, wl, y, h, c, k) => box(room, x + dx * a - dz * l, z + dz * a + dx * l, dx ? wa : wl, dx ? wl : wa, h, c, y, k);
+      for (let k = 0; k < 5; k++) { const a = k * Math.PI * 0.4; ball(room, x + 0.27 * Math.cos(a), z + 0.27 * Math.sin(a), 0.035, col, 0); for (const t of [0.08, 0.14, 0.2]) cyl(room, x + t * Math.cos(a), z + t * Math.sin(a), 0.036, 0.035, G, 0.06, gm); }
+      cyl(room, x, z, 0.028, 0.38, G, 0.06, gm); p(0, 0, 0.5, 0.5, 0.44, 0.08, seat, o); p(-0.24, 0, 0.07, 0.44, 0.58, 0.52, col, o); p(-0.25, 0, 0.03, 0.1, 0.48, 0.16, G, gm);
+      for (const l of [-0.27, 0.27]) { p(0, l, 0.03, 0.03, 0.48, 0.18, G, gm); p(0, l, 0.28, 0.06, 0.66, 0.03, col, o); }
+    };
     const table = (room, x, z, w, d, h, f) => {
       slab(room, x, z, w, d, 0.05, h - 0.05, f, w >= d ? 'x' : 'z', pieceMaterial(f, 'top_material'), toColor(f.top, topColor(f)));
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) slab(room, x + sx * (w / 2 - 0.07), z + sz * (d / 2 - 0.07), 0.06, 0.06, h - 0.05, 0, f, 'y', pieceMaterial(f), toColor(f.leg, pieceColor(f)), {});
@@ -1061,12 +1077,18 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             const x0 = N(f.x0, 0), z0 = N(f.z0, 0), w = Math.abs(N(f.x1, 1) - x0), d = Math.abs(N(f.z1, 1) - z0);
             topped(rm, (x0 + N(f.x1, 1)) / 2, (z0 + N(f.z1, 1)) / 2, w, d, N(f.h, 0.5), N(f.y, 0), f, w >= d ? 'x' : 'z'); break;
           }
+          case 'group': for (const p of groupParts(f)) {
+            const o = { ...opt(p), e: C(p.emissive) }, y = N(p.y, 0);
+            if (p.type === 'cylinder') cyl(rm, p.x, p.z, N(p.radius, 0.2), N(p.h, 0.5), C(p.color, 0xd6cfc4), y, o);
+            else if (p.type === 'ball') ball(rm, p.x, p.z, N(p.radius, 0.2), C(p.color, 0xf9a8d4), y);
+            else topped(rm, p.x, p.z, p.w, p.d, N(p.h, 0.5), y, p, 'y');
+          } break;
           case 'rug': rug(rm, N(f.x, 0), N(f.z, 0), N(f.w, 2), N(f.d, 1.5), C(f.color, 0x9ca3af)); break;
           case 'cylinder': cyl(rm, N(f.x, 0), N(f.z, 0), N(f.radius, 0.2), N(f.h, 0.5), C(f.color, 0xd6cfc4), N(f.y, 0), opt(f)); break;
           case 'ball': ball(rm, N(f.x, 0), N(f.z, 0), N(f.radius, 0.2), C(f.color, 0xf9a8d4), N(f.y, 0.2)); break;
           case 'sofa': sofa(rm, N(f.x0, 0), N(f.z0, 0), N(f.x1, 2), N(f.z1, 1), f.back || 'n', C(f.color, 0x475569), C(f.cushion, 0x64748b), f.pillow === false ? null : C(f.pillow, 0xe2e8f0), f.arms || 'both', f.cornerBack, f.cushion != null && f.cushion !== ''); break;
           case 'bed': bed(rm, N(f.x, 0), N(f.z, 0), N(f.width, 1.4), N(f.length, 2.0), f.head || 'n', C(f.frame, 0x7c5a3c), C(f.duvet, 0x93c5fd), C(f.headboard, 0xe8dcc8), { pillow: C(f.pillow, 0xffffff), house: !!f.house_headboard, hbH: f.headboard_height }); break;
-          case 'chair': chair(rm, N(f.x, 0), N(f.z, 0), f.face || 'n', C(f.color, 0x334155), f.seat != null ? C(f.seat) : undefined); break;
+          case 'chair': if (f.style === 'wood' || f.style === 'office') { (f.style === 'wood' ? woodChair : officeChair)(rm, N(f.x, 0), N(f.z, 0), f.face || 'n', f); break; } chair(rm, N(f.x, 0), N(f.z, 0), f.face || 'n', C(f.color, 0x334155), f.seat != null ? C(f.seat) : undefined); break;
           case 'table': (wallTable(f) ? tableOnWall : table)(rm, N(f.x, 0), N(f.z, 0), N(f.w, 1.2), N(f.d, 0.8), N(f.h, 0.76), f); break;
           case 'plant': plant(rm, N(f.x, 0), N(f.z, 0), N(f.size, 1), N(f.y, 0), f.color != null ? C(f.color, 0x2f6b3a) : undefined, f.kind || 'pot', N(f.stems, 1)); break;
           case 'tv': { // a screen that flickers while its media player plays; facing = the direction the screen looks

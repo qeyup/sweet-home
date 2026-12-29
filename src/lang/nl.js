@@ -764,6 +764,7 @@ export default {
   'Exceptional': 'Uitzonderlijk',
   "Tap a room's ball to see and control what's in it.": 'Tik op de bol van een kamer om te zien en te bedienen wat er is.',
   'Floor above': 'Verdieping hoger', 'Floor below': 'Verdieping lager',
+  'Simple': 'Eenvoudig', 'Wooden': 'Van hout', 'Office chair': 'Bureaustoel', 'Custom piece': 'Eigen meubel',
   'Collapse all': 'Alles inklappen',
   'Expand all': 'Alles uitklappen',
   'No device': 'Zonder apparaat',

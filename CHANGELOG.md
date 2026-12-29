@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Furniture: `chair` has a `style` (`wood`, `office`); `group` makes one piece out of several simple shapes, so it is one piece in the editor too.
 - Editor: a room linked to its area by name (or a list of names) is read as the card reads it, not reported as linked to an area that no longer exists. With `area_devices`, two rooms sharing an area is no warning.
 - Sweet Home 3D with `floor_menu`: no legend on the 3D view (`legend: true` shows it).
 - Sweet Home 3D with `floor_menu`: arrows in the 3D view's top corner go one floor up or down.

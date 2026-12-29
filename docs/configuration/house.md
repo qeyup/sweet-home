@@ -142,7 +142,8 @@ furniture:
 | `block` | `from to h y color material top_material top`: a counter; materials as for `box`, for example `material: walnut` with `top_material: marble` |
 | `rug` | `x z w d color` |
 | `table` | `x z w d h top leg top_material material style facing`: `style: wall` is a table fixed to the wall, on one wide leg, with cut corners; it comes out of the wall towards `facing`; `top` and `leg` are colors; `top_material` and `material` (the legs) as for `box` |
-| `chair` | `x z face (n/s/e/w) color seat` |
+| `chair` | `x z face (n/s/e/w) style color seat material`: `style: wood` has four legs, a cushion (`seat`) and a back, in a `material` as for `box` (`oak` by default); `style: office` stands on castors, with armrests |
+| `group` | `x z facing (n/s/e/w) icon parts`: one piece made of simple shapes. `parts` is a list of `box`, `cylinder` and `ball` with their own options, their `x` and `z` in metres from the group's own, as it stands facing south |
 | `sofa` | `from to back (n/s/e/w) color cushion pillow arms (both/start/end/none)` |
 | `bed` | `x z width length head (n/s/e/w) frame duvet headboard pillow house_headboard` |
 | `nightstand` | `x z w d h facing (n/s/e/w: where the drawers look) drawers (1-4) lamp (false hides it) color top handle shade entity plug power charging_w`: a bedside table with a table lamp that glows with its light. With `plug` (a phone charger's smart plug), a phone lies on top while it charges: while the plug draws more than `charging_w` (1.5 W) on `power`. `power` is found from the plug's own device when left out; with no power sensor, plug on means charging. Automatic bedrooms get one each side of the bed. |

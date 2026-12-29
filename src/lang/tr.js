@@ -764,6 +764,7 @@ export default {
   'Exceptional': 'Olağanüstü',
   "Tap a room's ball to see and control what's in it.": 'İçindekileri görmek ve kontrol etmek için bir odanın topuna dokunun.',
   'Floor above': 'Üst kat', 'Floor below': 'Alt kat',
+  'Simple': 'Basit', 'Wooden': 'Ahşaptan', 'Office chair': 'Ofis koltuğu', 'Custom piece': 'Özel parça',
   'Collapse all': 'Tümünü daralt',
   'Expand all': 'Tümünü genişlet',
   'No device': 'Cihazsız',

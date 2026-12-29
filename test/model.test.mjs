@@ -5,7 +5,7 @@ import { roofEdge, leanOf, roofOf } from '../src/roofart.js';
 import assert from 'node:assert/strict';
 import { DOOR_MATERIALS, PIECE_MATERIALS, pieceColor, pieceMaterial, topColor, doorMaterial, doorColor, grain, grainUV } from '../src/doormat.js';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
-import { VIEW_MODES, CARD_ORDER, tankRate, movePiece, clipBox } from '../src/model.js';
+import { VIEW_MODES, CARD_ORDER, tankRate, movePiece, groupParts, clipBox } from '../src/model.js';
 import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
 import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEntityId, dashKey, similarEntity } from '../src/repairs.js';
 import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
@@ -2028,7 +2028,7 @@ test('sensors as objects: what a camera sees, what a thermometer reads, what is 
 
 test('furniture list: every piece is in a group, once under All; a room starts on its own group', () => {
   assert.deepEqual(ALL_PIECES.filter(k => !FURN_TYPES[k]), []);
-  assert.deepEqual(Object.keys(FURN_TYPES).filter(k => !ALL_PIECES.includes(k)), ['cylinder', 'ball'], 'only the plain shapes are YAML-only');
+  assert.deepEqual(Object.keys(FURN_TYPES).filter(k => !ALL_PIECES.includes(k)), ['group', 'cylinder', 'ball'], 'only the plain shapes, and pieces made of them, are YAML-only');
   assert.deepEqual(groupsOnce().flatMap(g => g[3]).sort(), [...ALL_PIECES].sort());
   for (const k of APPLIANCES) assert.ok(groupPieces({ dryer: 'bath', fireplace: 'furniture' }[k] || 'kitchen').includes(k), k);
   for (const [rc, g] of [[{ name: 'Kitchen' }, 'kitchen'], [{ name: 'المطبخ' }, 'kitchen'], [{ name: 'Buanderie' }, 'bath'], [{ name: 'Guest WC' }, 'bath'], [{ name: 'Bedroom' }, 'furniture'], [{ name: 'Anything', outdoor: true }, 'outdoor'], [{ name: 'Box', garage: 'building' }, 'outdoor'], [{}, 'furniture']]) assert.equal(groupFor(rc), g, JSON.stringify(rc));
@@ -2297,4 +2297,13 @@ test('area_devices: rooms find their area by name, and carry every device in it'
   assert.ok(on[0].areaIds.includes('sensor.living_temp') && on[0].areaIds.includes('light.living') && !on[0].areaIds.includes('light.bed'));
   assert.equal(on[2].noArea, 'Cellar'); assert.equal(on[3].noArea, undefined); assert.equal(on[3].areaIds, undefined);
   assert.ok(off.every(r => !r.area && !r.areaIds && !r.noArea), 'without the option nothing changes');
+});
+
+test('group: its parts turn and move with it', () => {
+  const g = { type: 'group', x: 5, z: 3, parts: [{ type: 'box', x: 1, z: 0.2, w: 0.4, d: 0.1 }, { type: 'cylinder', x: 0, z: 1, radius: 0.2 }] }, at = f => groupParts(f).map(p => [p.x, p.z, p.w, p.d].map(v => (v == null ? v : Math.round(v * 100) / 100)));
+  assert.deepEqual(at(g), [[6, 3.2, 0.4, 0.1], [5, 4, undefined, undefined]]);
+  assert.deepEqual(at({ ...g, facing: 'w' }), [[4.8, 4, 0.1, 0.4], [4, 3, undefined, undefined]]);
+  assert.deepEqual(at({ ...g, facing: 'n' })[1], [5, 2, undefined, undefined]);
+  movePiece(g, 1, -1); assert.deepEqual(at(g)[1], [6, 3, undefined, undefined]);
+  assert.deepEqual(groupParts({ type: 'group' }), []);
 });

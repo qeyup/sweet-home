@@ -202,6 +202,7 @@ export const furnEntities = f => arr(f.entities ?? f.entity ?? (f.type === 'char
 
 // furniture types: [name, icon] (the card's popup and the card editor's palette)
 export const FURN_TYPES = { bed: ['Bed', 'mdi:bed'], sofa: ['Sofa', 'mdi:sofa'], table: ['Table', 'mdi:table-furniture'], chair: ['Chair', 'mdi:chair-rolling'],
+  group: ['Custom piece', 'mdi:shape-outline'], // one piece made of simple shapes (`parts`)
   tv: ['TV', 'mdi:television'], lamp: ['Lamp', 'mdi:floor-lamp'], fan: ['Ceiling fan', 'mdi:ceiling-fan'], marker: ['Device', 'mdi:map-marker-radius'], plant: ['Plant', 'mdi:sprout'],
   rug: ['Rug', 'mdi:rug'], nightstand: ['Bedside table', 'mdi:table-furniture'], box: ['Cabinet', 'mdi:wardrobe'], block: ['Counter', 'mdi:countertop'], cylinder: ['Cylinder', 'mdi:cylinder'], ball: ['Ball', 'mdi:circle'],
   charger: ['Phone charger', 'mdi:cellphone-charging'], stairs: ['Stairs', 'mdi:stairs'], blinds: ['Blinds', 'mdi:blinds'], curtain: ['Curtains', 'mdi:curtains'], vacuum: ['Robot vacuum', 'mdi:robot-vacuum'],
@@ -1654,6 +1655,16 @@ export function pipeList(v) {
   const ok = p => Array.isArray(p) && p.length > 1 && p[0] !== null && p[1] !== null && Number.isFinite(Number(p[0])) && Number.isFinite(Number(p[1]));
   if (!Array.isArray(v)) return [];
   return (v.some(ok) ? [v] : v.filter(Array.isArray)).map(P => P.filter(ok).map(p => [Number(p[0]), Number(p[1])])).filter(P => P.length > 1);
+}
+// a `group`: one piece drawn from simple shapes (`parts`: box, cylinder, ball), whose x and z are metres from the group's own, as it
+// stands facing south; `facing` turns it all. → its parts where they stand
+export function groupParts(f) {
+  const N = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v)), q = Math.max(0, ['s', 'w', 'n', 'e'].indexOf(f.facing || 's'));
+  return arr(f.parts).filter(p => p && typeof p === 'object').map(p => {
+    let x = N(p.x, 0), z = N(p.z, 0), w = N(p.w, 0.5), d = N(p.d, 0.5); for (let k = 0; k < q; k++) { [x, z] = [-z, x]; [w, d] = [d, w]; }
+    const type = String(p.type || 'box').toLowerCase();
+    return { ...p, type, x: N(f.x, 0) + x, z: N(f.z, 0) + z, ...(type === 'cylinder' || type === 'ball' ? {} : { w, d }) };
+  });
 }
 export function movePiece(f, dx, dz) {
   const r2 = v => Math.round(v * 100) / 100, N = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v));
