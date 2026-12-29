@@ -766,6 +766,7 @@ export default {
   'Floor above': 'Üst kat', 'Floor below': 'Alt kat',
   'Simple': 'Basit', 'Wooden': 'Ahşaptan', 'Office chair': 'Ofis koltuğu', 'Custom piece': 'Özel parça',
   'Only this room': 'Yalnızca bu oda',
+  'Move left': 'Sola taşı', 'Move right': 'Sağa taşı',
   'Collapse all': 'Tümünü daralt',
   'Expand all': 'Tümünü genişlet',
   'No device': 'Cihazsız',

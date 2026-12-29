@@ -766,6 +766,7 @@ export default {
   'Floor above': 'Verdieping hoger', 'Floor below': 'Verdieping lager',
   'Simple': 'Eenvoudig', 'Wooden': 'Van hout', 'Office chair': 'Bureaustoel', 'Custom piece': 'Eigen meubel',
   'Only this room': 'Alleen deze kamer',
+  'Move left': 'Naar links', 'Move right': 'Naar rechts',
   'Collapse all': 'Alles inklappen',
   'Expand all': 'Alles uitklappen',
   'No device': 'Zonder apparaat',

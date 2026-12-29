@@ -3652,6 +3652,15 @@ try {
 
   console.log('editor: areas by name');
   p = await open('?config=demo&editor=1');
+  { const r = await p.evaluate(async () => { // the arrows that move the picked piece
+    const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, k = editor._config.house.rooms.findIndex(r => r.furniture?.some?.(f => f.x != null)), list = editor._config.house.rooms[k].furniture, n = list.findIndex(f => f.x != null), keep = JSON.stringify(editor._config);
+    editor._step = 'rooms'; editor._sel = k; editor._levelFollowsRoom = true; editor._mode = 'furniture'; editor._fsel = n; editor._render(); await wait(50);
+    const f = () => editor._config.house.rooms[k].furniture[n], x0 = f().x, z0 = f().z, b = d => editor.querySelector(`[data-mv=${d}]`), ev = (d, type) => b(d).dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0 })), tap = d => { ev(d, 'pointerdown'); ev(d, 'pointerup'); }, near = (a, c) => Math.abs(a - c) < 0.011, steps = editor._hist.length;
+    tap('right'); out.right = near(f().x, x0 + 0.05); tap('left'); tap('left'); out.left = near(f().x, x0 - 0.05); tap('down'); out.down = near(f().z, z0 + 0.05); tap('up'); tap('up'); out.up = near(f().z, z0 - 0.05); b('up').click(); out.key = near(f().z, z0 - 0.1);
+    ev('right', 'pointerdown'); await wait(750); ev('right', 'pointerup'); const x1 = f().x; await wait(250); out.hold = x1 > x0 + 0.05 && f().x === x1; out.undo = editor._hist.length - steps <= 2;
+    editor.applyExternal(JSON.parse(keep)); editor._fsel = null; editor._mode = 'shape'; editor._render(); await wait(50);
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('editor: four arrows move the picked piece, 5 cm at a time or while held', r === true, r); }
   { const r = await p.evaluate(async () => { // the plan: only the room being edited, the others behind a button
     const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, svg = () => editor.querySelector('.sh-plan'), names = () => [...svg().querySelectorAll('text')].map(t => t.textContent), rooms = editor._config.house.rooms, k = rooms.findIndex(r => r.area === 'kitchen');
     const all = () => editor.querySelector('[data-planall]'); editor._step = 'rooms'; editor._sel = k; editor._mode = 'furniture'; editor._render(); await wait(50);

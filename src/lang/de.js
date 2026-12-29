@@ -766,6 +766,7 @@ export default {
   'Floor above': 'Etage höher', 'Floor below': 'Etage tiefer',
   'Simple': 'Einfach', 'Wooden': 'Aus Holz', 'Office chair': 'Bürostuhl', 'Custom piece': 'Eigenes Möbelstück',
   'Only this room': 'Nur dieser Raum',
+  'Move left': 'Nach links', 'Move right': 'Nach rechts',
   'Collapse all': 'Alle einklappen',
   'Expand all': 'Alle ausklappen',
   'No device': 'Ohne Gerät',

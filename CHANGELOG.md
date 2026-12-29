@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Editor: four arrows under the plan move the picked piece of furniture 5 cm at a time (hold one to go on).
 - Editor: the plan shows only the room being edited, enlarged; the Whole floor button brings the others back (remembered on the device).
 - Sweet Home 3D filling the window: it looks the same, and still fits the window, while the dashboard is edited.
 - Sweet Home 3D filling the window: the buttons and the floor and room lists are in one row where they fit, and in as many rows as they need where they don't.

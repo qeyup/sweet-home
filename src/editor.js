@@ -546,6 +546,7 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
       .sh-oced{display:block;margin:6px 0 12px}.sh-octa{width:100%;box-sizing:border-box;font:12px/1.4 monospace;margin:6px 0 12px;background:none;color:var(--primary-text-color);border:1px solid var(--divider-color);border-radius:8px;padding:8px}.sh-octa.bad{border-color:var(--error-color,#db4437)}
       .sh-row button,.sh-btn{padding:7px 12px;border-radius:8px;border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);font:inherit;font-size:13px;cursor:pointer;min-height:36px;display:inline-flex;align-items:center;gap:6px}
+      .sh-row.sh-move{direction:ltr;justify-content:center;margin:2px 0 10px}.sh-row.sh-move button{width:56px;min-height:46px;padding:0;justify-content:center;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.sh-row.sh-move button:active{background:var(--secondary-background-color)}.sh-row.sh-move ha-icon{--mdc-icon-size:24px;pointer-events:none}
       .sh-row button:disabled,.sh-btn:disabled{opacity:.4;cursor:default}
       .sh-btn ha-icon,.sh-row button ha-icon{--mdc-icon-size:18px}
       .sh-btn.del{color:var(--error-color)}.sh-btn.pri{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
@@ -1057,7 +1058,7 @@ class SweetHomeCardEditor extends HTMLElement {
     });
     arr(H.lock_badges).forEach((b, i) => { if (this._onLv(b) && by([N(b.x, 0), N(b.z, 0), N(b.x, 0), N(b.z, 0)])) h += `<circle cx="${X(N(b.x, 0))}" cy="${Z(N(b.z, 0))}" r="${dOn('badge', i) ? 10 : 7}" fill="#34d399" stroke="var(--card-background-color)" stroke-width="2"/>`; });
     // room names
-    rooms.forEach((r, i) => { const q = shapeOf(r).rects[0]; if (q && this._onLv(r) && mine(r)) h += `<text x="${X((q[0] + q[2]) / 2)}" y="${Z((q[1] + q[3]) / 2)}" text-anchor="middle" dominant-baseline="middle" font-size="${S * 0.38}" font-weight="${i === this._sel ? 700 : 400}" fill="var(--primary-text-color)" pointer-events="none" paint-order="stroke" stroke="var(--secondary-background-color)" stroke-width="4">${esc(this._roomName(r, i))}</text>`; });
+    rooms.forEach((r, i) => { const q = shapeOf(r).rects[0]; if (q && this._onLv(r) && mine(r)) h += `<text x="${X((q[0] + q[2]) / 2)}" y="${Z((q[1] + q[3]) / 2)}" text-anchor="middle" dominant-baseline="middle" font-size="${only ? 20 : S * 0.38}"${only ? ' opacity=".55"' : ''} font-weight="${i === this._sel ? 700 : 400}" fill="var(--primary-text-color)" pointer-events="none" paint-order="stroke" stroke="var(--secondary-background-color)" stroke-width="4">${esc(this._roomName(r, i))}</text>`; });
     if (this._mode === 'entities' && this._lpick) h += this._lightMarks(X, Z);
     // handles: corners of the selected rectangle (Shape) or piece (Furniture)
     for (const [x, z] of this._handles()) h += `<circle cx="${X(x)}" cy="${Z(z)}" r="8" fill="var(--card-background-color)" stroke="var(--primary-color)" stroke-width="3"/>`;
@@ -2911,6 +2912,21 @@ class SweetHomeCardEditor extends HTMLElement {
     if ((w0 === w1 && d0 === d1) || N(f.w, w0) !== w0 || N(f.d, d0) !== d0) return;
     f.w = w1; f.d = d1; this._toWall(f);
   }
+  // four arrows under the plan: the picked piece moves 5 cm, off the grid; held down it goes on. A run of them is one undo step
+  _moveBtns(f) {
+    const row = document.createElement('div'); row.className = 'sh-row sh-move'; row.setAttribute('role', 'group');
+    row.innerHTML = [['left', 'Move left', -1, 0], ['up', 'Move up', 0, -1], ['down', 'Move down', 0, 1], ['right', 'Move right', 1, 0]].map(([k, n, x, z]) => `<button data-mv="${k}" data-x="${x}" data-z="${z}" title="${t(n)}" aria-label="${t(n)}"><ha-icon icon="mdi:arrow-${k}"></ha-icon></button>`).join('');
+    const go = b => { movePiece(f, b.dataset.x * 0.05, b.dataset.z * 0.05); this._emit(true); const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg); };
+    row.querySelectorAll('button').forEach(b => {
+      let timer = null; const stop = () => { clearTimeout(timer); timer = null; };
+      const again = () => { if (!b.isConnected) return stop(); go(b); timer = setTimeout(again, 90); };
+      b.addEventListener('pointerdown', e => { if (e.button > 0) return; stop(); go(b); timer = setTimeout(again, 400); });
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, stop);
+      b.addEventListener('contextmenu', e => e.preventDefault()); // a long press on a phone
+      b.addEventListener('click', e => { if (!e.detail) go(b); }); // from the keyboard
+    });
+    return row;
+  }
   _pieceForm(slot, r, f) {
     const ty = f.type, ck = COLOR_KEY[ty] || 'color', fields = (PIECE_FIELDS[ty] || []).filter(([k]) => !(ty === 'table' && k === 'facing' && !wallTable(f)) && !(ty === 'chair' && k === 'material' && f.style !== 'wood') && !(ty === 'plant' && k === 'stems' && f.kind !== 'palm') && !(ty === 'oven' && k === (f.style === 'built-in' ? 'hob' : 'y')) && !(ty === 'fireplace' && (k === 'y' ? f.style !== 'linear' : k === 'lit' && furnEntities(f).length > 0))), mainLabel = MAIN_LABEL[ty] || 'Color'; // Stems only for a palm
     const ents = furnEntities(f);
@@ -2937,6 +2953,7 @@ class SweetHomeCardEditor extends HTMLElement {
       ...(parts.length ? [{ type: 'grid', name: '', schema: parts.map(([k]) => ({ name: 'c_' + k, selector: { color_rgb: {} } })) }] : []),
       ...(ents.length || ty === 'ac' ? [{ name: 'badge', selector: { boolean: {} } }] : []), // an AC is linked to its room's climate entity even when none is picked
     ];
+    slot.appendChild(this._moveBtns(f));
     const head = document.createElement('div'); head.className = 'sh-row'; head.style.marginBottom = '6px';
     head.innerHTML = `<b style="flex:1">${esc(t(FURN_TYPES[ty]?.[0] || ty))}</b>${ROUND.includes(ty) ? '' : `<button data-turn title="${t('Turn a quarter clockwise')}"><ha-icon icon="mdi:rotate-right"></ha-icon>${t('Turn')}</button>`}
       <button data-copy><ha-icon icon="mdi:content-copy"></ha-icon>${t('Duplicate')}</button><button class="del" data-delp><ha-icon icon="mdi:delete-outline"></ha-icon>${t('Delete')}</button>`;
