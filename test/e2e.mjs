@@ -3700,6 +3700,23 @@ try {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); out.escape = card._sel === null && !$('rpop').classList.contains('open');
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Sweet Home 3D: only the 3D view (420 px), a room opens as a pop-up that closes beside it or with Escape', r === true, r); }
+  { const r = await p.evaluate(async () => { // a card that fills the window: its buttons and lists in one row where they fit, else in as many as it takes
+    const R = card.shadowRoot, cfg = card._config, was = card.style.cssText, out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+    card.setConfig({ ...cfg, fill_screen: true, show_title: false }); await wait(300);
+    const rows = async w => { card.style.cssText = `display:block;width:${w}px`; await wait(120); const st = R.querySelector('.stage-top'), right = st.getBoundingClientRect().right, b = [...st.querySelectorAll('button,.pickrow label')].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()); return b.some(x => x.right > right + 1) ? 'out' : new Set(b.map(x => Math.round((x.top + x.height / 2) / 10))).size; };
+    out.bare = card.hasAttribute('bare'); out.wide = await rows(1100) === 1; out.side = await rows(860) === 1; const ph = await rows(400); out.phone = ph === 2 || ph === 3; const n = await rows(300); out.narrow = n >= 3 && n !== 'out';
+    if (!Object.values(out).every(Boolean)) out.got = [await rows(1100), await rows(860), await rows(400), n].join();
+    { // the dashboard's edit mode: Home Assistant sets `preview` and puts a row of buttons under the card; the look and the fit stay. In the editor's popup: the look only
+      const home = card.parentNode, next = card.nextSibling, prev = card.preview, hidden = e => getComputedStyle(e).display === 'none', off = () => [R.querySelector('.stage-top .title'), R.getElementById('legend'), R.getElementById('lvls')].every(hidden) && !hidden(R.getElementById('pickrow'));
+      const others = [...document.body.children].filter(e => e !== card && e.style.display !== 'none').map(e => [e, e.style.display]); card.style.cssText = '';
+      const box = document.createElement('hui-card-options'), bar = document.createElement('div'); box.style.display = 'block'; bar.style.height = '56px'; for (const [e] of others) if (!e.contains(card)) e.style.display = 'none';
+      document.body.appendChild(box); box.append(card, bar); card.preview = true; await wait(600);
+      out.edit = card.hasAttribute('fill') && off(); out.noScroll = document.scrollingElement.scrollHeight <= innerHeight + 1 && bar.getBoundingClientRect().bottom <= innerHeight + 1; if (!out.noScroll) out.sizes = [document.scrollingElement.scrollHeight, innerHeight, bar.getBoundingClientRect().bottom, card.style.getPropertyValue('--fill-h')].join();
+      const pop = document.createElement('hui-card-preview'); document.body.appendChild(pop); pop.append(card); await wait(300); out.popup = !card.hasAttribute('fill') && off();
+      home.insertBefore(card, next); box.remove(); pop.remove(); for (const [e, d] of others) e.style.display = d; card.preview = prev; await wait(200); }
+    card.style.cssText = was; card.setConfig(cfg); await wait(300);
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('Sweet Home 3D filling the window: the bar takes one row where it fits, more where it does not', r === true, r); }
   { const r = await p.evaluate(async () => {
     const R = card.shadowRoot, out = {};
     card.layout = 'grid'; card.style.cssText = 'display:block;height:300px'; await new Promise(r => setTimeout(r, 50));

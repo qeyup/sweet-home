@@ -103,9 +103,9 @@ export class SweetHomeCard extends HTMLElement {
   }
   // the card editor is open in Home Assistant's popup and this card is not the popup's preview (it is the one on the
   // dashboard behind it): its 3D view stops drawing until the popup closes, so the editor and the preview stay smooth
+  _inDialog(el) { for (let n = el, i = 0; n && i < 80; i++) { if (/-dialog$|^dialog$|^hui-card-preview$/i.test(n.tagName || '')) return true; n = n.host || n.parentNode; } return false; }
   _syncHold() {
-    const inDialog = el => { for (let n = el, i = 0; n && i < 80; i++) { if (/-dialog$|^dialog$|^hui-card-preview$/i.test(n.tagName || '')) return true; n = n.host || n.parentNode; } return false; };
-    const ed = window.__sweetHomeEditor, held = !!(ed?.isConnected && this.isConnected && inDialog(ed) && !inDialog(this));
+    const inDialog = el => this._inDialog(el), ed = window.__sweetHomeEditor, held = !!(ed?.isConnected && this.isConnected && inDialog(ed) && !inDialog(this));
     // the editor's preview while Tabs & panels is open: the 3D view folds away, so the cards under it (the Home tab's side
     // column, which sits below the 3D view in the popup's narrow preview) come into sight and a change to them shows
     const fold = !!(!this._solo && ed?.isConnected && ed._step === 'panels' && this.isConnected && inDialog(ed) && inDialog(this));
@@ -125,7 +125,7 @@ export class SweetHomeCard extends HTMLElement {
   }
   _syncEditing() {
     const e = this._isEditing(); if (e === this._editing) return;
-    this._editing = e; this.toggleAttribute('editing', e);
+    this._editing = e; this.toggleAttribute('editing', e); this._fillSoon?.();
     if (!e) { // left edit mode: stop moving furniture and renaming
       if (this._arrange) { this._arrange = false; if (this._three) this._three.arrange = false; this.$?.('arrBtn')?.classList.remove('on'); }
       if (this._naming) { this._naming = null; this._pendNames = null; }
@@ -438,8 +438,8 @@ export class SweetHomeCard extends HTMLElement {
               <button class="ibtn" data-act="spin" id="spinBtn" title="${tr('Auto-rotate')}">${ic('mdi:autorenew')}</button>
               ${this._hass?.user?.is_admin && !MODEL.gltf ? `<button class="ibtn edit-only ${this._arrange ? 'on' : ''}" data-act="arrange" id="arrBtn" title="${tr('Move furniture')}" aria-label="${tr('Move furniture')}">${ic('mdi:cursor-move')}</button>` : ''}
             </div>
+            ${this._solo ? '<div class="pickrow" id="pickrow" hidden></div>' : ''}
           </div>
-          ${this._solo ? '<div class="pickrow" id="pickrow" hidden></div>' : ''}
           <div class="foldnote">${ic('mdi:arrow-collapse-vertical')}<span>${tr('The 3D view is folded while Tabs & panels is open, so the cards show here')}</span></div>
           <div class="viewport" id="viewport">
             <canvas id="cv"></canvas>
@@ -1417,7 +1417,7 @@ export class SweetHomeCard extends HTMLElement {
     el.style.display = '';
     el.innerHTML = [...L].reverse().map(l => `<button data-act="level" data-level="${l.level}" role="tab" aria-selected="${l.level === this._level}" class="${l.level === this._level ? 'on' : ''}" title="${esc(tr(l.name, l.level))}">${l.icon ? ic(l.icon) : ''}<span>${esc(label(l))}</span></button>`).join('');
   }
-  // Sweet Home 3D with `floor_menu`: a second row over the 3D view, with the floor and one of its rooms to look at
+  // Sweet Home 3D with `floor_menu`: two lists after the bar's buttons (in the same row where they fit), with the floor and one of its rooms to look at
   _renderPicks(label) {
     const el = this.$?.('pickrow'), L = MODEL?.levels || []; if (!el) return;
     if (this._pick && ROOM[this._pick]?.level !== this._level) this._pick = null;
@@ -1656,18 +1656,20 @@ export class SweetHome3DCard extends SweetHomeCard {
   connectedCallback() {
     super.connectedCallback?.();
     this._fillH ||= () => this._fill(); window.addEventListener('resize', this._fillH);
-    for (const ms of [0, 100, 400, 1500]) setTimeout(this._fillH, ms); // Home Assistant's bars can arrive just after
+    this._fillSoon();
   }
+  // Home Assistant's bars can arrive just after, or change when the dashboard's edit mode opens or closes
+  _fillSoon() { if (this._fillH) for (const ms of [0, 100, 400, 1500]) setTimeout(this._fillH, ms); }
   disconnectedCallback() { super.disconnectedCallback?.(); if (this._fillH) window.removeEventListener('resize', this._fillH); }
   _fill() {
-    const F = this._config?.fill_screen, on = (F === true || (F !== false && this._layout === 'panel')) && this.isConnected && !this._previewProp && this._layout !== 'grid';
-    this.toggleAttribute('fill', on); this.toggleAttribute('bare', on && this._config?.show_title !== true); this.toggleAttribute('flmenu', this._config?.floor_menu ?? this.hasAttribute('bare')); if (!on) { this.style.removeProperty('--fill-h'); return; }
+    const F = this._config?.fill_screen, look = (F === true || (F !== false && this._layout === 'panel')) && this.isConnected && this._layout !== 'grid', on = look && !this._inDialog(this); // on a dashboard being edited it fills the window too (a row of buttons under it included); in the card editor's popup it only looks the same
+    this.toggleAttribute('fill', on); this.toggleAttribute('bare', look && this._config?.show_title !== true); this.toggleAttribute('flmenu', this._config?.floor_menu ?? this.hasAttribute('bare')); if (!on) { this.style.removeProperty('--fill-h'); return; }
     let under = 0; // the space Home Assistant keeps free under the card (a phone's gesture bar, a bottom tab bar)
     for (let n = this; n; n = n.assignedSlot || n.parentElement || n.getRootNode()?.host) { const s = getComputedStyle(n), px = v => parseFloat(v) || 0; under += px(s.marginBottom) + (n === this ? 0 : px(s.paddingBottom) + px(s.borderBottomWidth)); }
-    const top = this.getBoundingClientRect().top + (document.scrollingElement?.scrollTop || 0), h = Math.max(280, Math.floor(window.innerHeight - top - under)), set = v => { if (this.style.getPropertyValue('--fill-h') !== v) this.style.setProperty('--fill-h', v); };
+    const top = this.getBoundingClientRect().top + (document.scrollingElement?.scrollTop || 0), h = Math.max(200, Math.floor(window.innerHeight - top - under)), set = v => { if (this.style.getPropertyValue('--fill-h') !== v) this.style.setProperty('--fill-h', v); };
     set(`${h}px`);
     const over = (document.scrollingElement?.scrollHeight || 0) - window.innerHeight; // anything else that still makes the page a little too long
-    if (over > 0 && over < 200) { set(`${Math.max(280, h - over)}px`); if (document.scrollingElement.scrollHeight - window.innerHeight >= over) set(`${h}px`); } // no help: the space is not the card's
+    if (over > 0 && over < 200) { set(`${Math.max(200, h - over)}px`); if (document.scrollingElement.scrollHeight - window.innerHeight >= over) set(`${h}px`); } // no help: the space is not the card's
   }
 }
 if (!customElements.get('sweet-home-card')) customElements.define('sweet-home-card', SweetHomeCard);

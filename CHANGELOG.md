@@ -6,6 +6,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Sweet Home 3D filling the window: it looks the same, and still fits the window, while the dashboard is edited.
+- Sweet Home 3D filling the window: the buttons and the floor and room lists are in one row where they fit, and in as many rows as they need where they don't.
 - Furniture: `chair` has a `style` (`wood`, `office`); `group` makes one piece out of several simple shapes, so it is one piece in the editor too.
 - Editor: a room linked to its area by name (or a list of names) is read as the card reads it, not reported as linked to an area that no longer exists. With `area_devices`, two rooms sharing an area is no warning.
 - Sweet Home 3D with `floor_menu`: no legend on the 3D view (`legend: true` shows it).

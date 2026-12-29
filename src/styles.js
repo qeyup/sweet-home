@@ -1125,19 +1125,32 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([solo][fill]){display:block;height:var(--fill-h,calc(100dvh - var(--header-height,56px)));overflow:hidden}
 :host([solo][fill]) .sh-card,:host([solo][fill]) .app.solo{height:100%}
 :host([solo][fill]) .app.solo .viewport{flex:1 1 auto;height:auto;min-height:120px}
-/* a card that fills the window: no title (Home Assistant's bar has it), all its buttons in one row */
-:host([solo][bare]) .stage-top{flex-wrap:nowrap;gap:8px}
+/* a card that fills the window: no title (Home Assistant's bar has it). Its buttons and lists are in one row where they all fit; what
+   doesn't goes on to the next, in as many rows as it takes, and each row is filled */
+:host([solo][bare]) .stage-top{gap:8px}
 :host([solo][bare]) .stage-top .title{display:none}
-:host([solo][bare]) .stage-top .tools{order:-1}
-:host([solo][bare]) #modeSeg{margin-inline-start:auto}
+:host([solo][bare]) .stage-top .tools{order:-1;flex:3 0 auto;gap:4px}
+:host([solo][bare]) .stage-top .seg{flex:3 0 auto;padding:2px;border-radius:12px;margin:0}
+:host([solo][bare]) .stage-top .navb{flex-grow:2}
+:host([solo][bare]) .stage-top .tools .ibtn{flex:1 0 38px;width:auto;height:42px}
+:host([solo][bare]) .stage-top .seg button{flex:1 0 36px;height:36px;padding:0;justify-content:center}
+:host([solo][bare]) .stage-top ha-icon{--mdc-icon-size:20px}:host([solo][bare]) .pickrow>label>ha-icon{--mdc-icon-size:18px}
+:host([solo][bare]) .pickrow{flex:4 1 300px}
+@media (max-height:440px){:host([solo]) .zoomb{flex-direction:row}} /* a phone on its side: the two pairs of buttons side by side, not one over the other */
+@container app (min-width:660px){ /* wide enough for more than the buttons: they keep their size and the lists take what is left */
+  :host([solo][bare]) .stage-top .tools,:host([solo][bare]) .stage-top .seg{flex-grow:0}
+  :host([solo][bare]) .stage-top .tools .ibtn,:host([solo][bare]) .stage-top .seg button{flex-basis:42px}
+}
+@container app (max-width:999px){:host([solo][bare]) #modeSeg button span{display:none}}
+@container app (min-width:1000px){:host([solo][bare]) #modeSeg button{padding:0 12px}}
 :host([solo][flmenu]) .lvls,:host([solo]:not([flmenu])) .pickrow,.pickrow[hidden]{display:none!important} /* the floors are in the second row */
 :host([solo][flmenu]) .navb [data-nav=in],:host([solo][flmenu]) .navb [data-nav=out],:host([solo]:not([flmenu])) .zoomb,.viewport:has(.drawer.open) .zoomb{display:none!important} /* zoom: in the 3D view's corner, where the floor buttons were */
 .zoomb{position:absolute;inset-inline-end:12px;bottom:12px;display:flex;flex-direction:column;gap:4px;padding:4px;border-radius:14px;background:rgba(var(--s1),.72);border:1px solid rgba(var(--ink),.1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:1}
 :host([solo][flmenu]) .legend:not(.keep){display:none}
 .zoomb.floorb{top:12px;bottom:auto}.zoomb[hidden]{display:none}.zoomb [aria-disabled=true]{opacity:.35;cursor:default}
 .zoomb button{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;color:var(--tx);touch-action:manipulation}.zoomb button:active{background:rgba(var(--ink),.12)}.zoomb ha-icon{--mdc-icon-size:22px}
-.pickrow{display:flex;gap:8px;margin-bottom:8px}
-.pickrow label{position:relative;flex:1 1 0;min-width:0;max-width:280px;display:flex;align-items:center}
+.pickrow{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%;min-width:0}
+.pickrow label{position:relative;flex:1 1 140px;min-width:0;max-width:280px;display:flex;align-items:center}
 .pickrow label>ha-icon{position:absolute;inset-inline-start:12px;--mdc-icon-size:18px;color:var(--mu);pointer-events:none}
 .pickrow label::after{content:'';position:absolute;inset-inline-end:15px;width:7px;height:7px;margin-top:-4px;border:solid var(--mu);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
 .pickrow select{-webkit-appearance:none;appearance:none;width:100%;height:42px;padding-block:0;padding-inline:38px 32px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font:inherit;font-size:13px;font-weight:600;text-overflow:ellipsis;cursor:pointer}
@@ -1145,14 +1158,8 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .pickrow option{background:var(--card-background-color,var(--sheet));color:var(--tx)}
 @media (max-width:600px){
   :host([solo][bare]) .stage{padding:6px}
-  :host([solo][bare]) .stage-top{gap:5px;margin-bottom:6px}
-  :host([solo][bare]) .pickrow{gap:5px;margin-bottom:6px}.pickrow label{max-width:none}
-  :host([solo][bare]) .stage-top .tools{flex:4 1 0;min-width:0;gap:3px}
-  :host([solo][bare]) .stage-top .seg{flex:3 1 0;min-width:0;padding:2px;border-radius:12px;margin:0}
-  :host([solo][bare]) .stage-top .navb{flex-grow:4}:host([solo][bare][flmenu]) .stage-top .navb{flex-grow:2.4}
-  :host([solo][bare]) .stage-top .seg button,:host([solo][bare]) .stage-top .tools .ibtn{flex:1 1 0;width:auto;min-width:0;height:36px;padding:0;justify-content:center}
-  :host([solo][bare]) .stage-top .tools .ibtn{height:42px}
-  :host([solo][bare]) .stage-top ha-icon{--mdc-icon-size:20px}
+  :host([solo][bare]) .stage-top{gap:6px;margin-bottom:6px}
+  .pickrow{gap:6px}.pickrow label{max-width:none}
 }
 /* Sweet Home 3D sits among other cards, so it follows the dashboard theme like they do. It is drawn inside a real
    ha-card: the theme's card background, corners, border and shadow apply (and card-mod theme rules such as
