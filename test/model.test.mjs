@@ -2288,6 +2288,13 @@ test('stairs with two flights: the landing keeps the room\'s shape, the climb fi
   const m = mode => buildModel({ house: { rooms: [{ id: 'a', rects: [[0, 0, 2, 3]], furniture: [{ type: 'stairs', shape: 'u', axis: 'z', from: [0, 3], to: [2, 0], mode }] }] } }, { states: {}, entities: {}, devices: {}, areas: {}, floors: {} }).furniture.find(f => f.type === 'stairs');
   assert.ok(m('up').reverse && Math.abs(m('up').rise * 15 - 1.35 * 0.92) < 1e-9); const s = m('split'); assert.deepEqual(s.well, [s.x0, s.z0, s.x1, s.z1]);
 });
+test('a roof on a floor of its own: one more floor, with the solar panels that lie on it', () => {
+  const M = (own, level) => buildModel({ house: { rooms: [{ id: 'a', level: 1, rects: [[0, 0, 8, 5]], furniture: [{ type: 'solar', x: 4, z: 3.5 }, { type: 'solar', x: 4, z: 1, y: 0 }, { type: 'pc', x: 2, z: 2 }] }, { id: 'g', level: 0, rects: [[0, 0, 8, 5]] }], roofs: [{ from: [0, 0], to: [8, 5], level, own_floor: own }] } }, { states: {}, entities: {}, devices: {}, areas: {}, floors: {} });
+  const m = M('Tejado'); assert.deepEqual(m.levels.map(l => [l.level, l.over]), [[0, undefined], [1, undefined], [2, 1]]); assert.equal(m.levels[2].name, 'Tejado'); assert.equal(m.roofs[0].own, 2); assert.equal(m.roofs[0].level, 1);
+  assert.deepEqual(m.furniture.map(f => f.level), [2, 1, 1]); assert.equal(M(true).levels[2].name, 'Roof');
+  for (const n of [M(undefined), M(true, 0)]) { assert.equal(n.levels.length, 2); assert.equal(n.roofs[0].own, undefined); assert.deepEqual(n.furniture.map(f => f.level), [1, 1, 1]); }
+});
+
 test('sloped roofs: heights, skylights, and which walls end at the eaves', () => {
   const roofs = v => buildModel({ house: { roofs: v, rooms: [{ id: 'a', rects: [[0, 0, 8, 5]] }] } }, { states: {}, entities: {}, devices: {}, areas: {}, floors: {} }).roofs;
   const [R] = roofs([{ from: [0, 0], to: [8, 5], eave: 0.5, windows: [{ side: 'n', from: 1, to: 2, low: 1, high: 2 }, { side: 'e', from: 1, to: 2 }] }]);

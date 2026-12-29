@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Sloped roofs: `own_floor` makes the roof a floor of its own, so the attic shows without it and the floor above shows it whole, with its solar panels.
 - Furniture: the case of a computer (`pc`) lights up while it is on: its edges, its glass sides and a glow around it.
 - Furniture: an electricity `meter` whose lights run in or out while the home imports or exports, and `energy_flow`, a strip in Sweet Home 3D with solar, use and grid.
 - Furniture: `solar` panels (they lie on the slope of the roof over them), an `inverter` with its power on its screen, and a `router` can hang on a wall (`style: wall`).

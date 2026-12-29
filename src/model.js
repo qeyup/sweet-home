@@ -19,6 +19,7 @@ import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
 import { placeAppliances } from './appliances.js';
 import { roofOf, leanOf } from './roofart.js';
+import { onRoof, panelsOnRoof } from './netart.js';
 import { appliancesIn, pieceLinks, rootOf, CLOSED, PIECE_KINDS, keyOf } from './devcard.js';
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
@@ -1626,6 +1627,16 @@ export function buildModel(cfg = {}, hass) {
     system: panel('system'),
   };
 
+  // sloped roofs; `own_floor` (true, or its name): a floor of its own over the attic, which then shows without it, with the solar panels that lie on it
+  const roofs = arr(house.roofs).filter(f => f?.shape !== 'lean_to').map(f => { const R = roofOf(f, sx, sz, f.level != null ? lvOf(f.level) : levels[levels.length - 1]?.level ?? 0); return R && f.own_floor ? { ...R, own: true, name: typeof f.own_floor === 'string' ? f.own_floor : 'Roof' } : R; }).filter(Boolean);
+  const topLv = levels[levels.length - 1]?.level ?? 0; let roofLv = null;
+  for (const R of roofs) if (R.own) {
+    if (R.level !== topLv) { delete R.own; continue; } // only over the top floor
+    if (roofLv == null) { roofLv = topLv + 1; levels.push({ level: roofLv, name: R.name, icon: null, over: topLv }); }
+    R.own = roofLv;
+    for (const f of furniture) if (f.type === 'solar' && f.y == null && (f.level ?? 0) === R.level && (f.panels ? panelsOnRoof(R, f) : onRoof(R, { x: f.x, z: f.z, w: num(f.w, 2.1), d: num(f.d, 1.25) }))) f.level = roofLv;
+  }
+
   return {
     E, rooms, walls, doors, doorInfo, furniture, badges, levels,
     plan: { W, D, CX: W / 2, CZ: D / 2 },
@@ -1634,7 +1645,7 @@ export function buildModel(cfg = {}, hass) {
     facade: facadeOf(house.facade), // the outside of the outer walls
     frames: house.frames ?? null, // the colour of the window frames
     leanTos: arr(house.roofs).filter(f => f?.shape === 'lean_to').map(f => leanOf(f, sx, sz, f.level != null ? lvOf(f.level) : levels[0]?.level ?? 0)).filter(Boolean),
-    roofs: arr(house.roofs).filter(f => f?.shape !== 'lean_to').map(f => roofOf(f, sx, sz, f.level != null ? lvOf(f.level) : levels[levels.length - 1]?.level ?? 0)).filter(Boolean),
+    roofs,
     title: cfg.title || 'My Home', auto, has, hasMS,
     gltf: house.type === 'gltf' ? { url: house.url, scale: num(house.scale, 1), rotation: num(house.rotation, 0), offset: house.offset || [0, 0, 0], rooms: house.mesh_rooms || {} } : null,
     // the tab bar's order (`tab_order`: tab keys; the tabs it doesn't name keep their place after the named ones)

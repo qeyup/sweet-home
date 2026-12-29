@@ -1473,7 +1473,7 @@ export class SweetHomeCard extends HTMLElement {
     this._renderLevels(); this._three?.sync();
   }
   _select(id, keepFurn) {
-    if (id && ROOM[id] && ROOM[id].level !== this._level) this._setLevel(ROOM[id].level);
+    if (id && ROOM[id] && ROOM[id].level !== this._level && ROOM[id].level !== MODEL.levels?.find(l => l.level === this._level)?.over) this._setLevel(ROOM[id].level); // a solar panel on the roof: its window opens over the roof
     if (id !== this._sel) this._acOpen = null;
     if (!keepFurn) this._fsel = null;
     if (id !== this._sel) { this._naming = null; this._ordering = null; this._pendOrder = null; }

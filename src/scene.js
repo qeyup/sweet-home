@@ -14,7 +14,7 @@ import { buildDoor } from './doorart.js';
 import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
 import { NET_SIZE, buildPc, buildRouter, buildIrrigation, buildInverter, buildMeter, buildSolar, onRoof, panelsOnRoof } from './netart.js';
 import { turnOf, buildCamera, buildThermo, buildCarLive, buildCable, syncSensor, sensorSig, tendSensor, follow } from './sensorart.js';
-import { buildRoof, roofEdge, tendRoof } from './roofart.js';
+import { buildGables, buildRoof, roofEdge, tendRoof } from './roofart.js';
 import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
 // a device set to show less movement: the flames stand still
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -123,9 +123,11 @@ export class HouseScene {
   // the group of the floor that is being built (`_cl`)
   _at() {
     const l = this._cl ?? 0; let g = this.lv[l];
-    if (!g) { g = this.lv[l] = new this.T.Group(); g.userData.level = l; g.visible = l === this.level; this.scene.add(g); }
+    if (!g) { g = this.lv[l] = new this.T.Group(); g.userData.level = l; g.visible = l === this.level || l === this._base(); this.scene.add(g); }
     return g;
   }
+  // a roof that is a floor of its own (`own_floor`) shows closed over the floor under it: that floor, else `l` itself
+  _base(l = this.level) { return MODEL?.levels?.find(q => q.level === l)?.over ?? l; }
   // Christmas decorations (`christmas`, see christmas.js): string lights along the outside walls of every floor, a tree
   // with baubles and a star in the living room (no snow inside the 3D view). Built the first time they are turned on,
   // then only shown or hidden. A 3D file (.glb) house gets none.
@@ -192,7 +194,7 @@ export class HouseScene {
   }
   setLevel(l) {
     const was = this.homePhi; this.level = l; if (this.vmode !== 'top' && !this.sel && Math.abs(this.goal.phi - was) < 0.01) this.goal.phi = this.homePhi;
-    this._lowerGround(); for (const k in this.lv) this.lv[k].visible = Number(k) === l;
+    this._lowerGround(); for (const k in this.lv) this.lv[k].visible = Number(k) === l || Number(k) === this._base();
     this.hover = null; this.hoverF = null; this.renderer.shadowMap.needsUpdate = true; this._dirty = true;
     // each floor framed on its own: switching floors (at the angled view's home, nothing selected) frames the shown one
     if ((this.fitView || this._startA()) && !this.sel && this.vmode !== 'top' && !this._focusR?.() && this._home()) { this.goal.radius = this.baseR; this.goal.target.copy(this.baseT); }
@@ -200,6 +202,8 @@ export class HouseScene {
   }
   // a hit counts only when everything above it is shown (the other floors are hidden, not removed)
   _shown(o) { for (let n = o; n; n = n.parent) if (!n.visible) return false; return true; }
+  // …and on a roof only what lies on it: the rooms under it are closed off
+  _hit(o) { if (!this._shown(o)) return false; if (this._base() === this.level) return true; for (let n = o; n; n = n.parent) if (n === this.lv[this.level]) return true; return false; }
 
   // Room lights. three.js lights shine through walls (no shadows from lamps: too costly), so a lamp in one room lit the
   // rooms around it. These lights are drawn by our own code in every lit material: each one lights only its room and
@@ -417,7 +421,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
 
   // the ground lies under the lowest area of the shown floor
   _lowerGround() {
-    const deep = showBelow(this.below, this.level, this._belowOn()), low = deep ? -deep + this._low(this.below.levels[0]) : this._low(this.level);
+    const deep = showBelow(this.below, this._base(), this._belowOn()), low = deep ? -deep + this._low(this.below.levels[0]) : this._low(this._base());
     for (const o of this.under || []) o.position.y = o.userData.y + low;
     this.deep = deep;
   }
@@ -864,20 +868,23 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     }
     cur = null; cut = null; yard = null;
     this.roofs3 = (MODEL.roofs || []).map(R => { // sloped roofs (roofart.js)
-      this._cl = R.level; const A = buildRoof(T, R, (x, z) => this.w(x, z), toColor(R.color, 0x9a5540), facade, toColor(MODEL.frames, 0x334155)); this._at().add(A.g); return A;
+      this._cl = R.own ?? R.level; const A = buildRoof(T, R, (x, z) => this.w(x, z), toColor(R.color, 0x9a5540), facade, toColor(MODEL.frames, 0x334155)); this._at().add(A.g); return A;
     });
+    // a roof on a floor of its own: the attic keeps its end walls, as high as any wall and cut along the slopes
+    this.gables3 = (MODEL.roofs || []).filter(R => R.own != null && WALL_H > R.eave + 0.05).map(R => { this._cl = R.level; const A = buildGables(T, R, (x, z) => this.w(x, z), WALL_H, facade, capMat); this._at().add(A.g); return A; });
   }
 
   // see-through walls (`wall_fade`): an outer wall fades while its outside faces the camera, and comes back as the view
   // turns away; seen from above (the floor plan) nothing fades. Returns how much is still changing.
   _fadeWalls(k) {
+    if (this._base() !== this.level) k = 1; // under its closed roof the house is whole
     if (this.cutWalls?.length) return this._cutWalls(k);
     if (!this.fadeWalls?.length) return 0;
     const o = this.orbit, sp = Math.sin(o.phi), vx = sp * Math.sin(o.theta), vz = sp * Math.cos(o.theta); // towards the camera, flat
     const flat = Math.hypot(vx, vz); let mv = 0;
     for (const W of this.fadeWalls) {
       const face = flat < 0.25 ? -1 : (W.out[0] * vx + W.out[1] * vz) / flat; // 1: the wall's outside looks straight at the camera
-      const goal = face > 0.2 ? 0.16 : face > 0 ? 1 - 0.84 * (face / 0.2) : 1;
+      const goal = this._base() !== this.level ? 1 : face > 0.2 ? 0.16 : face > 0 ? 1 - 0.84 * (face / 0.2) : 1;
       const d = goal - W.op; if (Math.abs(d) < 0.003) continue;
       W.op += d * k; mv += Math.abs(d);
       for (const m of W.meshes) {
@@ -890,7 +897,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
 
   _fadeRoofs(k) {
     const o = this.orbit, sp = Math.sin(o.phi), v = [sp * Math.sin(o.theta), Math.cos(o.phi), sp * Math.cos(o.theta)];
-    return (this.roofs3 || []).reduce((a, R) => a + (R.level === this.level ? tendRoof(R, v, k) : 0), 0);
+    return [...(this.roofs3 || []), ...(this.gables3 || [])].reduce((a, R) => a + (R.level === this.level ? tendRoof(R, v, k) : 0), 0);
   }
 
   _cutWalls(k) {
@@ -898,7 +905,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const flat = Math.hypot(vx, vz), low = Math.max(0.2, WALL_H * 0.26); let mv = 0;
     for (const W of this.cutWalls) {
       const d0 = flat < 0.25 ? -1 : (W.n[0] * vx + W.n[1] * vz) / flat, face = W.outer ? d0 : Math.abs(d0);
-      const goal = face > 0.45 ? 1 : face > 0.2 ? (face - 0.2) / 0.25 : 0;
+      const goal = this._base() !== this.level ? 0 : face > 0.45 ? 1 : face > 0.2 ? (face - 0.2) / 0.25 : 0;
       const d = goal - W.f; if (Math.abs(d) < 0.003) continue;
       W.f += d * k; mv += Math.abs(d);
       const C = W.top + (low - W.top) * W.f;
@@ -1335,12 +1342,12 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             S.rl = f.level ?? 0; this.sens.push(S); break;
           }
           case 'solar': { // solar panels (netart.js): on the slope of the roof over them, else tilted on the ground or a flat roof
-            const p = { x: N(f.x, 0), z: N(f.z, 0), w: Math.max(0.5, N(f.w, 2.1)), d: Math.max(0.5, N(f.d, 1.25)) }, lv = f.level ?? 0, i = f.y != null ? -1 : (MODEL.roofs || []).findIndex(R => R.level === lv && (f.panels ? panelsOnRoof(R, { ...p, panels: f.panels, panel_size: f.panel_size }) : onRoof(R, p))), R = MODEL.roofs?.[i]; let S;
+            const p = { x: N(f.x, 0), z: N(f.z, 0), w: Math.max(0.5, N(f.w, 2.1)), d: Math.max(0.5, N(f.d, 1.25)) }, lv = f.level ?? 0, i = f.y != null ? -1 : (MODEL.roofs || []).findIndex(R => (R.own ?? R.level) === lv && (f.panels ? panelsOnRoof(R, { ...p, panels: f.panels, panel_size: f.panel_size }) : onRoof(R, p))), R = MODEL.roofs?.[i]; let S;
             if (R) {
               const q = f.panels ? panelsOnRoof(R, { ...p, panels: f.panels, panel_size: f.panel_size }) : onRoof(R, p), cos = Math.cos(R.pitch * Math.PI / 180), sin = Math.sin(R.pitch * Math.PI / 180), o = R.thick + 0.05, b = R.mid + q.s * (q.v * cos + o * sin), X = R.ridge === 'x', [gx, gz] = X ? this.w(q.a, b) : this.w(b, q.a), V = (a, h, c) => (X ? new T.Vector3(a, h, c) : new T.Vector3(c, h, a));
               S = buildSolar(T, q.len, q.run, null, 0, q.list); S.g.position.set(gx, R.y0 - q.v * sin + o * cos, gz);
               S.g.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(X ? q.s : -q.s, 0, 0), V(0, sin, -q.s * cos), V(0, cos, q.s * sin))); // along the ridge, up the slope, out of it
-              const P = this.roofs3[i].parts[q.s < 0 ? 0 : 1]; P.done = false; S.fade = () => (this.orbit.phi < 0.28 ? 0 : 1); // they turn see-through with their slope, a little less than it does
+              const P = this.roofs3[i].parts[q.s < 0 ? 0 : 1]; P.done = false; S.fade = () => (R.own == null && this.orbit.phi < 0.28 ? 0 : 1); // they turn see-through with their slope, a little less than it does
               for (const m of S.meshes) { m.userData.op0 = 1; m.userData.ghost = 0.62; P.meshes.push(m); }
             } else {
               const fc = f.facing || 's', ew = fc === 'e' || fc === 'w', [gx, gz] = this.w(p.x, p.z);
@@ -1870,7 +1877,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const ray = new T.Raycaster(); const v2 = new T.Vector2();
     const pickAt = (cx, cy) => {
       const b = el.getBoundingClientRect(); v2.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1);
-      ray.setFromCamera(v2, this.cam); const hit = ray.intersectObjects(this.pick, false).find(h => this._shown(h.object)); return hit?.object.userData.room || null;
+      ray.setFromCamera(v2, this.cam); const hit = ray.intersectObjects(this.pick, false).find(h => this._hit(h.object)); return hit?.object.userData.room || null;
     };
     // the room whose ball (its ceiling lamp) is under the finger, or a finger's width from it: the ball is small, and what is behind it is not what was meant
     const ballAt = this.ballAt = (cx, cy, most) => {
@@ -1886,12 +1893,12 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     // a furniture piece with entities under the pointer (its index), or null
     const furnAt = (cx, cy) => {
       const b = el.getBoundingClientRect(); v2.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1);
-      ray.setFromCamera(v2, this.cam); const u = ray.intersectObjects(this.pick, false).find(h => this._shown(h.object))?.object.userData; return u && u.furn != null ? u.furn : null;
+      ray.setFromCamera(v2, this.cam); const u = ray.intersectObjects(this.pick, false).find(h => this._hit(h.object))?.object.userData; return u && u.furn != null ? u.furn : null;
     };
     // arrange mode: a piece under the finger is dragged across the floor instead of turning the view
     const fiAt = (cx, cy) => {
       const b = el.getBoundingClientRect(); v2.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1);
-      ray.setFromCamera(v2, this.cam); const u = ray.intersectObjects(this.pick, false).find(h => this._shown(h.object))?.object.userData; return u && u.fi != null ? u.fi : null;
+      ray.setFromCamera(v2, this.cam); const u = ray.intersectObjects(this.pick, false).find(h => this._hit(h.object))?.object.userData; return u && u.fi != null ? u.fi : null;
     };
     const floorPt = (cx, cy) => {
       const b = el.getBoundingClientRect(); v2.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1);
@@ -2044,16 +2051,16 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   // and the radius and target are solved so it fits inside the window less its overlays (the view buttons at the top, the
   // floor buttons on the right). Returns null with no rooms.
   _fit(theta, phi, whole, one) { // `one`: a single room
-    const T = this.T, all = Object.values(this.rooms), on = all.filter(R => (R.r.level ?? 0) === this.level), list = one ? [one] : whole || !on.length ? all : on;
+    const T = this.T, all = Object.values(this.rooms), on = all.filter(R => (R.r.level ?? 0) === this._base()), list = one ? [one] : whole || !on.length ? all : on;
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const R of list) { const [a, b, c, d] = R.box; x0 = Math.min(x0, a, c); z0 = Math.min(z0, b, d); x1 = Math.max(x1, a, c); z1 = Math.max(z1, b, d); }
     if (!isFinite(x0)) return null;
-    const pts = []; for (const x of [x0, x1]) for (const z of [z0, z1]) for (const y of one ? [one.r.elev || 0, one.r.outdoor ? 0.4 : WALL_H] : [whole ? 0 : this._low(this.level), WALL_H + 0.3]) pts.push(new T.Vector3(x, y, z));
-    if (phi > 0.3 && !whole && !one) for (const R of MODEL.roofs || []) if (R.level === this.level) for (const e of [R.lo, R.hi]) { const [x, z] = R.ridge === 'x' ? this.w(e, R.mid) : this.w(R.mid, e); pts.push(new T.Vector3(x, R.y0 + 0.2, z)); } // the ridge of its roof
+    const pts = []; for (const x of [x0, x1]) for (const z of [z0, z1]) for (const y of one ? [one.r.elev || 0, one.r.outdoor ? 0.4 : WALL_H] : [whole ? 0 : this._low(this._base()), WALL_H + 0.3]) pts.push(new T.Vector3(x, y, z));
+    if (phi > 0.3 && !whole && !one) for (const R of MODEL.roofs || []) if ((R.own ?? R.level) === this.level) for (const e of [R.lo, R.hi]) { const [x, z] = R.ridge === 'x' ? this.w(e, R.mid) : this.w(R.mid, e); pts.push(new T.Vector3(x, R.y0 + 0.2, z)); } // the ridge of its roof
     if (phi > 0.3 && !whole && !one && this.below) { // …and the house under it
-      const at = this.below.levels.indexOf(this.level); for (const R of all) { const i = this.below.levels.indexOf(R.r.level ?? 0); if (i < at && !R.r.noWalls) { const [a, b, c, d] = R.box, y = (i - at) * this.below.height; for (const x of [a, c]) for (const z of [b, d]) for (const h of R.r.outdoor ? [0] : [0, this.below.height]) pts.push(new T.Vector3(x, y + h, z)); } }
+      const at = this.below.levels.indexOf(this._base()); for (const R of all) { const i = this.below.levels.indexOf(R.r.level ?? 0); if (i < at && !R.r.noWalls) { const [a, b, c, d] = R.box, y = (i - at) * this.below.height; for (const x of [a, c]) for (const z of [b, d]) for (const h of R.r.outdoor ? [0] : [0, this.below.height]) pts.push(new T.Vector3(x, y + h, z)); } }
     }
-    const ty = one ? 0 : phi > 0.3 && !whole && this.below ? -this.below.levels.indexOf(this.level) * this.below.height / 2 : 0; // turn around the middle of what is seen
+    const ty = one ? 0 : phi > 0.3 && !whole && this.below ? -this.below.levels.indexOf(this._base()) * this.below.height / 2 : 0; // turn around the middle of what is seen
     const cam = this.cam.clone(), tgt = new T.Vector3((x0 + x1) / 2, ty, (z0 + z1) / 2), tv = Math.tan(this.cam.fov * Math.PI / 360), a = this.cam.aspect;
     // where the house may go, in screen units (-1 … 1): clear of the floor buttons on the right (only with several floors)
     // and of the room labels above the top rooms
@@ -2111,7 +2118,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     return { theta: r3(th), phi: r3(g.phi), zoom: r3(g.radius / (f ? f.radius : 27)), ...(framed ? {} : { x: r3(g.target.x), z: r3(g.target.z) }) };
   }
   // the angled view's own angle for the shown floor: under a sloped roof from higher up, so both slopes and their skylights show
-  _homePhi(l = this.level) { const p = this._phi0 ?? 0.92; return !this._startA() && (MODEL.roofs || []).some(R => R.level === l) ? Math.min(p, 0.45) : p; }
+  _homePhi(l = this.level) { const p = this._phi0 ?? 0.92; return !this._startA() && (MODEL.roofs || []).some(R => R.own == null && R.level === l) ? Math.min(p, 0.45) : p; }
   get homePhi() { return this._homePhi(); }
   set homePhi(v) { this._phi0 = v; }
   _home() { // the angled view's framing for the shown floor

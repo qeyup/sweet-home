@@ -136,14 +136,33 @@ export function buildRoof(T, R, w, color, facade = null, frames = 0x334155) {
     layer(-0.12, 0.24, std(0xf3eee6)); if (facade) { const m = facade.clone(); m.side = T.DoubleSide; layer(0.12, 0.02, m); } // the facade's skin outside
   }
   for (const P of parts) for (const m of P.meshes) { m.material = m.material.clone(); m.receiveShadow = false; }
-  return { g, parts, level: R.level };
+  return { g, parts, level: R.own ?? R.level, solid: R.own != null };
+}
+// The end walls of an attic shown without its roof: up to `H`, cut along the slopes, with the dark top edge of the other walls.
+export function buildGables(T, R, w, H, facade, cap) {
+  const g = new T.Group(), b = (R.y0 + 0.11 * R.tan - H) / R.tan, S = new T.Shape(), parts = [];
+  S.moveTo(-R.half - 0.11, R.eave); S.lineTo(R.half + 0.11, R.eave); S.lineTo(b, H); S.lineTo(-b, H); S.closePath();
+  for (const e of [-1, 1]) {
+    const P = { n: R.ridge === 'x' ? [e, 0, 0] : [0, 0, e], meshes: [], op: 1 }, a0 = e < 0 ? R.lo : R.hi; parts.push(P);
+    const layer = (o, depth, mats) => {
+      const all = new T.ExtrudeGeometry(S, { depth, bevelEnabled: false }), p = all.attributes.position;
+      for (let i = 0; i < p.count; i++) { const a = a0 + e * (o + p.getZ(i)), q = R.mid + p.getX(i), [x, z] = R.ridge === 'x' ? w(a, q) : w(q, a); p.setXYZ(i, x, p.getY(i), z); }
+      all.computeVertexNormals();
+      for (const { start, count, materialIndex } of all.groups) { // its faces, then its edges
+        const geo = new T.BufferGeometry(); for (const k in all.attributes) { const A = all.attributes[k]; geo.setAttribute(k, new T.BufferAttribute(A.array.slice(start * A.itemSize, (start + count) * A.itemSize), A.itemSize)); }
+        const mat = mats[materialIndex].clone(); mat.side = T.DoubleSide; const m = new T.Mesh(geo, mat); m.userData.op0 = mat.opacity; m.userData.ghost = 0.07; m.raycast = () => {}; g.add(m); P.meshes.push(m);
+      }
+    };
+    layer(-0.12, 0.24, [new T.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.85 }), cap]); if (facade) layer(0.12, 0.02, [facade, cap]);
+  }
+  return { g, parts, level: R.level, wall: true };
 }
 
 // One frame: `v` is the direction towards the camera. A part whose outside faces it fades; from straight above the roof is gone.
 export function tendRoof(R, v, k) {
   let mv = 0; const top = v[1] > 0.96;
   for (const P of R.parts) {
-    const face = P.n[0] * v[0] + P.n[1] * v[1] + P.n[2] * v[2], goal = top ? -1 : 1 - Math.min(1, Math.max(0, (face + 0.02) / 0.12)), d = goal - P.op;
+    const face = P.n[0] * v[0] + P.n[1] * v[1] + P.n[2] * v[2], goal = R.solid || (R.wall && top) ? 1 : top ? -1 : 1 - Math.min(1, Math.max(0, (face + 0.02) / 0.12)), d = goal - P.op;
     if (Math.abs(d) < 0.003 && P.done) continue;
     P.op = Math.abs(d) < 0.003 ? goal : P.op + d * k; P.done = P.op === goal; mv += Math.abs(d);
     for (const m of P.meshes) {
