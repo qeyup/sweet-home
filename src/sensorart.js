@@ -11,6 +11,14 @@ const arr = v => (v == null || v === '' ? [] : [].concat(v));
 const isNum = v => v != null && v !== '' && !isNaN(Number(v));
 
 /* ---------- pure ---------- */
+// the entity that says a TV is on, or null: its media player (anything but off / standby), another player of the same device
+// (a TV that is also a Chromecast) that is on, or one more linked entity that runs (its plug's power, above 5 W)
+export function tvSource(ids, states, ents = {}, runs = () => false) {
+  const OFF = ['off', 'standby', 'unavailable', 'unknown'], mp = id => id.startsWith('media_player.'), own = ids.filter(id => states[id]), lead = own.find(id => mp(id) && !OFF.includes(states[id].state)); if (lead) return lead;
+  const devs = new Set(own.filter(mp).map(id => ents[id]?.device_id).filter(Boolean));
+  const twin = devs.size ? Object.keys(ents).find(id => mp(id) && !own.includes(id) && devs.has(ents[id]?.device_id) && ['on', 'playing', 'paused', 'buffering'].includes(states[id]?.state)) : null;
+  return twin || own.find(id => !mp(id) && runs(id, states[id])) || null;
+}
 // what each entity of a camera piece tells: `person`, `dog`, `cat`, `motion` as given, else worked out from the ids
 export function cameraRoles(f) {
   const ids = arr(f.entities), of = (k, re) => (f[k] === false ? [] : f[k] != null ? arr(f[k]) : ids.filter(id => re.test(id.split('.')[1] || '')));
@@ -81,12 +89,14 @@ function figure(T, kind) {
   return { g, kind, move, a: 0, t: 0 };
 }
 
-// a camera on its wall, looking to +z (`turn`: its head turned from there); `reach`: how far it sees, `fov`: how wide, in degrees. The floor in front of it glows while it sees motion
+// a camera on its wall, looking to +z (`turn`: its head turned from there), or hung from a ceiling at `y` (`mount: ceiling`); `reach`: how far it sees, `fov`: how wide, in degrees. The floor in front of it glows while it sees motion
 export function buildCamera(T, f, y, reach, turn = 0) {
   const g = new T.Group(), head = new T.Group(), white = new T.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 }), black = new T.MeshStandardMaterial({ color: DARK, roughness: 0.15, metalness: 0.3 });
   const led = new T.MeshStandardMaterial({ color: 0x1f2937, emissive: 0xef4444, emissiveIntensity: 0.1 }), meshes = [];
-  const add = (geo, mat, x, yy, z, rx = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, yy, z); m.rotation.x = rx; m.castShadow = true; (at || g).add(m); meshes.push(m); return m; }; let at = null; head.rotation.y = turn; g.add(head);
-  add(new T.BoxGeometry(0.13, 0.13, 0.03), white, 0, y, 0.015); add(new T.CylinderGeometry(0.022, 0.022, 0.12, 10), white, 0, y, 0.07, Math.PI / 2); at = head;
+  const add = (geo, mat, x, yy, z, rx = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, yy, z); m.rotation.x = rx; m.castShadow = true; (at || g).add(m); meshes.push(m); return m; }; const rig = new T.Group(), body = new T.Group(), hung = f.mount === 'ceiling'; let at = rig; head.rotation.y = body.rotation.y = turn; rig.add(body); g.add(head, rig); // `rig`: the camera itself; `head`: what it sees, on the floor
+  if (hung) { rig.userData.ceil = y; add(new T.CylinderGeometry(0.075, 0.075, 0.03, 20), white, 0, y - 0.015, 0); add(new T.CylinderGeometry(0.022, 0.022, 0.14, 10), white, 0, y - 0.09, 0); y -= 0.17; body.position.set(-0.16 * Math.sin(turn), 0, -0.16 * Math.cos(turn)); }
+  else { add(new T.BoxGeometry(0.13, 0.13, 0.03), white, 0, y, 0.015); add(new T.CylinderGeometry(0.022, 0.022, 0.12, 10), white, 0, y, 0.07, Math.PI / 2); }
+  at = body;
   const tilt = 1.32; add(new T.CylinderGeometry(0.075, 0.075, 0.24, 22), white, 0, y - 0.02, 0.2, tilt); add(new T.CylinderGeometry(0.062, 0.062, 0.02, 22), black, 0, y - 0.053, 0.322, tilt);
   add(new T.SphereGeometry(0.02, 10, 8), led, 0.045, y + 0.02, 0.31);
   const half = isNum(f.fov) ? Math.min(170, Math.max(10, Number(f.fov))) * Math.PI / 360 : 0.62, near = Math.min(reach, 3.6), beam = new T.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide });
@@ -207,4 +217,4 @@ export function tendSensor(S, dt, tt, calm) {
   return { mv, alive, shade };
 }
 // the copy of a live object under an upper floor does as the object does
-export function follow(o, c) { c.visible = o.visible; c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); for (let i = 0; i < o.children.length; i++) if (c.children[i]) follow(o.children[i], c.children[i]); }
+export function follow(o, c) { c.visible = o.visible; c.position.copy(o.position); c.position.y += c.userData.lift || 0; c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); for (let i = 0; i < o.children.length; i++) if (c.children[i]) follow(o.children[i], c.children[i]); }

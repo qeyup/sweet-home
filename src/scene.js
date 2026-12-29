@@ -13,9 +13,9 @@ import { pieceHides, wallHides, wallMeets, wallOutline, wallSolid } from './wall
 import { buildDoor } from './doorart.js';
 import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
 import { NET_SIZE, buildPc, buildRouter, buildIrrigation, buildInverter, buildMeter, buildSolar, onRoof, panelsOnRoof } from './netart.js';
-import { turnOf, buildCamera, buildThermo, buildCarLive, buildCable, syncSensor, sensorSig, tendSensor, follow } from './sensorart.js';
+import { turnOf, tvSource, buildCamera, buildThermo, buildCarLive, buildCable, syncSensor, sensorSig, tendSensor, follow } from './sensorart.js';
 import { buildGables, buildRoof, roofEdge, tendRoof } from './roofart.js';
-import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
+import { ovenTemp, stateWanted, buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
 // a device set to show less movement: the flames stand still
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // metres of floor one texture repeat covers, by surface
@@ -334,7 +334,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     for (let i = 0; i < 4; i++) { const p = Math.round(i * 128 / 4); g.fillRect(p, 0, 7, 128); g.fillRect(0, p, 128, 7); }
     const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t;
   }
-  _tex(kind) {
+  _tex(kind, color) { // `color`: of a tile floor's tiles
     const T = this.T; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
     const rnd = (a, b) => a + Math.random() * (b - a);
     if (kind === 'marble') {
@@ -356,7 +356,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       g.fillStyle = '#565c66'; g.fillRect(0, 0, 256, 256);
       for (let i = 0; i < 9000; i++) { const v = rnd(62, 128) | 0; g.fillStyle = `rgba(${v},${v + 2},${v + 6},.5)`; g.fillRect(rnd(0, 256), rnd(0, 256), 1.4, 1.4); }
     } else if (kind === 'tile') {
-      g.fillStyle = '#eef2f6'; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(100,116,139,.25)'; g.lineWidth = 2;
+      g.fillStyle = color || '#eef2f6'; g.fillRect(0, 0, 256, 256); g.strokeStyle = color ? 'rgba(203,213,225,.55)' : 'rgba(100,116,139,.25)'; g.lineWidth = color ? 3 : 2;
+      if (color) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const v = rnd(-1, 1); g.fillStyle = v > 0 ? `rgba(255,255,255,${0.07 * v})` : `rgba(0,0,0,${-0.14 * v})`; g.fillRect(i * 64, j * 64, 64, 64); }
       for (let i = 0; i <= 256; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
     } else if (kind === 'patio') { // garden surfaces. Patio: 60 cm grey stone tiles, 4 × 4 on one repeat
       for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const v = rnd(118, 150) | 0; g.fillStyle = `rgb(${v},${v + 3},${v + 6})`; g.fillRect(i * 64, j * 64, 64, 64); for (let k = 0; k < 260; k++) { const u = rnd(-28, 28) | 0; g.fillStyle = `rgba(${v + u},${v + u + 3},${v + u + 6},.55)`; g.fillRect(i * 64 + rnd(0, 64), j * 64 + rnd(0, 64), 2, 2); } }
@@ -444,13 +445,13 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const elev = r.elev || 0, thick = 0.1 + (r.outdoor ? elev - this._low(r.level) : 0); grp.position.y = elev; // an outdoor area is solid down to the lowest one
       const mats = [];
       let minx = 1e9, minz = 1e9, maxx = -1e9, maxz = -1e9, area = 0, sx = 0, sz = 0;
-      const rep = SURF_REP[r.floor] || 2.5;
+      const rep = SURF_REP[r.floor] || 2.5, fk = r.floorColor ? `${r.floor}|${r.floorColor}` : r.floor;
       const floorMat = map => new T.MeshStandardMaterial({ map, roughness: r.floor === 'marble' || r.floor === 'tile' ? 0.35 : r.floor === 'asphalt' ? 0.85 : 0.95, metalness: 0.0, emissive: 0x000000 });
       if (r.poly) { // an outline (slanted or bent edges): one floor slab cut to its shape, with a hole for each stairwell
         const P = r.poly.map(([x, z]) => this.w(x, z)), sh = new T.Shape(P.map(([x, z]) => new T.Vector2(x, -z)));
         for (const [x1, z1, x2, z2] of r.holes || []) { const [a, b] = this.w(x1, z1), [c, d] = this.w(x2, z2); sh.holes.push(new T.Path([new T.Vector2(a, -b), new T.Vector2(c, -b), new T.Vector2(c, -d), new T.Vector2(a, -d)])); }
-        texCache[r.floor] = texCache[r.floor] || this._tex(r.floor);
-        const map = texCache[r.floor].clone(); map.needsUpdate = true; map.repeat.set(1 / rep, 1 / rep);
+        texCache[fk] = texCache[fk] || this._tex(r.floor, r.floorColor);
+        const map = texCache[fk].clone(); map.needsUpdate = true; map.repeat.set(1 / rep, 1 / rep);
         const mat = floorMat(map), m = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: false }), mat);
         m.rotation.x = -Math.PI / 2; m.position.y = -thick; m.receiveShadow = true; m.userData.room = r.id;
         grp.add(m); this.pick.push(m); mats.push(mat);
@@ -460,8 +461,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       }
       for (const [x1, z1, x2, z2] of (r.poly ? [] : r.floorRects || r.rects)) {
         const w = x2 - x1, d = z2 - z1;
-        texCache[r.floor] = texCache[r.floor] || this._tex(r.floor);
-        const map = texCache[r.floor].clone(); map.needsUpdate = true;
+        texCache[fk] = texCache[fk] || this._tex(r.floor, r.floorColor);
+        const map = texCache[fk].clone(); map.needsUpdate = true;
         map.repeat.set(w / rep, d / rep);
         const mat = floorMat(map);
         const [cx, cz] = this.w((x1 + x2) / 2, (z1 + z2) / 2);
@@ -811,9 +812,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         if (!gw && r?.gardenWalls.sides.includes(side)) { gw = r.gardenWalls; gn = o; }
       }
       cut = cutaway && (!type || type === 'w' || type === 'win' || gw) ? [] : null;
+      const dn = this.ghostOp != null && outer && !o ? 0.02 : 0; // what is under a wall that can turn clear stops 2 cm short: the wall reaches down to it
       // the facade: a thin skin on the outside of an outer wall
       const inP = facade && outer && indoor(mx + nx, mz + nz, lvl ?? 0), skin = facade && outer && (!type || type === 'w' || type === 'win') && inP !== indoor(mx - nx, mz - nz, lvl ?? 0)
-        ? (y0, h) => add(facade, x1, z1, x2, z2, y0, h, 0.02, false, type === 'win' ? 0 : t + 0.02, inP ? -1 : 1) : () => {};
+        ? (y0, h) => add(facade, x1, z1, x2, z2, y0 || -dn, y0 ? h : h + dn, 0.02, false, type === 'win' ? 0 : t + 0.02, inP ? -1 : 1) : () => {};
       if (type === 'half') { // a low wall (kitchen bar, stair rail): `height`, else about two thirds of the wall
         const h = Math.min(WALL_H, o?.h ?? Math.max(0.5, WALL_H * 0.62));
         add(wallMat, x1, z1, x2, z2, 0, h, t, true, over); add(capMat, x1, z1, x2, z2, h, 0.04, t + 0.01, false, over);
@@ -847,7 +849,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       } else if (type === 'win') {
         const sill = Math.min(WALL_H - 0.15, win?.sill ?? 0.75); // each window's own sill (0: down to the floor)
         const top = win?.top != null ? Math.min(WALL_H, Math.max(sill + 0.1, win.top)) : WALL_H; // and its top (a lintel above it)
-        if (sill > 0.02) { add(wallMat, x1, z1, x2, z2, 0, sill, t); skin(0, sill); }
+        if (sill > 0.02) { add(wallMat, x1, z1, x2, z2, -dn, sill + dn, t); skin(0, sill); }
         // the frame bar under the glass, as long as the glass (a longer one showed past it on the wall); a floor-length window
         // (sill 0) has none: the glass meets the floor, with no dark bar along it
         const low = sill > 0.02 ? sill + 0.04 : 0;
@@ -857,7 +859,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         add(capMat, x1, z1, x2, z2, WALL_H, 0.04, t);
       } else {
         const h = o?.h ? Math.min(WALL_H, o.h) : eave ?? WALL_H;
-        add(wallMat, x1, z1, x2, z2, 0, h, t, true, over); if (!o) skin(0, h);
+        add(wallMat, x1, z1, x2, z2, -dn, h + dn, t, true, over); if (!o) skin(0, h);
         add(capMat, x1, z1, x2, z2, h, 0.04, t + 0.005, false, over);
       }
       if (cur?.length) { // its own materials, so it can fade alone; `out`: the side away from the rooms
@@ -882,6 +884,11 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     });
     // a roof on a floor of its own: the attic keeps its end walls, as high as any wall and cut along the slopes
     this.gables3 = (MODEL.roofs || []).filter(R => R.own != null && WALL_H > R.eave + 0.05).map(R => { this._cl = R.level; const A = buildGables(T, R, (x, z) => this.w(x, z), WALL_H, facade, capMat); this._at().add(A.g); return A; });
+  }
+
+  _ovenFace(S, txt) {
+    if (S.txt === txt) return; S.txt = txt; S.m.visible = txt != null; if (txt == null) return;
+    const g = S.c.getContext('2d'); g.fillStyle = '#0b1220'; g.fillRect(0, 0, 200, 80); g.fillStyle = '#ffb066'; g.font = '700 70px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 108, 44); S.tex.needsUpdate = true;
   }
 
   // see-through walls (`wall_fade`): an outer wall fades while its outside faces the camera, and comes back as the view
@@ -1167,12 +1174,17 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             const x0 = N(f.x0, 0), z0 = N(f.z0, 0), w = Math.abs(N(f.x1, 1) - x0), d = Math.abs(N(f.z1, 1) - z0);
             topped(rm, (x0 + N(f.x1, 1)) / 2, (z0 + N(f.z1, 1)) / 2, w, d, N(f.h, 0.5), N(f.y, 0), f, w >= d ? 'x' : 'z'); break;
           }
-          case 'group': for (const p of groupParts(f)) {
+          case 'group': { for (const p of groupParts(f)) {
             const o = { ...opt(p), e: C(p.emissive) }, y = N(p.y, 0);
             if (p.type === 'cylinder') cyl(rm, p.x, p.z, N(p.radius, 0.2), N(p.h, 0.5), C(p.color, 0xd6cfc4), y, o);
             else if (p.type === 'ball') ball(rm, p.x, p.z, N(p.radius, 0.2), C(p.color, 0xf9a8d4), y);
             else topped(rm, p.x, p.z, p.w, p.d, N(p.h, 0.5), y, p, 'y');
-          } break;
+          }
+          if (cur && f.on_state != null) { // it lights up while an entity of its own is in this state: its `emissive` parts, and a glow around it
+            const own = new Map(), box = new T.Box3(); for (const m of cur.meshes) { m.updateWorldMatrix(true, false); box.expandByObject(m); if (m.material.emissiveIntensity > 0) { if (!own.has(m.material)) own.set(m.material, m.material.clone()); m.material = own.get(m.material); } }
+            const lit = [...own.values()], col = lit[0]?.emissive.getHex() ?? 0xff9a3d, size = box.getSize(new T.Vector3()), halo = this._halo(box.getCenter(new T.Vector3()), Math.max(size.x, size.y, size.z) * 1.9, col, size.length() / 2);
+            this.appls.push({ type: 'group', glow: lit.map(m => [m, m.emissiveIntensity]), halo, onState: stateWanted(f.on_state), ents: f.entities, t: 0, a: 0, openT: 0, o: 0 });
+          } } break;
           case 'rug': rug(rm, N(f.x, 0), N(f.z, 0), N(f.w, 2), N(f.d, 1.5), C(f.color, 0x9ca3af)); break;
           case 'cylinder': cyl(rm, N(f.x, 0), N(f.z, 0), N(f.radius, 0.2), N(f.h, 0.5), C(f.color, 0xd6cfc4), N(f.y, 0), opt(f)); break;
           case 'ball': ball(rm, N(f.x, 0), N(f.z, 0), N(f.radius, 0.2), C(f.color, 0xf9a8d4), N(f.y, 0.2)); break;
@@ -1190,7 +1202,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             const scr = new T.MeshBasicMaterial({ map: this._tvIdlePic(), transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
             const sp = add(rm, new T.PlaneGeometry(w * 0.94, hh * 0.88), scr, N(f.x, 0) + dir[0] * 0.03, y + hh / 2, N(f.z, 0) + dir[1] * 0.03, false);
             sp.rotation.y = { n: Math.PI, s: 0, e: Math.PI / 2, w: -Math.PI / 2 }[fcg]; sp.visible = false;
-            this.tvs.push({ m, scr, sp, aspect: w / hh, vis: 0, pic: null, entity: f.entities?.find(e => e.startsWith('media_player.')) || f.entity || null }); break;
+            this.tvs.push({ m, scr, sp, aspect: w / hh, vis: 0, pic: null, ents: f.entities || [], halo: this._halo(sp.position, w * 2.1, 0x7aa8ff, 0.25), entity: f.entities?.find(e => e.startsWith('media_player.')) || f.entity || null }); break;
           }
           case 'charger': { // a charging pad; the phone on it shows while it charges
             const x = N(f.x, 0), z = N(f.z, 0), y = N(f.y, 0.55);
@@ -1304,9 +1316,13 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
               const puffs = [0, 1, 2, 3].map(k => { const m = new T.Mesh(new T.SphereGeometry(0.16 + 0.04 * (k % 3), 12, 10), mat); m.position.set(sx + (k % 3 - 1) * 0.12 * s.size, s.y, sz + (k % 2 - 0.5) * 0.12 * s.size); m.visible = false; this._at().add(m); return m; });
               this.steams.push({ puffs, mat, ents: rest, y: s.y, rise: s.rise, size: s.size, t: 0, a: 0 });
             }
+            let scr = null; if (ents.length && A.screen) { // an oven's display: its degrees, in the place of its clock
+              const c = document.createElement('canvas'); c.width = 200; c.height = 80; const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+              const m = new T.Mesh(new T.PlaneGeometry(A.screen.w, A.screen.h), new T.MeshBasicMaterial({ map: tex, toneMapped: false })); m.position.set(0, A.screen.y, A.screen.z); m.visible = false; m.userData.room = rm; A.g.add(m); this.pick.push(m); tag(m); scr = { c, tex, m, txt: null };
+            }
             if (ents.length && (A.glow.length || A.door)) {
               const l = A.light, pool = l && floorGlow(N(f.x, 0), N(f.z, 0), l.r, l.color, l.y); if (pool) { [pool.position.x, pool.position.z] = spot(l.x, l.z); pool.material.map = this._softSpot(); }
-              this.appls.push({ type: f.type, glow: A.glow, door: A.door, pool, poolDoor: !!l?.door, ents: own.length ? own : ents, t: 0, a: 0, openT: 0, o: 0 });
+              this.appls.push({ scr, type: f.type, glow: A.glow, door: A.door, pool, poolDoor: !!l?.door, ents: own.length ? own : ents, t: 0, a: 0, openT: 0, o: 0 });
             }
             break;
           }
@@ -1392,7 +1408,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             break;
           }
           case 'camera': { // a security camera (sensorart.js): the floor before it glows on motion; who it sees stands there
-            const wall = turnOf(f.facing || 's') ?? 0, [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), S = buildCamera(T, f, N(f.y, 1.25), N(f.reach, 2.6), (turnOf(f.aim) ?? wall) - wall);
+            const wall = turnOf(f.facing || 's') ?? 0, [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), S = buildCamera(T, f, N(f.y, f.mount === 'ceiling' ? WALL_H - (ROOM[f.room]?.elev || 0) : 1.25), N(f.reach, 2.6), (turnOf(f.aim) ?? wall) - wall);
             S.g.position.set(gx, 0, gz); S.g.rotation.y = wall; this._at().add(S.g);
             for (const m of S.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
             S.rl = f.level ?? 0; this.sens.push(S); break;
@@ -1649,6 +1665,16 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   }
 
   // a round spot that fades to its edge: the light an appliance throws on the floor or the counter
+  // a glow around something that is on, at `at`; drawn `near` metres closer to the eye, so the thing itself does not cut it
+  _halo(at, size, color, near) {
+    const T = this.T; if (!this._haloT) {
+      const c = document.createElement('canvas'), x = (c.width = c.height = 128, c.getContext('2d')), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+      for (const [k, a] of [[0, 1], [0.3, 0.62], [0.6, 0.2], [0.85, 0.04], [1, 0]]) g.addColorStop(k, `rgba(255,255,255,${a})`); x.fillStyle = g; x.fillRect(0, 0, 128, 128); this._haloT = new T.CanvasTexture(c);
+    }
+    const s = new T.Sprite(new T.SpriteMaterial({ map: this._haloT, color, transparent: true, opacity: 0, depthWrite: false })), p = new T.Vector3(), q = new T.Vector3(); s.position.copy(at); s.scale.set(size, size, 1); s.visible = false; s.raycast = () => {};
+    s.onBeforeRender = (r, sc, cam) => { s.updateWorldMatrix(true, false); p.setFromMatrixPosition(s.matrixWorld); q.setFromMatrixPosition(cam.matrixWorld).sub(p); const d = q.length(); p.addScaledVector(q, Math.min(near, d * 0.5) / (d || 1)); s.matrixWorld.setPosition(p); };
+    this._at().add(s); return s;
+  }
   _softSpot() {
     if (this._softT) return this._softT;
     const c = document.createElement('canvas'), x = (c.width = c.height = 64, c.getContext('2d')), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -2333,16 +2359,14 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     // washing machines turn their drum while they run (a plug that draws power, a status that is not idle); showers steam
     const anyRuns = ids => (ids.some(id => runs(id, c.s(id))) ? 1 : 0);
     for (const W of this.washers || []) W.on = anyRuns(W.ents);
-    for (const A of this.appls || []) { A.t = anyRuns(A.ents); A.openT = A.door && A.ents.some(id => doorOpen(id, c.s(id))) ? 1 : 0; }
+    for (const A of this.appls || []) { A.t = A.onState ? (A.ents.some(id => c.v(id) === A.onState) ? 1 : 0) : anyRuns(A.ents); A.openT = A.door && A.ents.some(id => doorOpen(id, c.s(id))) ? 1 : 0; if (A.scr) this._ovenFace(A.scr, ovenTemp(A.ents, id => c.s(id))); }
     for (const F of this.fires || []) F.S = c._fireOf(F.f);
     for (const H of this.heats || []) H.t = heatOfAll(H.ents, id => c.s(id));
     for (const S of this.sens || []) syncSensor(S, id => c.s(id));
     for (const S of this.steams || []) { if (S.ents) { S.t = anyRuns(S.ents); continue; } const n = c.n(S.entity); S.t = S.entity.startsWith('sensor.') ? (n != null && n > 70 ? 1 : 0) : S.entity.startsWith('water_heater.') ? (['off', 'idle'].includes(c.v(S.entity)) || BAD.includes(c.v(S.entity) ?? '') ? 0 : 1) : runs(S.entity, c.s(S.entity)) ? 1 : 0; }
     for (const tv of this.tvs || []) {
-      const st = c.s(tv.entity || E.media.tv);
-      tv.on = st?.state === 'playing' ? 1 : 0;
-      // the screen shows a picture while the TV is on (not off / standby / unavailable)
-      tv.vis = st && !['off', 'standby', 'unavailable', 'unknown'].includes(st.state) ? 1 : 0;
+      const src = tvSource(tv.ents.length ? tv.ents : [E.media.tv].filter(Boolean), c._hass?.states || {}, c._hass?.entities || {}, runs), st = src && c.s(src);
+      tv.on = st?.state === 'playing' ? 1 : 0; tv.vis = st ? 1 : 0; // the screen shows a picture while the TV is on
       this._tvPicture(tv, tv.vis ? st.attributes.entity_picture : null);
     }
     // lamps glow in their light's colour and brightness, fans turn at their speed, device dots light up
@@ -2364,7 +2388,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     for (const P of this.fpieces || []) {
       if (!P.el) continue;
       const car = P.f.type === 'car', parked = car && c.carParked(ids0(P), P.f.parked_state);
-      const ids = P.f.entities, act = car ? parked : ids.some(id => c.on(id) || (id.startsWith('climate.') && c.climOn(id))), na = ids.every(id => BAD.includes(c.v(id) ?? ''));
+      const ids = P.f.entities, act = car ? parked : P.f.type === 'tv' ? !!tvSource(ids, c._hass?.states || {}, c._hass?.entities || {}, runs) : P.f.on_state != null ? ids.some(id => c.v(id) === stateWanted(P.f.on_state)) : ids.some(id => c.on(id) || (id.startsWith('climate.') && c.climOn(id))), na = ids.every(id => BAD.includes(c.v(id) ?? ''));
       const cam = P.f.type === 'camera' && !!c.cameraOf(P.f), big = act || cam || this.sel === P.f.room || this.hoverF === P.idx; // a camera with a picture to show: always its icon
       const st = c.s(ids[0]), icon = P.f.icon || (cam ? 'mdi:cctv' : null) || (car ? (parked ? 'mdi:car' : 'mdi:car-off') : st ? st.attributes.icon || domIcon(ids[0].split('.')[0], st.state, st.attributes) : furnIcon(P.f));
       const lc = act && !car ? lightsCss(ids.filter(id => id.startsWith('light.')).map(id => c.s(id))) : null; // a lamp's badge in its light's colour
@@ -2380,7 +2404,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const dv = day.toFixed(2); if (this._dayV !== dv) { this._dayV = dv; this.vp.style.setProperty('--day', dv); }
     // battery: HA pushes state changes all the time; redraw only when something the scene shows changed
     const sg = [Object.values(this.rooms).map(R => [R.litT, R.stripT || 0, R.spotT || 0, R.tvT || 0, R.stripCol ? R.stripCol.getHex() : 0, R.tvCol ? R.tvCol.getHex() : 0, R.motion, R.anyLit, R.temp]),
-      this.lockT, this.phoneT, this.doors.map(D => D.openT), (this.lamps || []).map(L => [L.t, L.col.getHex()]), (this.fans || []).map(F => F.sp), (this.markers || []).map(P => P.t), (this.blinds || []).map(B => B.t), (this.vacuums || []).map(V => V.st), (this.cars || []).map(K => K.t), (this.sprinklers || []).map(S => S.onT), (this.washers || []).map(W => W.on), (this.heats || []).map(H => H.t), (this.sens || []).map(sensorSig), (this.steams || []).map(S => S.t), (this.appls || []).map(A => [A.t, A.openT]), (this.fires || []).map(({ S }) => JSON.stringify([S.on, S.h, S.speed, S.bright, S.colors, S.front, S.pilot, S.ember, S.light])), this.hoverF, this.acs.map(A => [A.onT, A.pts.material.color.getHex()]), this.tvOn, (this.tvs || []).map(tv => [tv.vis, tv.pic]), this.stairDots.map(x => x.on), dv, this.mode, this.sel].join();
+      this.lockT, this.phoneT, this.doors.map(D => D.openT), (this.lamps || []).map(L => [L.t, L.col.getHex()]), (this.fans || []).map(F => F.sp), (this.markers || []).map(P => P.t), (this.blinds || []).map(B => B.t), (this.vacuums || []).map(V => V.st), (this.cars || []).map(K => K.t), (this.sprinklers || []).map(S => S.onT), (this.washers || []).map(W => W.on), (this.heats || []).map(H => H.t), (this.sens || []).map(sensorSig), (this.steams || []).map(S => S.t), (this.appls || []).map(A => [A.t, A.openT, A.scr?.txt]), (this.fires || []).map(({ S }) => JSON.stringify([S.on, S.h, S.speed, S.bright, S.colors, S.front, S.pilot, S.ember, S.light])), this.hoverF, this.acs.map(A => [A.onT, A.pts.material.color.getHex()]), this.tvOn, (this.tvs || []).map(tv => [tv.vis, tv.pic]), this.stairDots.map(x => x.on), dv, this.mode, this.sel].join();
     if (sg !== this._syncSig) { this._syncSig = sg; this._dirty = true; }
   }
 
@@ -2606,7 +2630,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (tv.scr) { // the picture fades in / out with the TV
         const o = tv.scr.opacity, d = tv.vis - o;
         if (Math.abs(d) > 0.005) { tv.scr.opacity = o + d * Math.min(1, dt * 4); anim = true; } else tv.scr.opacity = tv.vis;
-        tv.sp.visible = tv.scr.opacity > 0.01;
+        tv.sp.visible = tv.scr.opacity > 0.01; tv.halo.visible = tv.sp.visible; tv.halo.material.opacity = tv.scr.opacity * 0.4;
       }
     }
     for (const L of this.lamps || []) {
@@ -2631,6 +2655,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       A.set = true; A.a += d * Math.min(1, dt * 4); A.o += e * Math.min(1, dt * 4); mv += Math.abs(d) + Math.abs(e);
       for (const [m, k] of A.glow) m.emissiveIntensity = A.a * k;
       if (A.door) { A.door.g.rotation[A.door.axis] = A.door.open * A.o; const [m, k] = A.door.inner; m.emissiveIntensity = A.o * k; }
+      if (A.halo) { A.halo.material.opacity = A.a * 0.42; A.halo.visible = A.a > 0.01; }
       if (A.pool) A.pool.material.opacity = (A.poolDoor ? A.o : A.a) * 0.5;
     }
     for (const H of this.heats || []) { const r = tendHeat(H, dt, tt, CALM); mv += r.mv; if (r.alive && this._shown(H.rl)) anim = true; } // not for one on another floor

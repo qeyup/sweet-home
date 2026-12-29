@@ -147,7 +147,7 @@ export function discoverRoom(R, areaId) {
   const ids = all.filter(id => { const k = own.get(id), dom = id.split('.')[0]; return !k || (dom === 'light' && (k === 'hood' || !CLOSED.includes(k))) || (dom === 'sensor' && (!CLOSED.includes(k) || (k === 'fireplace' && R.dc(id) === 'temperature' && /^(room_|current_)?temperature$/.test(keyOf({ entities: R.ents, devices: R.devs }, id))))); });
   const d = id => id.split('.')[0];
   const lc = id => R.name(id).toLowerCase();
-  const temps = ids.filter(id => d(id) === 'sensor' && R.dc(id) === 'temperature' && !/cpu|battery|device temp|processor|chip|board|water|outdoor|fridge|freezer|refrigerat|\boven\b|k[uü]hlschrank|gefrier|r[eé]frig[eé]|cong[eé]l|ثلاجة|فريزر/.test(lc(id))); // a thermometer kept in the fridge is not the room's
+  const temps = ids.filter(id => d(id) === 'sensor' && R.dc(id) === 'temperature' && !/cpu|battery|device temp|processor|chip|board|water|outdoor|fridge|freezer|refrigerat|\b(?:oven|horno|forno|backofen)\b|k[uü]hlschrank|gefrier|r[eé]frig[eé]|cong[eé]l|ثلاجة|فريزر/.test(lc(id))); // a thermometer kept in the fridge is not the room's
   const hums = ids.filter(id => d(id) === 'sensor' && R.dc(id) === 'humidity');
   const plugs = ids.filter(id => R.isPlug(id)).map(id => ({
     id, name: R.name(id), icon: R.plugIcon(id),
@@ -925,7 +925,7 @@ export function buildModel(cfg = {}, hass) {
     const garage = garageOf(rc);
     const r = {
       id: roomIdOf(rc, i, R), name, area: rc.area || null, areaIds: everything && rc.area ? [...(R.byArea[rc.area] || [])] : undefined, noArea: everything && rc.area !== false && rc.label !== false && !R.areas[rc.area] ? String(rc._wanted ?? arr(rc.area || name)[0]) : undefined, icon: rc.icon || (rc.stairs ? 'mdi:stairs' : garage ? (garage === 'open' ? 'mdi:car' : 'mdi:garage') : roomIcon(name)), level: lvl, ci: auto ? null : i, stairs: rc.stairs ?? null,
-      rects, poly: poly || undefined, floorRects: rc.floor_rects || rc.floorRects || undefined, floor: rc.floor || (garage ? 'asphalt' : roomFloor(roomWords(name))),
+      rects, poly: poly || undefined, floorRects: rc.floor_rects || rc.floorRects || undefined, floorColor: /^#[0-9a-f]{6}$/i.test(rc.floor_color || '') ? rc.floor_color : undefined, floor: rc.floor || (garage ? 'asphalt' : roomFloor(roomWords(name))),
       outdoor: rc.outdoor ?? (garage ? garage === 'open' : isOutdoor(name)), garage: garage || undefined,
       // `walls: false`: a room without walls of its own (a garden, a lawn, a yard); rooms it touches keep theirs
       noWalls: rc.walls === false || garage === 'open' || undefined, anchor: rc.anchor || undefined,

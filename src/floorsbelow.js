@@ -76,11 +76,11 @@ export function buildBelow(S, { rooms, walls, doors, furn, height, leans = [] })
     const gates = doors.filter(d => (d.level ?? 0) === l && !d.gate).map(d => [d, [d.x, d.z, d.x + d.vx * d.w, d.z + d.vz * d.w]]).map(([d, s]) => [d, s, outerSide(here, ...s)]).filter(q => q[2]);
     const joins = wallMeets(outside.map(([q]) => ({ q, t: 0.22 }))), at0 = [0, 0]; // where they meet, their ends are cut to fit
     if (i) { // under an upper floor: its slab, seen from outside
-      const g = skirts[l] = new T.Group(); outside.forEach(([q], k) => box(g, wall, q, -SLAB, brim, 0.22, 0.22, at0, joins[k])); for (const [, s] of gates) box(g, wall, s, -SLAB, brim, 0.22);
+      const g = skirts[l] = new T.Group(); outside.forEach(([q], k) => box(g, wall, q, -SLAB, brim, 0.224, 0.22, at0, joins[k])); for (const [, s] of gates) box(g, wall, s, -SLAB, brim, 0.22);
       lid(g, l, -SLAB, wells(l));
     }
     if (i === levels.length - 1) return;
-    const g = shells[l] = new T.Group(), foot = Math.min(low, 0), full = height - 0.05, own = leans.filter(L => L.level === l);
+    const g = shells[l] = new T.Group(), foot = Math.min(low, i ? brim : 0), full = height - 0.05, own = leans.filter(L => L.level === l);
     // inside, seen through the windows: plastered walls, the walls between the rooms, the floors and the furniture
     const under = height - 0.08, eaveOf = q => Math.min(under, ...own.filter(L => [0, 2].every(k => q[k] > L.box[0] - 0.1 && q[k] < L.box[2] + 0.1 && q[k + 1] > L.box[1] - 0.1 && q[k + 1] < L.box[3] + 0.3)).map(L => L.eave - 0.02));
     const rough = [], line = (q, [ox, oz], y0, y1) => rough.push([q, y0, Math.min(y1, eaveOf(q)), 0.02, [-ox * 0.12, -oz * 0.12]]);
@@ -109,7 +109,7 @@ export function buildBelow(S, { rooms, walls, doors, furn, height, leans = [] })
     for (const L of own) g.add(buildLean(T, L, (x, z) => S.w(x, z), L.tint, wall));
     const still = []; // the furniture inside, which only shows through the windows
     // the garden and the rooms as they are drawn on their own floor
-    const copy = o => { const c = o.clone(true); c.traverse(m => { m.raycast = () => {}; if (m.userData.uv) m.geometry = m.geometry.clone(); }); g.add(c); if (o.userData.live) (S.twins ||= []).push([o, c]); };
+    const copy = o => { const c = o.clone(true); c.traverse(m => { m.raycast = () => {}; if (m.userData.uv) m.geometry = m.geometry.clone(); if (m.userData.ceil != null) m.position.y += m.userData.lift = height - SLAB - o.position.y - m.userData.ceil; }); g.add(c); if (o.userData.live) (S.twins ||= []).push([o, c]); };
     for (const r of here) { const R = S.rooms[r.id]; for (const m of R.floors || []) { const c = m.clone(); c.position.y += r.elev || 0; c.raycast = () => {}; g.add(c); } }
     for (const m of S.yard?.[l] || []) copy(m);
     for (const f of furn) if (f.type !== 'floorheat') { const r = here.find(q => q.id === f.room); if (r) for (const o of S.fmov[f.idx] || []) if (r.outdoor || o.userData.live) copy(o); else still.push(o); }

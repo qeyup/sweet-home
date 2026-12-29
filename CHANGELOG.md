@@ -6,6 +6,13 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- 3D view: a TV that is on has a glow around it and its badge lit; it is also on when another player of the same device is, or a linked power sensor reads more than 5 W.
+- Rooms: `floor_color` gives a tile floor its colour.
+- Furniture: a linked `group` lights up while its entity is in `on_state` (a boiler, while the switch that blocks it is off).
+- An oven with one cavity whose state belongs to that cavity (LG ThinQ) shows what it does in its pop-up, with Start and Stop.
+- Furniture: an oven's display shows its temperature while it works or is hot.
+- `floors_below` with `wall_fade: ghost`: no light line across the facade between two floors.
+- Furniture: a security camera can hang from the ceiling (`mount: ceiling`), also under a floor that sticks out.
 - With `wall_fade: ghost`, furniture (`furniture_opacity`) is solid too, and turns see-through only while it hides another piece; doors turn see-through while they hide a room, like the walls. A button beside the floor lists keeps walls, doors and furniture solid. What is linked to an entity stays solid.
 - `wall_fade: ghost`: the walls in front of the rooms keep their height and turn almost clear, instead of dropping low (`wall_opacity`). Only walls that hide a room, or a linked piece outside, from where you look. A tap reaches a linked piece behind a wall or a see-through piece.
 - Sloped roofs with `floors_below`: the corners under the eaves are closed where the floor below sticks out further than the attic.

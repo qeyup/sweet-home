@@ -1,5 +1,5 @@
 import { pcOn, netState, wetOf, powerOf, powerText, inverterOf, onRoof, panelsOnRoof, gridOf, flowOf } from '../src/netart.js';
-import { placeAppliances } from '../src/appliances.js';
+import { ovenTemp, placeAppliances } from '../src/appliances.js';
 import { pieceHides, wallHides, wallMeets, wallOutline } from '../src/walljoin.js';
 import { onlyRoom, wallParts } from '../src/oneroom.js';
 import { facadeOf, BRICK } from '../src/facade.js';
@@ -25,7 +25,7 @@ import { fireArt } from '../src/fireart.js';
 import { fireList, appliancesIn, readDevice, pieceDevice, pieceLinks, kindOf, nameKind, deviceIndex, toMinutes, keyOf, rolesOf } from '../src/devcard.js';
 import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUnder } from '../src/appliances.js';
 import { streamPaths, tidy } from '../src/camlive.js';
-import { cameraRoles, cameraOf, turnOf, reading, carLive } from '../src/sensorart.js';
+import { tvSource, cameraRoles, cameraOf, turnOf, reading, carLive } from '../src/sensorart.js';
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { heatOf, heatOfAll, pipeRuns } from '../src/heatart.js';
@@ -2274,6 +2274,16 @@ test('a wall is in the way when it hides a room, or a piece behind it, from the 
   assert.equal(h(S, [2, 6, 10]), 1, 'in front of the room'); assert.equal(h(N, [2, 6, 10]), 0, 'at its back: hides only what is outside'); assert.equal(h(N, [2, 6, 10], [{ x: 2, y: 0.5, z: -1 }]), 1, 'with a piece behind it');
   assert.equal(h(N, [2, 6, 10], [{ x: 2, y: 0.5, z: -6 }]), 0, 'a piece seen over it'); assert.equal(h(S, [2, 12, 4.4]), 0, 'from above it hides next to nothing'); assert.equal(h(S, [2, 1, 10]), 1, 'from as low as the wall');
   assert.equal(wallHides([2, 0, 2, 4], 1.35, [8, 6, 2], room), 1, 'between two rooms'); assert.equal(wallHides([2, 0, 2, 4], 1.35, [2, 6, 10], room), 0, 'seen end on');
+});
+test('a TV is on when its player, its twin on the same device or its plug says so', () => {
+  const E = { 'media_player.tv': { device_id: 'd' }, 'media_player.tv_cast': { device_id: 'd' }, 'media_player.other': { device_id: 'x' } }, S = (a, b, w) => ({ 'media_player.tv': { state: a }, 'media_player.tv_cast': { state: b }, 'media_player.other': { state: 'playing' }, 'sensor.w': { state: w } }), run = (id, st) => Number(st.state) > 5, ids = ['media_player.tv', 'sensor.w'];
+  assert.equal(tvSource(ids, S('on', 'off', '0'), E, run), 'media_player.tv'); assert.equal(tvSource(ids, S('idle', 'off', '0'), E, run), 'media_player.tv'); assert.equal(tvSource(ids, S('off', 'playing', '0'), E, run), 'media_player.tv_cast'); assert.equal(tvSource(ids, S('off', 'idle', '80'), E, run), 'sensor.w');
+  assert.equal(tvSource(ids, S('off', 'idle', '1'), E, run), null); assert.equal(tvSource(ids, S('unavailable', 'off', '0'), {}, run), null); assert.equal(tvSource(['media_player.gone'], {}, {}, run), null);
+});
+test('an oven shows its degrees while it works or is hot', () => {
+  const S = (state, t, unit = '°C') => id => ({ 'sensor.o_state': { state }, 'sensor.o_temp': { state: t, attributes: { unit_of_measurement: unit } }, 'select.o_op': { state: 'start', attributes: {} } }[id]), ids = ['sensor.o_state', 'sensor.o_temp', 'select.o_op'];
+  assert.equal(ovenTemp(ids, S('cooking_in_progress', '180')), '180°'); assert.equal(ovenTemp(ids, S('preheating', '30')), '30°'); assert.equal(ovenTemp(ids, S('power_off', '25')), null); assert.equal(ovenTemp(ids, S('initial', '0')), null);
+  assert.equal(ovenTemp(ids, S('Horneando', '200')), '200°', 'a word it does not know'); assert.equal(ovenTemp(ids, S('preheating', 'unavailable')), null); assert.equal(ovenTemp(ids, S('power_off', '90', '°F')), null);
 });
 test('a piece of furniture is in the way only when it hides something', () => {
   const box = (x0, z0, x1, z1, y1, y0 = 0) => ({ x0, z0, x1, z1, y0, y1 }), C = [3, 5, 11], robe = box(2, 4, 4, 4.6, 1.3), bed = box(2.2, 2.6, 3.8, 3.9, 0.5);

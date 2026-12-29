@@ -109,6 +109,11 @@ export function rolesOf(H, ids) {
     const hit = RULES.find(([role, ds, ok]) => ds.includes(d) && ok(k, st, dc) && (!part || ['doors', 'temps', 'targets', 'lights'].includes(role)));
     R[hit ? hit[0] : 'rest'].push(id);
   }
+  // an appliance whose only state is a part's (LG's ovens: `current_state_for_location`): that part is all there is to read
+  if (!R.status.length && !R.main.length) {
+    const part = id => PART.test(keyOf(H, id)), of = role => R.rest.filter(id => part(id) && RULES.find(([, ds, ok]) => ds.includes(dom(id)) && ok(keyOf(H, id).replace(PART, ''), H.states[id], H.states[id].attributes?.device_class))?.[0] === role);
+    if (of('status').length === 1) for (const role of ['status', 'phase', 'finish', 'remain', 'elapsed', 'total', 'progress', 'programs', 'program', 'op']) { const l = of(role); if (l.length === 1) { R[role].push(l[0]); R.rest = R.rest.filter(id => id !== l[0]); } }
+  }
   for (const [role, keys] of Object.entries(ORDER)) R[role].sort((a, b) => { const i = x => { const n = keys.indexOf(keyOf(H, x)); return n < 0 ? 99 : n; }; return i(a) - i(b); });
   return R;
 }

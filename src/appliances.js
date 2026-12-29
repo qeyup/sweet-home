@@ -101,6 +101,19 @@ export function runs(id, st) {
 export const doorOpen = (id, st) => (/^(binary_sensor|input_boolean)\./.test(id) ? st?.state === 'on' && [undefined, null, '', 'door', 'opening', 'window'].includes(st.attributes?.device_class)
   : /^sensor\./.test(id) && /^(open|opened|ajar)$/i.test(st?.state || ''));
 
+// `on_state` of a piece: the state that counts as on (`off` for a switch that blocks something). YAML may read on / off as true / false
+export const stateWanted = v => (v === true ? 'on' : v === false ? 'off' : String(v));
+// what an oven's display shows: the degrees it reads or is set to, while it works or is hot (40 °C and more); else null
+export function ovenTemp(ids, s) {
+  let best = null, hot = false; const on = ids.some(id => runs(id, s(id)));
+  for (const id of ids) {
+    const st = s(id), a = st?.attributes || {}, f = v => (v != null && v !== '' && !isNaN(Number(v)) ? Number(v) : null), heater = /^(climate|water_heater)\./.test(id);
+    const unit = String(a.unit_of_measurement || a.temperature_unit || (heater ? '°C' : '')).trim(), t = heater ? f(a.current_temperature) ?? f(a.temperature) : /^(sensor|number)\./.test(id) && /^°\s?[CF]$|^[CF]$/.test(unit) ? f(st.state) : null;
+    if (t == null || t <= 0) continue; best = Math.max(best ?? 0, t); if (t >= (/F/.test(unit) ? 104 : 40)) hot = true;
+  }
+  return best != null && (on || hot) ? `${Math.round(best)}°` : null;
+}
+
 /* ---------------- 3D ---------------- */
 // M(colour, {r, m, op}) gives a shared material. Returns { g, meshes, glow: [[material, brightness]], light, door, drum, steam }:
 //   light  a soft pool of light on what is in front of or under it: { x, y, z, r, color }
@@ -188,7 +201,7 @@ export function buildAppliance(T, M, f, { wallH = 1.35, color }) {
     const built = f.style === 'built-in', pan = 0.11, foot = built ? 0 : 0.16, win = lit(0x14181f, 0xff7a1a, 1.25, { r: 0.1 }), clock = lit(0x1e293b, 0x5eead4, 1.4);
     if (!built) bx(0, y0, -0.03, W - 0.02, 0.05, D - 0.08, plinth);
     bx(0, y0 + (built ? 0 : 0.05), -0.01, W, H - (built ? 0 : 0.05), D - 0.02, M(tone(color, 0.85), { r: 0.45, m: 0.3 }));
-    bx(0, y0 + H - pan, fz + 0.002, W - 0.006, pan - 0.004, 0.028, built ? dark : body); bx(0, y0 + H - pan * 0.72, fz + 0.017, W * 0.18, 0.03, 0.004, clock);
+    bx(0, y0 + H - pan, fz + 0.002, W - 0.006, pan - 0.004, 0.028, built ? dark : body); bx(0, y0 + H - pan * 0.72, fz + 0.017, W * 0.18, 0.03, 0.004, clock); out.screen = { y: y0 + H - pan / 2 - 0.002, z: fz + 0.0205, w: (pan - 0.02) * 2.5, h: pan - 0.02 };
     for (const u of built ? [-0.36, 0.36] : [-0.4, -0.27, 0.27, 0.4]) knob(W * u, y0 + H - pan / 2, fz + 0.028, 0.021, 0.026, chrome);
     const dh = H - pan - foot - 0.012, db = y0 + foot;
     bx(0, db, fz + 0.002, W - 0.008, dh, 0.028, body); bx(0, db + dh * 0.14, fz + 0.017, W * 0.78, dh * 0.58, 0.005, win); // door, window
