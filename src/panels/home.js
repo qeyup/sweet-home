@@ -2,7 +2,7 @@
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr, uiLang } from '../i18n.js';
 import { peopleIn } from '../people.js';
-import { E, MODEL, ROOMS, ROOM, DOOR_INFO, FURN, tc, ago, agoShort, esc, ic, BAD, FAHR, tempRGB, rgb, skl, pretty, TOGGLE_DOMAINS, BIN_LABEL, DC_ICON, NAMED_DOMAINS, SMART, nameIcon, plugCharger, plugIcon, domIcon, furnName, furnIcon, fmtW, wxName, WEATHER_ICON, HVAC_ICON, HVAC_COLOR, ALARM, alarmInfo, bidi, lightCss } from '../core.js';
+import { VERSION, E, MODEL, ROOMS, ROOM, DOOR_INFO, FURN, tc, ago, agoShort, esc, ic, BAD, FAHR, tempRGB, rgb, skl, pretty, TOGGLE_DOMAINS, BIN_LABEL, DC_ICON, NAMED_DOMAINS, SMART, nameIcon, plugCharger, plugIcon, domIcon, furnName, furnIcon, fmtW, wxName, WEATHER_ICON, HVAC_ICON, HVAC_COLOR, ALARM, alarmInfo, bidi, lightCss } from '../core.js';
 
 export class HomePanels {
   // Weather sheet: replaces HA's weather more-info (still on long press). Daily + hourly forecasts
@@ -349,7 +349,8 @@ export class HomePanels {
       ${sec('Other', 'o', other)}
       ${sec('Also in this area', 'x', inArea)}
       ${r.noArea && this._hass?.user?.is_admin && !ordering ? `<div class="empty">${ic('mdi:information-outline')} ${esc(tr('Home Assistant has no area called “{0}”, so its devices can’t be listed here.', r.noArea))}</div>` : ''}
-      ${empty && !r.noArea && !ordering ? `<div class="empty">${ic('mdi:information-outline')} ${tr('No devices mapped to this room yet. Link it to an area, or add entities in the card editor (Rooms → Devices).')}</div>` : ''}`;
+      ${empty && !r.noArea && !ordering ? `<div class="empty">${ic('mdi:information-outline')} ${tr('No devices mapped to this room yet. Link it to an area, or add entities in the card editor (Rooms → Devices).')}</div>` : ''}
+      ${this._solo && !ordering ? `<div class="sver">Sweet Home · v${VERSION}</div>` : ''}`;
   }
 
   // The All on / All off switch is an option (`lights_switch: true`); a room can hide it (its own `lights_switch: false`, or

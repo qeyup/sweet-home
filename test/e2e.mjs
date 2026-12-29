@@ -3660,6 +3660,7 @@ try {
     out.inPop = $('drawer').parentElement === $('rpop') && !$('viewport').querySelector('.drawer');
     card._select('kitchen'); await new Promise(r => setTimeout(r, 50));
     out.opens = $('rpop').classList.contains('open') && shown($('drawer')) && /Kitchen/.test($('drawer').textContent);
+    out.version = /Sweet Home · v\d/.test($('drawer').querySelector('.sver')?.textContent || ''); // the version, for a card that fills the window (no line under the 3D view)
     $('drawer').querySelector('.dh, b, span')?.click(); out.staysOpen = card._sel === 'kitchen';
     $('rpop').click(); out.backdrop = card._sel === null && !$('rpop').classList.contains('open');
     { // a real tap on the 3D view: the click that follows it lands beside the pop-up it opened, and leaves it open; a later one closes it

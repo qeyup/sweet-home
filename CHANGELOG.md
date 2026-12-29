@@ -12,6 +12,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - Room panel: an entity linked to several pieces is listed once, and a car's other entities show their own state (only the first one tells if it is parked).
 
 ### Changed
+- Sweet Home 3D filling the window: the version is no longer under the 3D view but at the end of a room's pop-up.
 
 ### Added
 - `area_devices`: a room's pop-up lists every device of its Home Assistant area, and rooms find their area by name. In the 3D view a tap on a room's ball always opens that room.
