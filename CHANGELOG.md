@@ -13,6 +13,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Changed
 
 ### Added
+- `furniture_opacity`: see-through furniture, so a furnished room does not look crowded.
 - 3D view: underfloor heating, whose pipes fill the whole room (any shape) and glow and flow while it heats (hidden while it is off), and radiators with warm air rising from them. Card editor: Furniture → Lights & devices.
 - 3D view: `pipes` on underfloor heating draws the pipes along their real way, through several rooms if need be.
 - 3D view: sloped roofs with skylights for an attic (`house.roofs`), which turn see-through where they hide the rooms.

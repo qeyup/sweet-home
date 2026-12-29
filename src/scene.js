@@ -902,7 +902,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   _buildFurniture() {
     const T = this.T;
     const mats = {};
-    const M = (c, o = {}) => (mats[c + JSON.stringify(o)] ||= new T.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.75, metalness: o.m ?? 0, emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 0, transparent: !!o.op, opacity: o.op ?? 1 }));
+    // `furniture_opacity`: the pieces inside the house let the floor show through; what shows a state on a wall, the stairs, the yard and a piece with its own `opacity` stay as they are
+    const see = Math.min(1, Math.max(0.05, Number(this.card?._config?.furniture_opacity ?? 1) || 1)), SOLID = ['stairs', 'floorheat', 'tv', 'thermometer', 'camera', 'car', 'vacuum']; let ghost = '';
+    const M = (c, o = {}) => (mats[ghost + c + JSON.stringify(o)] ||= new T.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.75, metalness: o.m ?? 0, emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 0, transparent: !!o.op, opacity: o.op ?? 1 }));
     let cur = null; // the piece being built, when it has entities: its meshes can be tapped
     let curIdx = null; // the piece being built (any piece): arrange mode drags it
     const tag = m => { if (curIdx != null) m.userData.fi = curIdx; if (cur) { m.userData.furn = cur.idx; cur.meshes.push(m); } return m; };
@@ -913,7 +915,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     };
     // axis-aligned box by center
     const box = (room, x, z, w, d, h, color, y = 0, o) => add(room, new T.BoxGeometry(w, h, d), M(color, o), x, y + h / 2, z);
-    const made = (f, m, col, o) => { const map = this._grainOf(m[0]); return (mats[`${m[0]}|${col}|${f.roughness}|${f.metalness}|${JSON.stringify(o)}`] ||= new T.MeshStandardMaterial({ color: col, roughness: N(f.roughness, m[3]), metalness: N(f.metalness, m[4]), emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 0, transparent: !!o.op, opacity: o.op ?? 1, ...(map ? { map } : {}) })); };
+    const made = (f, m, col, o) => { const map = this._grainOf(m[0]); return (mats[`${ghost}${m[0]}|${col}|${f.roughness}|${f.metalness}|${JSON.stringify(o)}`] ||= new T.MeshStandardMaterial({ color: col, roughness: N(f.roughness, m[3]), metalness: N(f.metalness, m[4]), emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 0, transparent: !!o.op, opacity: o.op ?? 1, ...(map ? { map } : {}) })); };
     // a box in a material (`m`, of PIECE_MATERIALS): its shine, and its grain at its real size running `along`; none: a plain box
     const slab = (room, x, z, w, d, h, y, f, along, m, col, o = opt(f)) => {
       if (!m) return box(room, x, z, w, d, h, col, y, o);
@@ -1049,7 +1051,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     for (const f of FURN) {
       const rm = f.room || null;
       cur = f.entities?.length ? { idx: f.idx, f, meshes: [] } : null;
-      this._cl = f.level ?? 0; curIdx = f.idx;
+      this._cl = f.level ?? 0; curIdx = f.idx; ghost = see < 1 && f.opacity == null && !SOLID.includes(f.type) && !ROOM[f.room]?.outdoor ? 'see|' : '';
       const before = this._at().children.length;
       try {
         switch (f.type) {
@@ -1495,6 +1497,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         }
       } catch (err) { console.warn('sweet-home: furniture', f, err); }
       this.fmov[f.idx] = this._at().children.slice(before); curIdx = null;
+      if (ghost) for (const o of this.fmov[f.idx]) o.traverse(m => {
+        for (const mt of m.isMesh ? [m.material].flat() : []) if (!mt.transparent) { mt.transparent = true; mt.opacity = see; mt.depthWrite = false; mt.userData.see = true; }
+        if (m.isMesh && [m.material].flat().some(mt => mt.userData.see)) m.castShadow = false; // a full shadow under a see-through piece looks heavier than the piece
+      });
       const elev = ROOM[f.room]?.elev; if (elev) for (const o of this.fmov[f.idx]) o.position.y += elev; // it stands on its area's own height
       if (cur && cur.meshes.length) { // where its badge floats: above the middle of the piece
         const bb = new T.Box3(); for (const m of cur.meshes) { m.updateWorldMatrix(true, false); bb.expandByObject(m); }

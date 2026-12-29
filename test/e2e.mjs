@@ -3697,6 +3697,9 @@ try {
     card.setConfig({ ...cfg0, floor_menu: true }); await settle(); { const b = R.getElementById('flBtn'), lv = R.getElementById('lvls'), seen = e => getComputedStyle(e).display !== 'none'; // a button shows and hides the floors
       out.hiddenFloors = seen(b) && !seen(lv); b.click(); out.shown = seen(lv) && b.getAttribute('aria-expanded') === 'true'; lv.querySelector('[data-level="1"]').click(); await settle(); out.picked = card._level === 1 && seen(lv);
       card._setLevel(0); b.click(); out.hiddenAgain = !seen(lv); }
+    { // see-through furniture: the pieces inside, not the TVs and the stairs
+      const see = () => { let n = 0; card._three.scene.traverse(m => { for (const mt of m.isMesh ? [m.material].flat() : []) if (mt.userData.see) { if (mt.opacity !== 0.5 || m.castShadow) n = NaN; n++; } }); return n; };
+      const n0 = see(); card.setConfig({ ...cfg0, furniture_opacity: 0.5 }); await settle(); const n1 = see(); out.seeThrough = n0 === 0 && n1 > 10; }
     card.setConfig(cfg0); await settle(); out.cleared = card._focus === null;
     editor._step = 'look'; editor._render(); await wait(30);
     const sel = editor.querySelector('ha-form select[name=room]'), opts = sel ? [...sel.options].map(o => o.value) : [];
