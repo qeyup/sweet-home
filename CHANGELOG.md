@@ -6,7 +6,10 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Furniture: a computer (`pc`), a `router` and an irrigation controller (`irrigation`) under Lights & devices, which show what their linked device does.
 - Editor: four arrows under the plan move the picked piece of furniture 5 cm at a time (hold one to go on).
+- Sweet Home 3D: a tap on a piece linked to a device, or on the dot over it, opens that device's controls and sensors (with `area_devices`).
+- Sweet Home 3D filling the window: the floor and room lists show as icons where that keeps the bar in two rows; a third row comes only when even that does not fit.
 - 3D view: walls that meet at an angle (a bay window) are cut to fit each other; their ends no longer stick out of the corner.
 - Editor: the 3D preview shows only the room being edited too, with its own walls, doors and furniture (the whole house with Whole floor).
 - Editor: the plan shows only the room being edited, enlarged; the Whole floor button brings the others back (remembered on the device).

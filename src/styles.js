@@ -1156,7 +1156,10 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .pickrow label::after{content:'';position:absolute;inset-inline-end:15px;width:7px;height:7px;margin-top:-4px;border:solid var(--mu);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
 .pickrow select{-webkit-appearance:none;appearance:none;width:100%;height:42px;padding-block:0;padding-inline:38px 32px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font:inherit;font-size:13px;font-weight:600;text-overflow:ellipsis;cursor:pointer}
 .pickrow select:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
-.pickrow option{background:var(--card-background-color,var(--sheet));color:var(--tx)}
+:host([iconpick]) .stage-top .pickrow{flex:2 0 auto;flex-wrap:nowrap}:host([iconpick]) .pickrow label{flex:1 0 42px;max-width:none}
+:host([iconpick]) .pickrow label::after{display:none}:host([iconpick]) .pickrow label>ha-icon{inset-inline:0;margin:auto;color:var(--tx)}
+:host([iconpick]) .pickrow select{padding:0;color:transparent;text-indent:-99em;width:0;min-width:100%}
+.pickrow option{text-indent:0;background:var(--card-background-color,var(--sheet));color:var(--tx)}
 @media (max-width:600px){
   :host([solo][bare]) .stage{padding:6px}
   :host([solo][bare]) .stage-top{gap:6px;margin-bottom:6px}

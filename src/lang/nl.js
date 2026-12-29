@@ -768,6 +768,7 @@ export default {
   'Only this room': 'Alleen deze kamer',
   'Move left': 'Naar links', 'Move right': 'Naar rechts',
   'No layer': 'Geen laag',
+  'Computer': 'Computer', 'Irrigation controller': 'Irrigatieregelaar', 'Switch, power sensor or tracker (its screen lights up while it is on)': 'Schakelaar, vermogenssensor of tracker (het scherm licht op als hij aan is)', 'Connection sensor or tracker (green lights while it is online, a red one while it is down)': 'Verbindingssensor of tracker (groene lampjes online, een rood lampje offline)', 'Valves or switches, one per zone (water runs while one is open)': 'Kleppen of schakelaars, één per zone (er stroomt water als er een open is)',
   'Collapse all': 'Alles inklappen',
   'Expand all': 'Alles uitklappen',
   'No device': 'Zonder apparaat',

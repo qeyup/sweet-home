@@ -1444,6 +1444,8 @@ export class SweetHomeCard extends HTMLElement {
     el.hidden = !!this._focus; // a card zoomed on one room (`room`) has nothing to pick
     el.innerHTML = (L.length > 1 ? `<label>${ic('mdi:layers-outline')}<select data-pick="level" aria-label="${tr('Floor')}">${[...L].reverse().map(l => opt(l.level, label(l), l.level === this._level)).join('')}</select></label>` : '')
       + `<label>${ic('mdi:door-open')}<select data-pick="room" aria-label="${tr('Room')}">${opt('', tr('Whole floor'), !this._pick)}${rooms.map(r => opt(r.id, r.name, r.id === this._pick)).join('')}</select></label>`;
+    for (const s of el.querySelectorAll('select')) s.title = s.selectedOptions[0]?.textContent || ''; // read on hover while only the icon shows
+    this._fitBar?.();
   }
   _picked(what, v) {
     this.haptic('light'); const T = this._three;
@@ -1534,9 +1536,10 @@ export class SweetHomeCard extends HTMLElement {
   }
   // Sweet Home 3D: only a room's ball opens its pop-up (`room_tap: room`: its floor, its name and its pieces do too). With a room
   // or a piece: does a tap on it do nothing? A piece with a window of its own (a camera, an appliance) and a room with no ball still open.
-  _ballOnly(room, idx) {
+  // …and a piece linked to a device opens that device, from its dot or the piece itself (`mesh`; not heated floors, which cover the whole room)
+  _ballOnly(room, idx, mesh) {
     if (!this.constructor.SOLO || this._config?.room_tap === 'room') return false;
-    if (idx != null) { const f = FURN[idx]; if (!f || (f.type === 'camera' && this.cameraOf(f)) || this._apPiece(f) || !ROOM[f.room]) return false; room = f.room; }
+    if (idx != null) { const f = FURN[idx]; if (!mesh || f?.type !== 'floorheat' || !ROOM[f.room]) return false; room = f.room; }
     return room == null || !!this._three?.hasBall?.(room);
   }
   _selectFurn(idx) {
@@ -1551,6 +1554,7 @@ export class SweetHomeCard extends HTMLElement {
     if (this._apPiece(f)) { this._openInfo('ap:' + idx); return; } // an appliance: its own card
     if (!f.room || !ROOM[f.room]) { this.more(f.entities[0]); return; }
     this._fsel = idx;
+    { const sec = this._sections.find(s => s.el.id === 'drawer'), add = sec && this._config?.area_devices === true ? this._pieceIds(f).filter(id => !sec.deps.includes(id)) : []; if (add.length) { sec.deps.push(...add); this._prev.delete(sec.el); } } // its device can be in another area
     if (this._sel === f.room) { this._rerender('drawer'); this.$('drawer').scrollTop = 0; } else this._select(f.room, true);
   }
   // first-use hint on the 3D view; gone for good after the first room is opened or when closed
@@ -1672,13 +1676,22 @@ export class SweetHome3DCard extends SweetHomeCard {
     super.connectedCallback?.();
     this._fillH ||= () => this._fill(); window.addEventListener('resize', this._fillH);
     this._fillSoon();
+    if (!this._barRO && window.ResizeObserver) { let w = 0; this._barRO = new ResizeObserver(() => { if (this.clientWidth !== w) { w = this.clientWidth; this._fitBar(); } }); this._barRO.observe(this); } // its own width: in the editor's popup, or beside a menu that opens
   }
   // Home Assistant's bars can arrive just after, or change when the dashboard's edit mode opens or closes
   _fillSoon() { if (this._fillH) for (const ms of [0, 100, 400, 1500]) setTimeout(this._fillH, ms); }
   disconnectedCallback() { super.disconnectedCallback?.(); if (this._fillH) window.removeEventListener('resize', this._fillH); }
+  // the bar's rows: when the floor and room lists would take a third one, they are shown as icons, if that saves a row
+  _fitBar() {
+    const st = this.shadowRoot?.querySelector('.stage-top'), cw = st?.clientWidth; if (!cw) return;
+    const rows = () => { const m = []; for (const e of st.children) { const r = e.getBoundingClientRect(); if (r.width) { const y = r.top + r.height / 2; if (!m.some(v => Math.abs(v - y) < 12)) m.push(y); } } return m.length; };
+    this.removeAttribute('iconpick'); if (!this.hasAttribute('bare') || !this.hasAttribute('flmenu')) return;
+    const n = rows(); if (n < 3) return;
+    this.setAttribute('iconpick', ''); if (rows() >= n) this.removeAttribute('iconpick');
+  }
   _fill() {
     const F = this._config?.fill_screen, look = (F === true || (F !== false && this._layout === 'panel')) && this.isConnected && this._layout !== 'grid', on = look && !this._inDialog(this); // on a dashboard being edited it fills the window too (a row of buttons under it included); in the card editor's popup it only looks the same
-    this.toggleAttribute('fill', on); this.toggleAttribute('bare', look && this._config?.show_title !== true); this.toggleAttribute('flmenu', this._config?.floor_menu ?? this.hasAttribute('bare')); if (!on) { this.style.removeProperty('--fill-h'); return; }
+    this.toggleAttribute('fill', on); this.toggleAttribute('bare', look && this._config?.show_title !== true); this.toggleAttribute('flmenu', this._config?.floor_menu ?? this.hasAttribute('bare')); this._fitBar(); if (!on) { this.style.removeProperty('--fill-h'); return; }
     let under = 0; // the space Home Assistant keeps free under the card (a phone's gesture bar, a bottom tab bar)
     for (let n = this; n; n = n.assignedSlot || n.parentElement || n.getRootNode()?.host) { const s = getComputedStyle(n), px = v => parseFloat(v) || 0; under += px(s.marginBottom) + (n === this ? 0 : px(s.paddingBottom) + px(s.borderBottomWidth)); }
     const top = this.getBoundingClientRect().top + (document.scrollingElement?.scrollTop || 0), h = Math.max(200, Math.floor(window.innerHeight - top - under)), set = v => { if (this.style.getPropertyValue('--fill-h') !== v) this.style.setProperty('--fill-h', v); };

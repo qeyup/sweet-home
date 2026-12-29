@@ -768,6 +768,7 @@ export default {
   'Only this room': 'Solo questa stanza',
   'Move left': 'Sposta a sinistra', 'Move right': 'Sposta a destra',
   'No layer': 'Nessun livello',
+  'Computer': 'Computer', 'Irrigation controller': 'Centralina di irrigazione', 'Switch, power sensor or tracker (its screen lights up while it is on)': 'Interruttore, sensore di potenza o tracker (lo schermo si illumina quando è acceso)', 'Connection sensor or tracker (green lights while it is online, a red one while it is down)': 'Sensore di connessione o tracker (luci verdi online, rossa offline)', 'Valves or switches, one per zone (water runs while one is open)': 'Valvole o interruttori, uno per zona (l’acqua scorre quando una è aperta)',
   'Collapse all': 'Comprimi tutto',
   'Expand all': 'Espandi tutto',
   'No device': 'Senza dispositivo',

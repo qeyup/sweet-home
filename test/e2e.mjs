@@ -2168,6 +2168,11 @@ try {
     const f = () => editor._config.house.rooms[2].furniture.at(-1), set = v => { const s = editor.querySelector('.sh-piece ha-form select[name=style]'); s.value = v; s.dispatchEvent(new Event('change')); };
     set('side'); const a = f().w; f().w = 1.1; editor._render(); set('top'); const b = f().w; editor._config.house.rooms[2].furniture.pop(); editor._fsel = null; editor._palQ = ''; editor._emit(); editor._render(); return (a === 0.9 && b === 1.1) || [a, b].join();
   }) === true);
+  check('Lights & devices has a computer, a router and an irrigation controller; placed by a wall they face the room', await p.evaluate(() => {
+    editor.querySelector('[data-palg="devices"]').click(); const has = ['pc', 'router', 'irrigation'].every(k => editor.querySelector(`[data-pal="${k}"]`)), out = [];
+    for (const k of ['pc', 'router', 'irrigation']) { editor._addPiece(editor._sel, k, 3, 5.2); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1); editor._render(); out.push(f.type === k && f.facing === 's' && !!editor.querySelector('.sh-piece ha-form')); r.furniture.pop(); }
+    editor._fsel = null; editor._palQ = ''; editor._palGroup = ''; editor._emit(); editor._render(); return (has && out.every(Boolean)) || JSON.stringify([has, out]);
+  }) === true);
   await p.click('[data-pal="blinds"]'); await p.mouse.click(...await pt(3, 5.2)); await p.waitForTimeout(150);
   check('placing blinds', await p.evaluate(() => editor._config.house.rooms[2].furniture.at(-1).type === 'blinds'));
   await p.click('[data-pal="curtain"]'); await p.mouse.click(...await pt(3, 5.2)); await p.waitForTimeout(150);
@@ -3721,7 +3726,12 @@ try {
       const block = () => [...$('drawer').querySelectorAll('.dvb')].find(b => b.querySelector('.dvh span').textContent === 'Hall heater'), rows = () => [...block().querySelectorAll('.dvl span')].map(e => e.textContent).join();
       out.byDevice = !!block() && rows() === 'Switch,Power,Energy'; block()?.querySelector('.dvh').click(); await new Promise(r => setTimeout(r, 50));
       out.folded = !!block() && !block().querySelector('.dvl') && /On · 812 W/.test(block().querySelector('.dvh b').textContent); block()?.querySelector('.dvh').click(); await new Promise(r => setTimeout(r, 50)); out.unfolded = !!block()?.querySelector('.dvl');
-      card._select(null); card.hass = h0; card.setConfig(cfg); await new Promise(r => setTimeout(r, 400)); }
+      { // a tap on a piece linked to a device: that device alone, with all its rows
+        const c = JSON.parse(JSON.stringify(cfg)), k = c.house.rooms.find(r => r.area === 'kitchen' || r.id === 'kitchen'); k.furniture = [...(k.furniture || []), { type: 'radiator', x: k.rects ? (k.rects[0][0] + k.rects[0][2]) / 2 : 1, z: k.rects ? (k.rects[0][1] + k.rects[0][3]) / 2 : 1, facing: 's', entity: 'switch.t_heater' }];
+        card._select(null); card.setConfig({ ...c, area_devices: true }); const t0 = Date.now(); let P; while (Date.now() - t0 < 15000 && !(P = card._three?.fpieces?.find(q => q.f.entities[0] === 'switch.t_heater'))) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 700)); card._cvTap = 0;
+        P?.el.click(); await new Promise(r => setTimeout(r, 50)); const d = $('drawer'); out.device = card._sel === 'kitchen' && d.querySelector('h3').textContent === 'Hall heater' && [...d.querySelectorAll('.dvl span')].map(e => e.textContent).join() === 'Switch,Power,Energy' && !d.querySelector('.dvb'); if (!out.device) out.deviceGot = [!!P, card._sel, d.textContent.slice(0, 120)].join('|');
+        card._select(null); card._select('kitchen'); out.roomAgain = d.querySelectorAll('.dvb').length > 0; }
+      card._select(null); card.hass = h0; card.setConfig(cfg); await new Promise(r => setTimeout(r, 1500)); }
     { // only the ball opens a room: not its floor, its name or a piece in it; `room_tap: room` opens it from its name again
       const cfg = card._config, name = R.querySelector('.lbl[data-room=kitchen]'), S = card._three, b = $('cv').getBoundingClientRect(), wait = ms => new Promise(r => setTimeout(r, ms));
       const at = (x, y) => { for (const type of ['pointerdown', 'pointerup']) $('cv').dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 7, pointerType: 'mouse', button: 0, bubbles: true })); const s = card._sel; card._select(null); return s; };
@@ -3738,7 +3748,7 @@ try {
     const R = card.shadowRoot, cfg = card._config, was = card.style.cssText, out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
     card.setConfig({ ...cfg, fill_screen: true, show_title: false }); await wait(300);
     const rows = async w => { card.style.cssText = `display:block;width:${w}px`; await wait(120); const st = R.querySelector('.stage-top'), right = st.getBoundingClientRect().right, b = [...st.querySelectorAll('button,.pickrow label')].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()); return b.some(x => x.right > right + 1) ? 'out' : new Set(b.map(x => Math.round((x.top + x.height / 2) / 10))).size; };
-    out.bare = card.hasAttribute('bare'); out.wide = await rows(1100) === 1; out.side = await rows(860) === 1; const ph = await rows(400); out.phone = ph === 2 || ph === 3; const n = await rows(300); out.narrow = n >= 3 && n !== 'out';
+    out.bare = card.hasAttribute('bare'); out.wide = await rows(1100) === 1; out.side = await rows(860) === 1; const ph = await rows(400); out.phone = ph === 2; const n = await rows(340); out.narrow = n === 2 && card.hasAttribute('iconpick'); const tiny = await rows(230); out.tiny = tiny >= 3 && tiny !== "out"; await rows(1100); out.text = !card.hasAttribute('iconpick'); // the lists as icons only where that saves the third row
     if (!Object.values(out).every(Boolean)) out.got = [await rows(1100), await rows(860), await rows(400), n].join();
     { // the dashboard's edit mode: Home Assistant sets `preview` and puts a row of buttons under the card; the look and the fit stay. In the editor's popup: the look only
       const home = card.parentNode, next = card.nextSibling, prev = card.preview, hidden = e => getComputedStyle(e).display === 'none', off = () => [R.querySelector('.stage-top .title'), R.getElementById('lvls')].every(hidden) && !hidden(R.getElementById('pickrow'));

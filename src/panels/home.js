@@ -244,19 +244,19 @@ export class HomePanels {
       const on = this.v(m) === 'on';
       return [m, `<div class="mrow ${on ? 'on' : ''}" data-act="more" data-id="${m}">${ic(on ? 'mdi:motion-sensor' : 'mdi:motion-sensor-off')}<span>${esc(r.motionNames?.[m] || tc((this.s(m).attributes.friendly_name || m).replace(/\s*occupancy\s*$/i, '')))}</span><b data-ago="${this.s(m).last_changed}" data-pre="${on ? tr('Detected') : tr('Clear')}" data-short="1" title="${esc(ago(this.s(m).last_changed, this._hass?.locale?.language))}">${on ? tr('Detected') : tr('Clear')} · ${agoShort(this.s(m).last_changed, this._hass?.locale?.language)}</b></div>`];
     });
-    const ac = r.climate && this.s(r.climate) ? (() => {
-      const st = this.s(r.climate); const on = this.climOn(r.climate);
+    const acOf = c => {
+      const st = this.s(c); const on = this.climOn(c);
       // compact row; tapping it reveals the full controls
-      const open = this._acOpen === r.climate;
+      const open = this._acOpen === c;
       return `<div class="dac ${on ? 'on' : ''} ${open ? 'open' : ''}" style="--c:${HVAC_COLOR[st.state] || '#60a5fa'}">
-        <div class="dac-row" data-act="acexp" data-id="${r.climate}" role="button" aria-expanded="${open}">
-          <div class="dac-l">${ic(on ? HVAC_ICON[st.state] || 'mdi:air-conditioner' : 'mdi:air-conditioner')}<b>${tr('AC')}</b><span class="${this._acPend?.[r.climate] ? 'pend' : ''}">${on ? esc(pretty(st.state)) + ' · ' + (this._acT(r.climate) ?? '—') + '°' : tr('Off')}</span></div>
-          <div class="tgt sm"><button class="ibtn" data-act="actemp" data-id="${r.climate}" data-d="-1" aria-label="Lower temperature">${ic('mdi:minus')}</button>
-            <button class="pow ${on ? 'on' : ''}" data-act="acpow" data-id="${r.climate}" aria-label="AC power">${ic('mdi:power')}</button>
-            <button class="ibtn" data-act="actemp" data-id="${r.climate}" data-d="1" aria-label="Raise temperature">${ic('mdi:plus')}</button>
+        <div class="dac-row" data-act="acexp" data-id="${c}" role="button" aria-expanded="${open}">
+          <div class="dac-l">${ic(on ? HVAC_ICON[st.state] || 'mdi:air-conditioner' : 'mdi:air-conditioner')}${grouped && dev.of(c) ? '' : `<b>${grouped ? esc(dev.short(c)) : tr('AC')}</b>`}<span class="${this._acPend?.[c] ? 'pend' : ''}">${on ? esc(pretty(st.state)) + ' · ' + (this._acT(c) ?? '—') + '°' : tr('Off')}</span></div>
+          <div class="tgt sm"><button class="ibtn" data-act="actemp" data-id="${c}" data-d="-1" aria-label="Lower temperature">${ic('mdi:minus')}</button>
+            <button class="pow ${on ? 'on' : ''}" data-act="acpow" data-id="${c}" aria-label="AC power">${ic('mdi:power')}</button>
+            <button class="ibtn" data-act="actemp" data-id="${c}" data-d="1" aria-label="Raise temperature">${ic('mdi:plus')}</button>
             ${ic(open ? 'mdi:chevron-up' : 'mdi:chevron-down', 'dac-chev')}</div></div>
-        ${open ? this._acControls(r.climate) : ''}</div>`;
-    })() : '';
+        ${open ? this._acControls(c) : ''}</div>`;
+    }, ac = r.climate && this.s(r.climate) ? acOf(r.climate) : '';
     const extra = [];
     const entry = [
       ...(r.locks || []).filter(l => this.s(l)).map(l => {
@@ -290,6 +290,12 @@ export class HomePanels {
     const focus = pieces.find(f => f.idx === this._fsel);
     const carVal = (f, id) => (f.type === 'car' && id === f.entities[0] ? (this.carParked(id, f.parked_state) ? { val: tr('Parked'), on: true, icon: 'mdi:car' } : { val: tr('Away'), icon: 'mdi:car-off' }) : {});
     const piece = (f, ids, cls = '') => `<div class="fgrp ${cls}"><div class="fhd">${ic(furnIcon(f))}<span>${esc(furnName(f))}</span></div>${ids.map(id => this._entRow(id, { name: r.names?.[id], ...carVal(f, id) })).join('')}</div>`;
+    if (focus && grouped) { // a piece tapped in the 3D view: only what it is linked to, device by device, as in the room's own pop-up
+      const ids = this._pieceIds(focus), ds = [...new Set(ids.map(dev.of))], one = ds.length === 1 && ds[0] ? dev.name(ds[0]) : '';
+      const rich = new Map([...lights, ...ids.filter(id => id.startsWith('climate.')).map(id => [id, acOf(id)])]);
+      return `<div class="dh">${ic(furnIcon(focus))}<h3>${esc(one || furnName(focus))}</h3><button class="ibtn" data-act="close">${ic('mdi:close')}</button></div>
+        ${this._devBlocks(r, { ids, rich, opt: id => carVal(focus, id), dev, piece: true })}<div class="sver">Sweet Home · v${VERSION}</div>`;
+    }
     // an entity of several pieces (one thermostat for two heated floors) is listed once
     const once = new Set(focus?.entities || []), furn = pieces.filter(f => f !== focus).map(f => [f, f.entities.filter(id => !shown.has(id) && !once.has(id) && once.add(id))]).filter(([, ids]) => ids.length).map(([f, ids]) => [null, piece(f, ids)]); // a piece's group keeps its place
     const inFurn = new Set([...pieces, ...apList.map(a => a.f).filter(Boolean)].flatMap(f => f.entities));
@@ -356,17 +362,23 @@ export class HomePanels {
     };
     return { of, name, short };
   }
+  // a piece's entities, and the rest of their devices' (not the hidden ones, nor settings and diagnostics)
+  _pieceIds(f) {
+    const H = this._hass, E = H.entities || {}, D = new Set(f.entities.map(id => E[id]?.device_id).filter(Boolean));
+    return [...new Set([...f.entities, ...Object.keys(E).filter(id => D.has(E[id].device_id) && !E[id].hidden && !E[id].entity_category)])].filter(id => this.s(id));
+  }
   // a block for each device: its name (tap: folds it, remembered on this device), then its switches and other controls, then its
   // sensors. `rich`: rows with more than a tap (a light's sliders, a thermostat's buttons). Folded, it shows its first values.
-  _devBlocks(r, { ids, rich, opt, dev }) {
+  _devBlocks(r, { ids, rich, opt, dev, piece = false }) {
     const CTRL = ['light', 'switch', 'climate', 'media_player', 'cover', 'valve', 'fan', 'lock', 'humidifier', 'water_heater', 'vacuum', 'camera', 'siren', 'input_boolean', 'scene', 'script', 'button', 'input_button', 'select', 'number'];
     const rank = id => { const d = id.split('.')[0], k = CTRL.indexOf(d), c = this.s(id).attributes.device_class; return k >= 0 ? k : d === 'binary_sensor' ? 40 : 50 + (['power', 'energy', 'temperature', 'humidity'].indexOf(c) + 1 || 9); };
     const groups = new Map(); for (const id of new Set(ids)) if (this.s(id)) { const d = dev.of(id) || ''; (groups.get(d) || groups.set(d, []).get(d)).push(id); }
     if (!groups.size) return '';
-    const list = [...groups].map(([d, l]) => ({ d, key: `${r.id}|${d}`, name: d ? dev.name(d) || dev.short(l[0]) : tr('No device'), l: l.sort((a, b) => rank(a) - rank(b) || dev.short(a).localeCompare(dev.short(b), uiLang())) }))
+    const list = [...groups].map(([d, l]) => ({ d, key: `${piece ? 'piece' : r.id}|${d}`, name: d ? dev.name(d) || dev.short(l[0]) : tr('No device'), l: l.sort((a, b) => rank(a) - rank(b) || dev.short(a).localeCompare(dev.short(b), uiLang())) }))
       .sort((a, b) => !a.d - !b.d || a.name.localeCompare(b.name, uiLang()));
     const folded = this._devFolds(), all = list.every(g => folded.has(g.key)), val = html => /<b(?:\s[^>]*)?>((?:(?!<\/b>).)*)<\/b>(?!.*<\/b>)/s.exec(html)?.[1].replace(/<[^>]*>/g, '');
-    return (list.length > 1 ? `<div class="dvall"><button data-act="devfoldall" data-on="${all ? 0 : 1}" data-keys="${esc(JSON.stringify(list.map(g => g.key)))}">${ic(all ? 'mdi:chevron-down' : 'mdi:chevron-up')}${tr(all ? 'Expand all' : 'Collapse all')}</button></div>` : '')
+    if (piece && list.length === 1) return `<div class="dvl">${list[0].l.map(id => rich.get(id) || this._entRow(id, { name: dev.short(id), ...opt(id) })).join('')}</div>`; // its name is the title
+    return (list.length > 1 && !piece ? `<div class="dvall"><button data-act="devfoldall" data-on="${all ? 0 : 1}" data-keys="${esc(JSON.stringify(list.map(g => g.key)))}">${ic(all ? 'mdi:chevron-down' : 'mdi:chevron-up')}${tr(all ? 'Expand all' : 'Collapse all')}</button></div>` : '')
       + list.map(g => {
         const shut = folded.has(g.key), plain = id => this._entRow(id, { name: dev.short(id), ...opt(id) }), icon = this.s(g.l[0]);
         const live = g.l.some(id => !/^(binary_)?sensor\./.test(id) && (this.on(id) || (id.startsWith('climate.') && this.climOn(id))));

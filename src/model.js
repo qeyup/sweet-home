@@ -212,6 +212,7 @@ export const FURN_TYPES = { bed: ['Bed', 'mdi:bed'], sofa: ['Sofa', 'mdi:sofa'],
   washer: ['Washing machine', 'mdi:washing-machine'], towel: ['Towel warmer', 'mdi:radiator'],
   radiator: ['Radiator', 'mdi:radiator'], floorheat: ['Underfloor heating', 'mdi:heating-coil'], // heatart.js
   camera: ['Security camera', 'mdi:cctv'], thermometer: ['Thermometer', 'mdi:thermometer'], // sensorart.js
+  pc: ['Computer', 'mdi:desktop-tower-monitor'], router: ['Router', 'mdi:router-wireless'], irrigation: ['Irrigation controller', 'mdi:sprinkler-variant'], // netart.js
   // kitchen and laundry appliances (appliances.js)
   fridge: ['Refrigerator', 'mdi:fridge-outline'], freezer: ['Freezer', 'mdi:snowflake'], oven: ['Oven / range', 'mdi:stove'], cooktop: ['Cooktop', 'mdi:gas-burner'],
   hood: ['Extractor hood', 'mdi:fan-chevron-up'], dishwasher: ['Dishwasher', 'mdi:dishwasher'], dryer: ['Dryer', 'mdi:tumble-dryer'], airfryer: ['Air fryer', 'mdi:toaster-oven'],

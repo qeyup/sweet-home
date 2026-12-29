@@ -27,6 +27,7 @@ import { screenTimeFlow } from './nodered.js';
 import { t, setLang, isRTL, uiLang, LANGS } from './i18n.js';
 import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
 import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, kioskTile, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
+import { NET_SIZE } from './netart.js';
 import { APPLIANCES, COUNTERTOP, DEFAULT_STYLE, applianceBox, applianceSize } from './appliances.js';
 import { FUELS, fuelOf } from './fireart.js';
 import { DEV_KINDS, PIECE_KINDS, devName, rootOf } from './devcard.js';
@@ -125,7 +126,7 @@ const USEFUL = id => {
 // furniture: defaults for a new piece, the colour key, and the fields of its form
 const NEW_PIECE = {
   bed: { width: 1.4, length: 2, head: 'n' }, sofa: { w: 2, d: 0.9, back: 'n' }, table: { w: 1.2, d: 0.8 }, chair: { face: 'n' },
-  tv: { w: 1.4, h: 0.8, y: 0.6, facing: 's' }, lamp: { h: 1.5 }, fan: { radius: 0.6 }, marker: { y: 0.9 }, camera: { w: 0.14, d: 0.14, y: 1.25, facing: 's' }, thermometer: { w: 0.42, d: 0.06, y: 1, facing: 's' }, plant: { size: 0.8 },
+  tv: { w: 1.4, h: 0.8, y: 0.6, facing: 's' }, lamp: { h: 1.5 }, fan: { radius: 0.6 }, marker: { y: 0.9 }, camera: { w: 0.14, d: 0.14, y: 1.25, facing: 's' }, thermometer: { w: 0.42, d: 0.06, y: 1, facing: 's' }, pc: { w: 1, d: 0.45, facing: 's' }, router: { w: 0.32, d: 0.2, facing: 's' }, irrigation: { w: 0.5, d: 0.14, y: 0.75, facing: 's' }, plant: { size: 0.8 },
   rug: { w: 2, d: 1.4 }, toilet: { w: 0.4, d: 0.65, facing: 's' }, sink: { w: 0.8, d: 0.5, h: 0.85, facing: 's' }, shower: { w: 0.9, d: 0.9, facing: 's' },
   bathtub: { w: 1.7, d: 0.75, facing: 's' }, washer: { w: 0.6, d: 0.6, h: 0.85, facing: 's' }, towel: { w: 0.5, d: 0.08, y: 0.4, facing: 's' }, radiator: { w: 1, d: 0.14, h: 0.6, facing: 's' }, floorheat: {}, ac: { facing: 's', style: 'wall' }, charger: { y: 0.75 }, nightstand: { w: 0.5, d: 0.4, h: 0.55, facing: 's' }, box: { w: 0.8, d: 0.5, h: 0.9 }, block: { w: 2, d: 0.6, h: 0.9 }, vacuum: {},
   car: { facing: 'n', color: '#2563eb' }, tree: { size: 1 }, sprinkler: { radius: 2 },
@@ -159,7 +160,7 @@ const UNAVAIL_DEFAULT = ['light', 'switch', 'lock', 'climate', 'cover', 'fan'];
 const UNAVAIL_DOMAINS = [...UNAVAIL_DEFAULT, 'media_player', 'camera', 'sensor', 'binary_sensor', 'vacuum', 'valve', 'humidifier', 'water_heater', 'alarm_control_panel', 'device_tracker', 'number', 'select', 'button'];
 const LOCK_KINDS = [['', 'Automatic (from its name)'], ['padlock', 'Padlock'], ['door', 'Door'], ['sliding', 'Sliding door'], ['gate', 'Gate'], ['garage', 'Garage door'], ['window', 'Window'], ['safe', 'Safe'], ['car', 'Car'], ['locker', 'Locker']];
 // pieces with a front (`facing`) and a size given as w (x) × d (z): a quarter turn swaps the two
-const FRONTED = ['toilet', 'sink', 'shower', 'bathtub', 'washer', 'towel', 'radiator', 'camera', 'thermometer', ...APPLIANCES.filter(k => k !== 'kettle')];
+const FRONTED = ['toilet', 'sink', 'shower', 'bathtub', 'washer', 'towel', 'radiator', 'camera', 'thermometer', 'pc', 'router', 'irrigation', ...APPLIANCES.filter(k => k !== 'kettle')];
 const DIR_OPTS = [['n', 'North (up)'], ['e', 'East (right)'], ['s', 'South (down)'], ['w', 'West (left)']];
 // option lists are translated when a form is drawn
 const trOpts = schema => schema.map(x => (x.schema ? { ...x, schema: trOpts(x.schema) } : x.selector?.select ? { ...x, selector: { select: { ...x.selector.select, options: x.selector.select.options.map(o => ({ ...o, label: t(o.label) })) } } } : x));
@@ -196,16 +197,16 @@ const PIECE_FIELDS = {
   path: [['surface', sel(SURFACES.map(([v, l]) => [v, l]))], ['w', num()], ['d', num()]], planter: [['fill', sel(SURFACES.map(([v, l]) => [v, l]))], ['h', num()], ['edge', num(0, 0.01, 0.02, 0.4)], ['w', num()], ['d', num()]],
   bench: [['back', sel([...DIR_OPTS, ['none', 'No back']])], ['w', num()], ['d', num()], ['h', num()]], picnic: [['w', num()], ['d', num()]], shed: [['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()]],
   tv: [['w', num()], ['h', num()], ['y', num()], ['facing', sel(DIR_OPTS)]], lamp: [['h', num()], ['size', num(0, 0.1, 0.3, 3, '×')]],
-  fan: [['radius', num()], ['y', num()]], marker: [['y', num()]], camera: [['facing', sel(DIR_OPTS)], ['y', num()]], thermometer: [['facing', sel(DIR_OPTS)], ['y', num()]], blinds: [['y', num()], ['h', num()]], curtain: [['side', sel([['both', 'Both sides'], ['start', 'One panel, from the start'], ['end', 'One panel, from the end']])], ['y', num()], ['h', num()], ['inset', num(0, 0.01, 0, 0.5)]],
+  fan: [['radius', num()], ['y', num()]], marker: [['y', num()]], camera: [['facing', sel(DIR_OPTS)], ['y', num()]], thermometer: [['facing', sel(DIR_OPTS)], ['y', num()]], ...Object.fromEntries(['pc', 'router', 'irrigation'].map(k => [k, [['facing', sel(DIR_OPTS)], ['y', num()]]])), blinds: [['y', num()], ['h', num()]], curtain: [['side', sel([['both', 'Both sides'], ['start', 'One panel, from the start'], ['end', 'One panel, from the end']])], ['y', num()], ['h', num()], ['inset', num(0, 0.01, 0, 0.5)]],
   car: [['facing', sel(DIR_OPTS)], ['length', num()], ['width', num()]], vacuum: [['facing', sel(DIR_OPTS)]], tree: [['size', num(0, 0.1, 0.3, 4, '×')]], hedge: [['h', num()]], sprinkler: [['radius', num()]], cylinder: [['radius', num()], ['h', num()], ['y', num()]], ball: [['radius', num()], ['y', num()]],
   stairs: [['axis', sel([['x', 'Along x'], ['z', 'Along z']])], ['reverse', { boolean: {} }], ['mode', sel([['up', 'Up'], ['down', 'Down'], ['split', 'Split']])], ['steps', num(0, 1, 2, 30, '')]], // `shape: u` (two flights): YAML
 };
-const ENTITY_FILTER = { ac: { domain: 'climate' }, camera: { domain: ['binary_sensor', 'camera'] }, thermometer: { domain: ['sensor', 'climate'] }, sink: { domain: ['light', 'switch'] }, towel: { domain: ['switch', 'climate', 'input_boolean'] }, ...Object.fromEntries(['radiator', 'floorheat'].map(k => [k, { domain: ['climate', 'switch', 'valve', 'binary_sensor', 'input_boolean', 'sensor', 'number'] }])),
+const ENTITY_FILTER = { ac: { domain: 'climate' }, camera: { domain: ['binary_sensor', 'camera'] }, thermometer: { domain: ['sensor', 'climate'] }, pc: { domain: ['switch', 'binary_sensor', 'device_tracker', 'sensor', 'input_boolean', 'media_player', 'button'] }, router: { domain: ['binary_sensor', 'device_tracker', 'sensor', 'switch', 'button', 'update'] }, irrigation: { domain: ['valve', 'switch', 'binary_sensor', 'sensor', 'input_boolean', 'number', 'button'] }, sink: { domain: ['light', 'switch'] }, towel: { domain: ['switch', 'climate', 'input_boolean'] }, ...Object.fromEntries(['radiator', 'floorheat'].map(k => [k, { domain: ['climate', 'switch', 'valve', 'binary_sensor', 'input_boolean', 'sensor', 'number'] }])),
   washer: { domain: ['switch', 'sensor', 'binary_sensor', 'input_boolean'] }, shower: { domain: ['switch', 'sensor', 'binary_sensor', 'water_heater', 'input_boolean'] }, lamp: { domain: 'light' }, nightstand: { domain: ['light', 'switch', 'sensor', 'binary_sensor', 'media_player'] }, fan: { domain: 'fan' }, tv: { domain: 'media_player' }, blinds: { domain: 'cover' }, curtain: { domain: 'cover' }, vacuum: { domain: 'vacuum' },
   car: { domain: ['binary_sensor', 'device_tracker', 'person', 'sensor', 'input_boolean'] }, sprinkler: { domain: ['valve', 'switch', 'input_boolean'] },
   ...Object.fromEntries(APPLIANCES.map(k => [k, { domain: [...(k === 'hood' ? ['fan', 'light'] : []), 'switch', 'sensor', 'binary_sensor', 'input_boolean', ...(['kettle', 'fridge', 'freezer', 'oven'].includes(k) ? ['water_heater', 'climate'] : []), 'select', 'number', 'button'] }])),
   fireplace: { domain: ['switch', 'climate', 'light', 'input_boolean', 'binary_sensor', 'number', 'select', 'fan', 'sensor'] } };
-const ENT_LABEL = { fireplace: 'Its switch, thermostat or any of its entities (its whole device is followed: flame, color, light, embers, fan…)', fridge: 'Door sensor (the door opens in 3D), temperatures…', freezer: 'Door sensor (the door opens in 3D), temperatures…', oven: 'Plug, power sensor or status (it glows while it runs)', cooktop: 'Plug, power sensor or status (the zones glow while it runs)',
+const ENT_LABEL = { pc: 'Switch, power sensor or tracker (its screen lights up while it is on)', router: 'Connection sensor or tracker (green lights while it is online, a red one while it is down)', irrigation: 'Valves or switches, one per zone (water runs while one is open)', fireplace: 'Its switch, thermostat or any of its entities (its whole device is followed: flame, color, light, embers, fan…)', fridge: 'Door sensor (the door opens in 3D), temperatures…', freezer: 'Door sensor (the door opens in 3D), temperatures…', oven: 'Plug, power sensor or status (it glows while it runs)', cooktop: 'Plug, power sensor or status (the zones glow while it runs)',
   hood: 'Fan, switch or light (steam rises while it runs, its light glows)', dishwasher: 'Plug, power sensor or status (its light shows while it runs)', dryer: 'Plug, power sensor or status (the drum turns while it runs)', airfryer: 'Plug, power sensor or status (it glows while it runs)',
   coffee: 'Plug, power sensor or status (steam while it runs)', kettle: 'Plug, power sensor or status (steam while it runs)', sink: 'Mirror light (the mirror glows while it is on)', washer: 'Plug, power sensor or status (the drum turns while it runs)',
   shower: 'Water heater, switch or humidity sensor (steam while it is on, or above 70 %)', towel: 'Switch (the rails glow warm while it is on)', radiator: 'Thermostat, switch or valve (it glows while it heats)', floorheat: 'Thermostat, switch or valve (the pipes of the whole room glow while it heats)' };
@@ -213,7 +214,7 @@ const PIECE_LABELS = { material: 'Material', top_material: 'Top material', fuel:
 
 // garden pieces. Clearer labels for their fields and main colour; the palette of an outdoor room starts with them
 const ON_TOP = 'Height above the floor (empty: sits on the counter under it)';
-const GARDEN_LABELS = { table: { material: 'Legs material', style: 'Type', facing: 'Comes out towards' }, ...Object.fromEntries(COUNTERTOP.map(k => [k, { y: ON_TOP }])), dryer: { y: 'Height above the floor (empty: sits on the washing machine under it)' },
+const GARDEN_LABELS = { table: { material: 'Legs material', style: 'Type', facing: 'Comes out towards' }, ...Object.fromEntries([...COUNTERTOP, 'pc', 'router'].map(k => [k, { y: ON_TOP }])), dryer: { y: 'Height above the floor (empty: sits on the washing machine under it)' },
   ...Object.fromEntries(['fridge', 'freezer', 'oven', 'hood', 'coffee', 'fireplace'].map(k => [k, { style: 'Type', ...(k === 'coffee' ? { y: ON_TOP } : {}) }])), planter: { h: 'Height', edge: 'Border thickness', fill: 'Filled with' }, bench: { h: 'Seat height', back: 'Back side' }, shed: { facing: 'Door faces', h: 'Wall height' },
   plant: { kind: 'Kind of plant', stems: 'Stems (more than 1: a clump, palms)', y: 'Raised by (empty: sits on a raised bed by itself)' }, path: { surface: 'Surface' } };
 const MAIN_LABEL = { sofa: 'Color (frame and back)', planter: 'Border color', bench: 'Timber color', picnic: 'Timber color', shed: 'Wall color', plant: 'Leaf color' };
@@ -263,7 +264,7 @@ function footprint(f) {
   else if (t === 'tv') { const s = N(f.w, 1.6); [w, d] = ['e', 'w'].includes(f.facing) ? [0.1, s] : [s, 0.1]; }
   else if (t === 'charger') { w = 0.1; d = 0.17; }
   else if (APPLIANCES.includes(t)) [w, d] = applianceBox({ ...f, type: t });
-  else { const D = { table: [1.2, 0.8], rug: [2, 1.5], sofa: [2, 0.9], nightstand: [0.5, 0.4], toilet: [0.4, 0.65], sink: [0.8, 0.5], shower: [0.9, 0.9], bathtub: [1.7, 0.75], washer: [0.6, 0.6], towel: [0.5, 0.08], radiator: [1, 0.14], camera: [0.14, 0.14], thermometer: [0.42, 0.06], path: [1, 3], planter: [2, 0.8], bench: [1.6, 0.6], picnic: [1.6, 1.8], shed: [2, 1.2] }[t] || [t === 'box' ? 0.5 : 1, t === 'box' ? 0.5 : 1]; w = N(f.w, D[0]); d = N(f.d, D[1]); }
+  else { const D = { table: [1.2, 0.8], rug: [2, 1.5], sofa: [2, 0.9], nightstand: [0.5, 0.4], toilet: [0.4, 0.65], sink: [0.8, 0.5], shower: [0.9, 0.9], bathtub: [1.7, 0.75], washer: [0.6, 0.6], towel: [0.5, 0.08], radiator: [1, 0.14], camera: [0.14, 0.14], thermometer: [0.42, 0.06], ...NET_SIZE, path: [1, 3], planter: [2, 0.8], bench: [1.6, 0.6], picnic: [1.6, 1.8], shed: [2, 1.2] }[t] || [t === 'box' ? 0.5 : 1, t === 'box' ? 0.5 : 1]; w = N(f.w, D[0]); d = N(f.d, D[1]); }
   return { rect: [x - w / 2, z - d / 2, x + w / 2, z + d / 2] };
 }
 const fpBox = fp => fp.rect || [fp.circle[0] - fp.circle[2], fp.circle[1] - fp.circle[2], fp.circle[0] + fp.circle[2], fp.circle[1] + fp.circle[2]];

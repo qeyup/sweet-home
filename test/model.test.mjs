@@ -1,3 +1,5 @@
+import { pcOn, netState, wetOf } from '../src/netart.js';
+import { placeAppliances } from '../src/appliances.js';
 import { wallMeets, wallOutline } from '../src/walljoin.js';
 import { onlyRoom, wallParts } from '../src/oneroom.js';
 import { facadeOf, BRICK } from '../src/facade.js';
@@ -2026,6 +2028,18 @@ test('sensors as objects: what a camera sees, what a thermometer reads, what is 
   const r = carLive(car, S({ 'binary_sensor.fl': 'on', 'binary_sensor.w': 'off', 'binary_sensor.b': 'unavailable', 'binary_sensor.p': 'on', 'binary_sensor.c': 'off' }));
   assert.equal(r.front_left, 1); assert.equal(r.w_rear_right, 0); assert.equal(r.boot, 0); assert.equal(r.rear_left, 0); assert.equal(r.plug, 1);
   assert.equal(carLive(car, S({ 'binary_sensor.c': 'on' })).plug, 2);
+});
+
+test('computer, router and irrigation controller: on, online, which zones water', () => {
+  const T = (state, a = {}) => ({ state, attributes: a }), S = o => id => o[id], W = { unit_of_measurement: 'W' }, C = { device_class: 'connectivity' };
+  assert.equal(pcOn(['switch.p', 'sensor.w'], S({ 'switch.p': T('on'), 'sensor.w': T('2', W) })), false, 'the plug is on, the computer is not');
+  assert.equal(pcOn(['switch.p', 'sensor.w'], S({ 'switch.p': T('on'), 'sensor.w': T('90', W) })), true); assert.equal(pcOn(['switch.p', 'sensor.w'], S({ 'switch.p': T('on'), 'sensor.w': T('unavailable', W) })), true);
+  assert.equal(pcOn(['device_tracker.pc'], S({ 'device_tracker.pc': T('home') })), true); assert.equal(pcOn(['button.wake'], S({ 'button.wake': T('unknown') })), false); assert.equal(pcOn([], S({})), false);
+  assert.equal(netState(['binary_sensor.wan', 'sensor.down'], S({ 'binary_sensor.wan': T('off', C), 'sensor.down': T('3.2') })), -1); assert.equal(netState(['binary_sensor.wan'], S({ 'binary_sensor.wan': T('on', C) })), 1);
+  assert.equal(netState(['sensor.uptime'], S({ 'sensor.uptime': T('2026-12-01') })), 1); assert.equal(netState(['sensor.uptime'], S({ 'sensor.uptime': T('unavailable') })), -1); assert.equal(netState(['button.reboot'], S({ 'button.reboot': T('unknown') })), 0);
+  assert.deepEqual(wetOf(['valve.a', 'switch.zone_2', 'switch.rain_delay', 'sensor.battery'], S({ 'valve.a': T('open'), 'switch.zone_2': T('off'), 'switch.rain_delay': T('on'), 'sensor.battery': T('80') })), [true, false]);
+  assert.deepEqual(wetOf(['binary_sensor.watering'], S({ 'binary_sensor.watering': T('on') })), [true]);
+  const f = [{ type: 'table', x: 1, z: 1, w: 2, d: 1, room: 'a' }, { type: 'pc', x: 1, z: 1, room: 'a' }, { type: 'router', x: 5, z: 5, room: 'a' }]; placeAppliances(f); assert.equal(f[1].y, 0.76); assert.equal(f[2].y, 0);
 });
 
 test('furniture list: every piece is in a group, once under All; a room starts on its own group', () => {

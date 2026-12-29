@@ -51,6 +51,7 @@ export function topUnder(x, z, pieces, skip) {
 // their `y`, a range the height of the counter it is in, a hood the top its light falls on (`over`)
 export function placeAppliances(pieces) {
   for (const f of pieces) {
+    if (['pc', 'router'].includes(f.type) && f.x != null && f.y == null) f.y = topUnder(f.x, f.z, pieces.filter(p => p.room === f.room), f);
     if (!SIZE[f.type] || f.x == null) continue;
     const all = pieces.filter(p => p.room === f.room), top = kinds => topUnder(f.x, f.z, all.filter(p => !kinds || kinds.includes(p.type)), f);
     if (COUNTERTOP.includes(f.type)) { if (f.y == null) f.y = top(); }

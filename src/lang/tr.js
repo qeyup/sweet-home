@@ -768,6 +768,7 @@ export default {
   'Only this room': 'Yalnızca bu oda',
   'Move left': 'Sola taşı', 'Move right': 'Sağa taşı',
   'No layer': 'Katman yok',
+  'Computer': 'Bilgisayar', 'Irrigation controller': 'Sulama kontrol cihazı', 'Switch, power sensor or tracker (its screen lights up while it is on)': 'Anahtar, güç sensörü veya izleyici (açıkken ekranı yanar)', 'Connection sensor or tracker (green lights while it is online, a red one while it is down)': 'Bağlantı sensörü veya izleyici (çevrimiçiyken yeşil, çevrimdışıyken kırmızı ışık)', 'Valves or switches, one per zone (water runs while one is open)': 'Vanalar veya anahtarlar, bölge başına bir tane (biri açıkken su akar)',
   'Collapse all': 'Tümünü daralt',
   'Expand all': 'Tümünü genişlet',
   'No device': 'Cihazsız',

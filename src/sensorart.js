@@ -4,6 +4,7 @@
  * bonnet, sunroof, its charging cable). cameraRoles / reading / carLive are pure; the build functions get three.js as `T`.
  */
 import { BAD } from './core.js';
+import { tendNet } from './netart.js';
 
 const on = st => !!st && ['on', 'open', 'opening', 'unlocked', 'detected', 'true', 'charging', 'plugged', 'connected'].includes(String(st.state).toLowerCase());
 const arr = v => (v == null || v === '' ? [] : [].concat(v));
@@ -179,11 +180,13 @@ export function buildCable(T, box, port, out) {
 export function syncSensor(S, s) {
   if (S.kind === 'camera') { S.t = anyOn(S.roles.motion, s); for (const k in S.figs) S.figs[k].t = anyOn(S.roles[k], s); }
   else if (S.kind === 'thermo') { S.r = reading(S.ents, s); S.t = S.r.heat === 2 ? 1 : 0; const q = JSON.stringify(S.r); if (q !== S.sig) { S.sig = q; drawThermo(S); } }
+  else if (S.kind === 'net') { const t = S.sync(s); if (t !== S.t) S.drawn = false; S.t = t; }
   else if (S.kind === 'car') { const r = carLive(S.f, s); for (const k in S.parts) S.parts[k].t = r[k]; if (S.cable) S.cable.p = S.parked() ? r.plug : 0; }
 }
 export const sensorSig = S => [S.t, S.sig, S.figs && Object.values(S.figs).map(F => F.t), S.parts && Object.values(S.parts).map(P => P.t), S.cable?.p].join();
 // one step of its movement: { mv: what changed, alive: it keeps moving, shade: the shadows changed }
 export function tendSensor(S, dt, tt, calm) {
+  if (S.kind === 'net') return tendNet(S, dt, tt, calm);
   let mv = 0, alive = false, shade = false; const step = (o, k) => { const a = ease(o.a, o.t, dt, k), d = Math.abs(a - o.a); o.a = a; mv += d; if (d) shade = true; return d > 0; };
   if (S.kind === 'camera') {
     const d = ease(S.a, S.t, dt); mv += Math.abs(d - S.a); S.a = d; S.led.emissiveIntensity = 0.1 + d * 2; S.fan.visible = d > 0.01;

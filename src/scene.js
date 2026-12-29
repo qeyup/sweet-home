@@ -12,6 +12,7 @@ import { facadeMaterial, metreUV } from './facade.js';
 import { wallMeets, wallOutline, wallSolid } from './walljoin.js';
 import { buildDoor } from './doorart.js';
 import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
+import { NET_SIZE, buildPc, buildRouter, buildIrrigation } from './netart.js';
 import { turnOf, buildCamera, buildThermo, buildCarLive, buildCable, syncSensor, sensorSig, tendSensor, follow } from './sensorart.js';
 import { buildRoof, roofEdge, tendRoof } from './roofart.js';
 import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
@@ -917,7 +918,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const T = this.T;
     const mats = {};
     // `furniture_opacity`: the pieces inside the house let the floor show through; what shows a state on a wall, the stairs, the yard and a piece with its own `opacity` stay as they are
-    const see = Math.min(1, Math.max(0.05, Number(this.card?._config?.furniture_opacity ?? 1) || 1)), SOLID = ['stairs', 'floorheat', 'tv', 'thermometer', 'camera', 'car', 'vacuum']; let ghost = '';
+    const see = Math.min(1, Math.max(0.05, Number(this.card?._config?.furniture_opacity ?? 1) || 1)), SOLID = ['stairs', 'floorheat', 'tv', 'thermometer', 'camera', 'car', 'vacuum', 'pc', 'router', 'irrigation']; let ghost = '';
     const M = (c, o = {}) => (mats[ghost + c + JSON.stringify(o)] ||= new T.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.75, metalness: o.m ?? 0, emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 0, transparent: !!o.op, opacity: o.op ?? 1 }));
     let cur = null; // the piece being built, when it has entities: its meshes can be tapped
     let curIdx = null; // the piece being built (any piece): arrange mode drags it
@@ -1325,6 +1326,13 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             S.g.position.set(gx, 0, gz); S.g.rotation.y = turnOf(fc) ?? 0; this._at().add(S.g);
             for (const m of S.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
             S.ents = f.entities; S.rl = f.level ?? 0; this.sens.push(S); break;
+          }
+          case 'pc': case 'router': case 'irrigation': { // a computer, a router, an irrigation controller (netart.js)
+            const fc = f.facing || 's', ew = fc === 'e' || fc === 'w', [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), L = NET_SIZE[f.type][0], k = Math.max(0.2, N(ew ? f.d : f.w, L) / L);
+            const S = f.type === 'pc' ? buildPc(T, k, C(f.color, 0x1f2937)) : f.type === 'router' ? buildRouter(T, k, C(f.color, 0xf1f5f9)) : buildIrrigation(T, k, N(f.y, 0.75), C(f.color, 0xe2e8f0));
+            S.g.userData.ents = f.entities; S.g.position.set(gx, f.type === 'irrigation' ? 0 : N(f.y, 0), gz); S.g.rotation.y = turnOf(fc) ?? 0; if (f.type === 'irrigation') S.g.translateZ(-0.02); this._at().add(S.g);
+            for (const m of S.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
+            S.rl = f.level ?? 0; this.sens.push(S); break;
           }
           case 'blinds': { // a blind over a window: rolls down as the cover closes (follows its position)
             const x0 = N(f.x0, 0), z0 = N(f.z0, 0), x1 = N(f.x1, 1), z1 = N(f.z1, 0), alongX = Math.abs(x1 - x0) >= Math.abs(z1 - z0);
@@ -1932,7 +1940,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         this.lastInput = performance.now();
       } else if (e.pointerType === 'mouse') {
         const now = performance.now(); if (now - (this._lh || 0) < 50) return; this._lh = now;
-        const only = this.card._ballOnly(), r = only ? ballAt(e.clientX, e.clientY) : pickAt(e.clientX, e.clientY); let fi = only && r ? null : furnAt(e.clientX, e.clientY); if (fi != null && this.card._ballOnly(null, fi)) fi = null;
+        const only = this.card._ballOnly(), r = only ? ballAt(e.clientX, e.clientY) : pickAt(e.clientX, e.clientY); let fi = only && r ? null : furnAt(e.clientX, e.clientY); if (fi != null && this.card._ballOnly(null, fi, true)) fi = null;
         if (r !== this.hover || fi !== this.hoverF) { this.hover = r; this.hoverF = fi; el.style.cursor = r || fi != null ? 'pointer' : 'grab'; this.sync(); }
         if (this.arrange) el.style.cursor = fiAt(e.clientX, e.clientY) != null ? 'move' : 'grab';
       }
@@ -1941,7 +1949,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (!ptrs.delete(e.pointerId)) return;
       if (drag && !drag.moving && !drag.soft && e.type === 'pointerup' && performance.now() - drag.t < 800) {
         const ball = ballAt(drag.sx, drag.sy), fi = ball ? null : furnAt(drag.sx, drag.sy); this.card._cvTap = performance.now(); this.card.haptic('selection');
-        if (fi != null) { if (!this.card._ballOnly(null, fi)) this.card._selectFurn(fi); }
+        if (fi != null) { if (!this.card._ballOnly(null, fi, true)) this.card._selectFurn(fi); }
         else { const r = ball || (this.card._ballOnly() ? null : pickAt(drag.sx, drag.sy)); this.card._select(r && r === this.sel ? null : r); }
       }
       const two = !!pinch; if (ptrs.size < 2) pinch = null; drag = null;
