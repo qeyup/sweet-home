@@ -156,6 +156,10 @@ try {
     const inside = card.hasAttribute('editing'); w.before(card); w.remove(); await new Promise(r => setTimeout(r, 50));
     return inside && !card.hasAttribute('editing');
   }));
+  check('a weather entity gives its temperature and humidity as numbers, another entity its state', await p.evaluate(() => {
+    const h = card._hass, st = { ...h.states, 'weather.t': { entity_id: 'weather.t', state: 'cloudy', attributes: { temperature: 7.4, humidity: 81 } }, 'sensor.t': { entity_id: 'sensor.t', state: '21.3', attributes: { temperature: 5 } } };
+    card._hass = { ...h, states: st }; const out = [card.n('weather.t'), card.n('weather.t', 'humidity'), card.n('sensor.t'), card.n('weather.none'), card.n(undefined)]; card._hass = h; return JSON.stringify(out) === '[7.4,81,21.3,null,null]';
+  }));
   check('LED strip stops where a wall is missing (doors on two sides)', await p.evaluate(() => card._three.rooms.living_room.strip.washes.length === 6));
   { // strip_runs: the strip glows along its own stretch only (one wash, one floor glow), not round the walls
     const r = await p.evaluate(async () => {

@@ -292,7 +292,8 @@ export class SweetHomeCard extends HTMLElement {
   /* ---------- state helpers ---------- */
   s(id) { return id ? this._hass?.states[id] : undefined; }
   v(id) { return this.s(id)?.state; }
-  n(id) { const x = parseFloat(this.v(id)); return isNaN(x) ? null : x; }
+  // a number; of a weather entity (its state is a word) what it measures now, `at`: temperature or humidity
+  n(id, at = 'temperature') { const x = parseFloat(typeof id === 'string' && id.startsWith('weather.') ? this.s(id)?.attributes?.[at] : this.v(id)); return isNaN(x) ? null : x; }
   f(id, d = 1, unit = true) {
     const st = this.s(id); if (!st || BAD.includes(st.state)) return '—';
     const x = parseFloat(st.state); if (isNaN(x)) return esc(st.state);
@@ -893,7 +894,7 @@ export class SweetHomeCard extends HTMLElement {
           const nm = n || (this._nameMap?.[id] ? fn : cleanLabel(fn, [dev.name_by_user, dev.name, P.name, ps?.attributes.friendly_name, String(pid).split('.')[1]?.replace(/_/g, ' ')])), i = i0 || (SMART ? btnIcon(id, nm) : this.s(id).attributes.icon || domIcon(d, this.s(id).state, this.s(id).attributes)); return `<button class="phbtn" data-act="${d === 'script' || d === 'scene' ? 'run' : d === 'button' || d === 'input_button' ? 'press' : 'toggle'}" data-id="${id}" data-label="${esc(nm)}">${ic(i)}<span>${esc(nm)}</span></button>`; }).join('')}</div>`;
     } else {
       const rows = ROOMS.filter(r => r.temp && this.s(r.temp)).map(r => {
-        const t = this.n(r.temp), h = r.hum ? this.n(r.hum) : null, ac = r.climate && this.climOn(r.climate);
+        const t = this.n(r.temp), h = r.hum ? this.n(r.hum, 'humidity') : null, ac = r.climate && this.climOn(r.climate);
         return `<div class="mrow trow" data-act="more" data-id="${r.temp}">${ic(r.icon)}<span>${esc(r.name)}</span>${ac ? acIcon(this.s(r.climate)) : ''}${h != null ? `<em>${Math.round(h)}%</em>` : ''}<b style="color:${t != null ? rgb(tempRGB(t)) : 'inherit'}">${t != null ? t.toFixed(1) + '°' : '—'}</b></div>`;
       }).join('');
       const inside = ROOMS.filter(r => r.temp && !r.outdoor).map(r => this.n(r.temp)).filter(x => x != null);

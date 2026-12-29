@@ -2260,7 +2260,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       }
       R.temp = r.temp ? c.n(r.temp) : null;
       if (R.temp == null && r.climate && !r.outdoor) { const x = parseFloat(c.s(r.climate)?.attributes?.current_temperature); if (!isNaN(x)) R.temp = x; } // no thermometer of its own: what its thermostat measures
-      const el = this.lbls[id]; const t = R.temp, h = r.hum ? c.n(r.hum) : null;
+      const el = this.lbls[id]; const t = R.temp, h = r.hum ? c.n(r.hum, 'humidity') : null;
       const ac = r.climate && c.climOn(r.climate), acm = ac ? acMode(c.s(r.climate)) : '';
       // plugs in use: a charger drawing power → charging; any other plug that is on (and drawing power, when it has a sensor) → its own icon
       const plugOn = (r.plugs || []).filter(p => c.v(p.id) === 'on');

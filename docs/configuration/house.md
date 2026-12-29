@@ -69,7 +69,7 @@ Each item of `house.rooms`:
   furniture: [...]            # or `false` for none
   # overrides for what was discovered:
   lights: [light.bedroom]
-  temperature: sensor.bedroom_temperature
+  temperature: sensor.bedroom_temperature   # or a weather entity (weather.home: the temperature now), for a garden or a street
   humidity: sensor.bedroom_humidity
   motion: [binary_sensor.bedroom_motion]
   count: sensor.bedroom_person_count     # "People Detected" in the room's panel: one sensor or a list, no template sensor
