@@ -919,13 +919,12 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const at = (R, x, z) => R.some(r => (r.poly ? inPoly(x - ox, z - oz, r.poly) : r.rects.some(([a, b, c, d]) => x - ox > a && x - ox < c && z - oz > b && z - oz < d)));
     const out = (this.fpieces || []).filter(P => (P.f.level ?? 0) === base && ROOM[P.f.room]?.outdoor);
     for (const W of this.cutWalls) if (W.lvl === base) W.hides = wallHides(W.seg, W.top, C, (x, z) => at(W.yard ? here : inn, x, z), out);
-    const things = (this.wayThings || []).filter(q => q.lvl === base), v = new this.T.Vector3(), H = WALL_H - 0.08;
+    const things = (this.wayThings || []).filter(q => q.lvl === base), spots = things.map(q => ({ x: (q.x0 + q.x1) / 2, y: (q.y0 + q.y1) / 2, z: (q.z0 + q.z1) / 2 })), v = new this.T.Vector3(), H = WALL_H - 0.08;
     for (const W of this.ways || []) {
       if (W.lvl !== base) continue;
       if (!W.D) { W.hides = W.box && pieceHides(W.box, C, things.filter(q => q.idx !== W.idx)) ? 1 : 0; continue; }
-      const d = W.D.d, D = [{ seg: [...this.w(d.x, d.z), ...this.w(d.x + d.vx * d.w, d.z + d.vz * d.w)], top: H }]; // a door: its frame, and its leaf while it is open
-      if (W.D.a > 0.3 && W.D.ang) { W.D.pivot.getWorldPosition(v); const a = -W.D.ang * W.D.a, c = Math.cos(a), n = Math.sin(a); D.push({ seg: [v.x, v.z, v.x + (d.vx * c - d.vz * n) * d.w, v.z + (d.vx * n + d.vz * c) * d.w], top: H }); }
-      W.hides = pieceHides(D, C, things) ? 1 : 0;
+      const d = W.D.d, ins = (x, z) => at(d.gate ? here : inn, x, z); W.hides = wallHides([...this.w(d.x, d.z), ...this.w(d.x + d.vx * d.w, d.z + d.vz * d.w)], H, C, ins, spots); // a door, like the walls: where its frame stands, and its leaf while it is open
+      if (W.D.a > 0.3 && W.D.ang) { W.D.pivot.getWorldPosition(v); const a = -W.D.ang * W.D.a, c = Math.cos(a), n = Math.sin(a); W.hides = Math.max(W.hides, wallHides([v.x, v.z, v.x + (d.vx * c - d.vz * n) * d.w, v.z + (d.vx * n + d.vz * c) * d.w], H, C, ins, spots)); }
     }
   }
   // the doors too; and what each of them is made of, once everything stands

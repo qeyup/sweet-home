@@ -2275,11 +2275,10 @@ test('a wall is in the way when it hides a room, or a piece behind it, from the 
   assert.equal(h(N, [2, 6, 10], [{ x: 2, y: 0.5, z: -6 }]), 0, 'a piece seen over it'); assert.equal(h(S, [2, 12, 4.4]), 0, 'from above it hides next to nothing'); assert.equal(h(S, [2, 1, 10]), 1, 'from as low as the wall');
   assert.equal(wallHides([2, 0, 2, 4], 1.35, [8, 6, 2], room), 1, 'between two rooms'); assert.equal(wallHides([2, 0, 2, 4], 1.35, [2, 6, 10], room), 0, 'seen end on');
 });
-test('a piece of furniture or a door is in the way only when it hides something', () => {
+test('a piece of furniture is in the way only when it hides something', () => {
   const box = (x0, z0, x1, z1, y1, y0 = 0) => ({ x0, z0, x1, z1, y0, y1 }), C = [3, 5, 11], robe = box(2, 4, 4, 4.6, 1.3), bed = box(2.2, 2.6, 3.8, 3.9, 0.5);
   assert.equal(pieceHides(robe, C, []), false, 'only the floor behind it'); assert.equal(pieceHides(robe, C, [bed]), true, 'a bed right behind it'); assert.equal(pieceHides(robe, C, [box(5, 2.6, 6, 3.9, 0.5)]), false, 'one beside it');
-  assert.equal(pieceHides(robe, C, [box(2, 0, 4, 0.6, 1.3)]), false, 'far away, seen over it'); assert.equal(pieceHides(robe, C, [box(2.5, 4.1, 2.8, 4.4, 1.5, 1.3)]), false, 'one that stands on it'); assert.equal(pieceHides(bed, C, [robe]), false, 'one in front of it');
-  const door = [{ seg: [2, 5, 4, 5], top: 1.27 }]; assert.equal(pieceHides(door, C, [box(2.6, 3.6, 3.4, 4.4, 0.4)]), true); assert.equal(pieceHides(door, C, []), false); assert.equal(pieceHides(door, C, [box(2.6, 6, 3.4, 7, 0.4)]), false);
+  assert.equal(pieceHides(robe, C, [box(2, 0, 4, 0.6, 1.3)]), false, 'far away, seen over it'); assert.equal(pieceHides(robe, C, [box(2.5, 4.1, 2.8, 4.4, 1.5, 1.3)]), false, 'one that stands on it'); assert.equal(pieceHides(bed, C, [robe]), false, 'one in front of it'); assert.equal(pieceHides(robe, C, [box(2, 3.4, 2.6, 4, 1.3)]), false, 'one joined to it');
 });
 test('where the floor below reaches out under the eaves', () => {
   const near = (a, b) => assert.ok(a.length === b.length && a.every((v, i) => Math.abs(v[0] - b[i][0]) < 0.02 && Math.abs(v[1] - b[i][1]) < 0.02), JSON.stringify(a));

@@ -83,14 +83,13 @@ export function wallHides([x1, z1, x2, z2], top, [cx, cy, cz], inside, spots = [
   return Math.min(1, Math.max(0, (hid - 0.2) / 0.2));
 }
 
-// Whether a piece of furniture (a box { x0, z0, x1, z1, y0, y1 }) or a door (a list of { seg, top }) hides at least half of
-// one of `things` (boxes too) from a camera at `C`. A thing that stands in it, on it or around it does not count.
+// Whether a piece of furniture, a box { x0, z0, x1, z1, y0, y1 }, hides a good part (a fifth or more) of one of `things`
+// (boxes too) from a camera at `C`. A thing that touches it (the other half of a corner sofa, a lamp on it) does not count.
 export function pieceHides(b, C, things) {
-  const doors = Array.isArray(b) ? b : null;
   return things.some(t => {
-    if (!doors && t.x0 < b.x1 - 0.02 && t.x1 > b.x0 + 0.02 && t.z0 < b.z1 - 0.02 && t.z1 > b.z0 + 0.02) return false;
-    const mx = (t.x0 + t.x1) / 2, mz = (t.z0 + t.z1) / 2, hw = (t.x1 - t.x0) * 0.35, hd = (t.z1 - t.z0) * 0.35, top = t.y1 - 0.01, P = [[mx, (t.y0 + t.y1) / 2, mz], [mx, top, mz], ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [mx + i * hw, top, mz + j * hd])];
-    return P.filter(p => (doors ? doors.some(d => segBlocks(d, C, p)) : boxBlocks(b, C, p))).length >= P.length / 2;
+    if (t.x0 < b.x1 + 0.05 && t.x1 > b.x0 - 0.05 && t.z0 < b.z1 + 0.05 && t.z1 > b.z0 - 0.05) return false;
+    let n = 0, hid = 0; for (const y of [0.15, 0.5, 0.95]) for (const x of [0.1, 0.5, 0.9]) for (const z of [0.1, 0.5, 0.9]) { n++; if (boxBlocks(b, C, [t.x0 + (t.x1 - t.x0) * x, t.y0 + (t.y1 - t.y0) * y, t.z0 + (t.z1 - t.z0) * z])) hid++; }
+    return hid >= n / 5;
   });
 }
 function boxBlocks(b, [cx, cy, cz], [px, py, pz]) {
@@ -99,8 +98,4 @@ function boxBlocks(b, [cx, cy, cz], [px, py, pz]) {
     const s = (lo - c) / d, t = (hi - c) / d; u0 = Math.max(u0, Math.min(s, t)); u1 = Math.min(u1, Math.max(s, t));
   }
   return u1 > u0;
-}
-function segBlocks({ seg: [x1, z1, x2, z2], top }, [cx, cy, cz], [px, py, pz]) {
-  const len = Math.hypot(x2 - x1, z2 - z1) || 1, nx = -(z2 - z1) / len, nz = (x2 - x1) / len, a = (cx - x1) * nx + (cz - z1) * nz, b = (px - x1) * nx + (pz - z1) * nz; if (a * b >= 0) return false;
-  const u = a / (a - b), x = cx + (px - cx) * u, z = cz + (pz - cz) * u, w = ((x - x1) * (x2 - x1) + (z - z1) * (z2 - z1)) / len; return w > 0 && w < len && cy + (py - cy) * u < top;
 }
