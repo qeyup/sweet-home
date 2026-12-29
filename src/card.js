@@ -539,7 +539,7 @@ export class SweetHomeCard extends HTMLElement {
       { el: $('security'), deps: all(E.alarm, E.locks.map(l => l.id), E.doors.map(d => d.id), E.entrances.flatMap(g => [g.id, ...(g.sensors || [])])), render: () => this._rSecurity() },
       { el: $('climate'), deps: all(acEnts, roomEnts), render: () => this._rClimate() },
       { el: $('modes'), deps: all(E.modes.map(m => m[0]), kioskTile(this._config?.kiosk)), render: () => this._rModes() },
-      { el: $('drawer'), deps: all(roomEnts, acEnts, E.media.tv), render: () => this._rDrawer() },
+      { el: $('drawer'), deps: all(roomEnts, acEnts, E.media.tv, ROOMS.map(r => r.areaIds || [])), render: () => this._rDrawer() },
       { el: $('tvlight'), deps: all(E.tvLight.light, E.tvLight.selects.map(s => s[0]), E.media.echoes), render: () => this._rTvLight() },
       { el: $('energy'), deps: all(E.energy.grid, E.energy.solar, E.energy.current, E.energy.daily, E.energy.monthly, E.energy.yearly, E.energy.imported, E.energy.exported, E.energy.produced, E.energy.dad, E.energy.stored, E.energy.solars, E.energy.batteries, E.energy.batteryLevel, E.energy.consumers.map(c => c[0]), Object.values(E.forecast)), render: () => this._rEnergy(), after: el => this._afterEnergy(el) },
       { el: $('ehist'), deps: [], render: () => this._rEHist() },
@@ -1159,8 +1159,8 @@ export class SweetHomeCard extends HTMLElement {
         if (performance.now() - (this._cvTap || 0) < 600) break;
         this._select(t.dataset.room === this._sel ? null : t.dataset.room); break;
       case 'close': this._select(null); break;
-      case 'roomclose': if (e.target !== t) return; this._select(null); break; // a tap beside the room pop-up
-      case 'furn': if (performance.now() - (this._cvTap || 0) < 600) break; this._selectFurn(Number(t.dataset.idx)); break;
+      case 'roomclose': if (e.target !== t || (this._cvTap && performance.now() - this._cvTap < 600)) return; /* the click of the very tap that opened it lands here */ this._select(null); break; // a tap beside the room pop-up
+      case 'furn': if (performance.now() - (this._cvTap || 0) < 600) break; { const b = e.clientX ? this._three?.ballAt?.(e.clientX, e.clientY, 12) : null; if (b) { this._select(b); break; } } /* a piece's badge right over a room's ball: the ball */ this._selectFurn(Number(t.dataset.idx)); break;
       case 'run': this.call('homeassistant', 'turn_on', { entity_id: id }); this._toast(tr(id.startsWith('scene.') ? tr("Scene activated") : tr("Script started"))); break;
       case 'press': this.call(id.split('.')[0], 'press', { entity_id: id }); this._toast(tr('Pressed')); break;
       case 'dfold': { const k = t.dataset.k; (this._dOpen ||= new Set()).has(k) ? this._dOpen.delete(k) : this._dOpen.add(k); this._rerender('drawer'); break; }

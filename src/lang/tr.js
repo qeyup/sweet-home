@@ -762,6 +762,8 @@ export default {
   'Hail': 'Dolu',
   'Snowy Rainy': 'Karla karışık yağmur',
   'Exceptional': 'Olağanüstü',
+  'Also in this area': 'Bu alanda ayrıca',
+  'Home Assistant has no area called “{0}”, so its devices can’t be listed here.': 'Home Assistant’ta “{0}” adlı bir alan yok, bu yüzden cihazları burada listelenemiyor.',
   'Whole floor': 'Tüm kat',
   'Whole house': 'Tüm ev',
   'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)': 'Tek odaya yakınlaş (kat düğmeleri gizlenir; açılır penceresi kapanınca ona geri döner)',

@@ -33,7 +33,7 @@ import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepM
 import { parseColor, apart, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
 import { leafSpans, panels } from '../src/doorart.js';
-import { buildModel, discoverRoom, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightRegions, lightPlaces, zonesClash, placesClash, placePts, FURN_TYPES } from '../src/model.js';
+import { findArea, buildModel, discoverRoom, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightRegions, lightPlaces, zonesClash, placesClash, placePts, FURN_TYPES } from '../src/model.js';
 // is there a wall running beside the middle part of segment g (within 0.3 m, roughly its direction)?
 const wallBeside = (walls, [x1, z1, x2, z2], lvl = 0) => { const gx = x2 - x1, gz = z2 - z1, gl = Math.hypot(gx, gz); return [0.4, 0.5, 0.6].some(f => { const px = x1 + gx * f, pz = z1 + gz * f; return walls.some(w => { if ((w[5] ?? 0) !== lvl) return false; const dx = w[2] - w[0], dz = w[3] - w[1], L = Math.hypot(dx, dz); if (!L || Math.abs(dx * gx + dz * gz) / (L * gl) < 0.5) return false; const t = Math.max(0, Math.min(1, ((px - w[0]) * dx + (pz - w[1]) * dz) / (L * L))); return Math.hypot(w[0] + t * dx - px, w[1] + t * dz - pz) < 0.2; }); }); };
 
@@ -2285,4 +2285,16 @@ test('wooden doors: the leaves share the opening, and the panels stay inside the
   }
   const H = { rooms: [{ id: 'a', name: 'A', rects: [[0, 0, 4, 4]] }], doors: [{ from: [1, 4], to: [2.2, 4], main: true, side_leaf: 0.4 }] };
   assert.equal(buildModel({ house: H }, {}).doors[0].sideLeaf, 0.4);
+});
+
+test('area_devices: rooms find their area by name, and carry every device in it', () => {
+  const R = registry({ states: {}, areas: { a1: { name: 'Salón' }, a2: { name: 'Dormitorio de Dani', aliases: ['Cuarto pequeño'] }, a3: { name: 'Exterior' } } });
+  assert.deepEqual(['salon', 'DORMITORIO DANI', 'cuarto pequeno', 'a3', 'Nada', ''].map(n => findArea(R, n)), ['a1', 'a2', 'a2', 'a3', null, null]);
+  assert.equal(findArea(R, ['Garaje', 'Exterior']), 'a3');
+  const box = n => [[n * 4, 0, n * 4 + 4, 4]], rooms = [{ name: 'living  room', rects: box(0) }, { id: 'x', name: 'Study', area: 'Office', rects: box(1) }, { name: 'Cellar', rects: box(2) }, { name: 'Bedroom', area: false, rects: box(3) }];
+  const on = buildModel({ area_devices: true, house: { rooms } }, hass).rooms, off = buildModel({ house: { rooms: rooms.filter(r => r.area === undefined) } }, hass).rooms;
+  assert.deepEqual(on.map(r => r.area), ['living', 'office', null, null]);
+  assert.ok(on[0].areaIds.includes('sensor.living_temp') && on[0].areaIds.includes('light.living') && !on[0].areaIds.includes('light.bed'));
+  assert.equal(on[2].noArea, 'Cellar'); assert.equal(on[3].noArea, undefined); assert.equal(on[3].areaIds, undefined);
+  assert.ok(off.every(r => !r.area && !r.areaIds && !r.noArea), 'without the option nothing changes');
 });

@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Sweet Home 3D on a phone: a tap on a room no longer opens its pop-up and closes it at once.
 - 3D view on a phone: two fingers move and zoom the house also when one of them lands on a room's label, and lifting one of them goes on with the other.
 - Pop-ups on a phone: the last rows are no longer hidden behind the phone's own bottom bar in the Home Assistant app.
 - Room panel: an entity linked to several pieces is listed once, and a car's other entities show their own state (only the first one tells if it is parked).
@@ -13,6 +14,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Changed
 
 ### Added
+- `area_devices`: a room's pop-up lists every device of its Home Assistant area, and rooms find their area by name. In the 3D view a tap on a room's ball always opens that room.
 - Sweet Home 3D: `floor_menu` is now a second row with two lists, the floor and its rooms; picking a room frames it in the window. The zoom buttons moved into the corner of the 3D view.
 - 3D view: wooden doors with a frame, raised panels, hinges and a handle; the front door has a pull bar and a lock, and `side_leaf` gives it a second, narrow leaf.
 - `furniture_opacity`: see-through furniture, so a furnished room does not look crowded.

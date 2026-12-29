@@ -1814,6 +1814,16 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const b = el.getBoundingClientRect(); v2.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1);
       ray.setFromCamera(v2, this.cam); const hit = ray.intersectObjects(this.pick, false).find(h => this._shown(h.object)); return hit?.object.userData.room || null;
     };
+    // the room whose ball (its ceiling lamp) is under the finger, or a finger's width from it: the ball is small, and what is behind it is not what was meant
+    const ballAt = this.ballAt = (cx, cy, most) => {
+      const b = el.getBoundingClientRect(), p = new T.Vector3(); let best = null, near = most ?? (COARSE ? 24 : 14);
+      for (const [id, R] of Object.entries(this.rooms)) if ((R.r.level ?? 0) === this.level) for (const m of [R.lamp, ...(R.cl || []).map(L => L.lamp)]) {
+        if (!m || !m.visible || !this._shown(m)) continue;
+        m.getWorldPosition(p).project(this.cam); if (p.z > 1) continue;
+        const d = Math.hypot((p.x + 1) / 2 * b.width + b.left - cx, (1 - p.y) / 2 * b.height + b.top - cy); if (d < near) { near = d; best = id; }
+      }
+      return best;
+    };
     // a furniture piece with entities under the pointer (its index), or null
     const furnAt = (cx, cy) => {
       const b = el.getBoundingClientRect(); v2.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1);
@@ -1872,7 +1882,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pinch && ptrs.size === 2) {
         const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
-        this.goal.radius = clamp(pinch.r * pinch.d / d, SPAN * 0.5, SPAN * 4.5);
+        this.goal.radius = clamp(pinch.r * pinch.d / d, this._nearest(), SPAN * 4.5);
         const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; this._pan(mx - pinch.mx, my - pinch.my); pinch.mx = mx; pinch.my = my;
         this.lastInput = performance.now(); return;
       }
@@ -1894,9 +1904,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const up = e => {
       if (!ptrs.delete(e.pointerId)) return;
       if (drag && !drag.moving && !drag.soft && e.type === 'pointerup' && performance.now() - drag.t < 800) {
-        const fi = furnAt(drag.sx, drag.sy); this.card._cvTap = performance.now(); this.card.haptic('selection');
+        const ball = ballAt(drag.sx, drag.sy), fi = ball ? null : furnAt(drag.sx, drag.sy); this.card._cvTap = performance.now(); this.card.haptic('selection');
         if (fi != null) this.card._selectFurn(fi);
-        else { const r = pickAt(drag.sx, drag.sy); this.card._select(r && r === this.sel ? null : r); }
+        else { const r = ball || pickAt(drag.sx, drag.sy); this.card._select(r && r === this.sel ? null : r); }
       }
       const two = !!pinch; if (ptrs.size < 2) pinch = null; drag = null;
       if (two && ptrs.size === 1) { const [q] = ptrs.values(); drag = { ...startDrag({ clientX: q.x, clientY: q.y }, true) }; } // one finger lifted: the other one goes on
@@ -1907,9 +1917,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     el.addEventListener('lostpointercapture', up);
     const L = this.lblLayer; if (L) { L.addEventListener('pointerdown', down); for (const [k, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', up]]) L.addEventListener(k, e => { if (ptrs.has(e.pointerId)) f(e); }); }
     el.addEventListener('pointerleave', () => { this.hover = null; this.hoverF = null; });
-    el.addEventListener('wheel', e => { e.preventDefault(); this.goal.radius = clamp(this.goal.radius * (1 + Math.sign(e.deltaY) * 0.09), SPAN * 0.5, SPAN * 4.5); this.lastInput = performance.now(); this.touched = true; }, { passive: false });
+    el.addEventListener('wheel', e => { e.preventDefault(); this.goal.radius = clamp(this.goal.radius * (1 + Math.sign(e.deltaY) * 0.09), this._nearest(), SPAN * 4.5); this.lastInput = performance.now(); this.touched = true; }, { passive: false });
   }
-  zoomBy(k) { this.goal.radius = clamp(this.goal.radius * k, SPAN * 0.5, SPAN * 4.5); this.lastInput = performance.now(); this.touched = true; this._dirty = true; this._wake?.(); }
+  _nearest() { return this.card?._pick ? Math.min(2, SPAN * 0.5) : SPAN * 0.5; } // how close the camera comes: closer to a picked room
+  zoomBy(k) { this.goal.radius = clamp(this.goal.radius * k, this._nearest(), SPAN * 4.5); this.lastInput = performance.now(); this.touched = true; this._dirty = true; this._wake?.(); }
   _pan(dx, dy) {
     const T = this.T; const k = this.orbit.radius * 0.0016;
     const fwd = new T.Vector3(Math.sin(this.orbit.theta), 0, Math.cos(this.orbit.theta));

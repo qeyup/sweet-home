@@ -762,6 +762,8 @@ export default {
   'Hail': 'Granizo',
   'Snowy Rainy': 'Neve e chuva',
   'Exceptional': 'Excepcional',
+  'Also in this area': 'Também nesta área',
+  'Home Assistant has no area called “{0}”, so its devices can’t be listed here.': 'O Home Assistant não tem uma área chamada “{0}”, por isso os dispositivos dela não podem aparecer aqui.',
   'Whole floor': 'Andar inteiro',
   'Whole house': 'Casa inteira',
   'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)': 'Zoom em um cômodo (os botões de andar ficam ocultos; ao fechar o pop-up, a visão volta para ele)',

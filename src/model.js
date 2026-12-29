@@ -127,6 +127,16 @@ export function floorLevels(R) {
 export const areaLevel = (R, a) => { const f = R.areas[a]?.floor_id; return f != null ? floorLevels(R)[f] ?? null : null; };
 
 /* entities of one area, sorted into what a room needs */
+// The Home Assistant area a room means: its ID, or its name or an alias as people write it (capitals, accents, spaces and "de", "la", "the"
+// do not count). Several: the first one there is. null: none.
+const areaKey = n => roomWords(String(n ?? '').replace(/_/g, ' ')).replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').filter(w => w && !/^(de|del|la|el|los|las|the|of|le|les|du|der|die|das|il|lo|di|do|da)$/.test(w)).join('');
+export function findArea(R, want) {
+  for (const w of arr(want)) {
+    if (R.areas[w]) return w;
+    const k = areaKey(w), hit = k && Object.entries(R.areas).find(([id, a]) => [a.name, id, ...arr(a.aliases)].some(n => areaKey(n) === k)); if (hit) return hit[0];
+  }
+  return null;
+}
 export function discoverRoom(R, areaId) {
   const all = R.byArea[areaId] || [];
   // an appliance keeps its own entities (its card shows them): a fridge's thermometer is not the room's, its door not a door of
@@ -891,7 +901,10 @@ export function buildModel(cfg = {}, hass) {
   let rawRooms = arr(house.rooms);
   const auto = !rawRooms.length && house.type !== 'gltf';
   if (auto) rawRooms = autoRooms(R, house);
+  // `area_devices`: a room with no `area` belongs to the area with its name, and its pop-up lists everything in its area
+  const everything = cfg.area_devices === true;
   const rooms = rawRooms.map((rc, i) => {
+    if (rc.area ? Array.isArray(rc.area) || !R.areas[rc.area] : everything && rc.area !== false && rc.label !== false) { const a = findArea(R, rc.area || rc.name); if (a || Array.isArray(rc.area)) rc = { ...rc, area: a, _wanted: arr(rc.area || rc.name)[0] }; }
     const name = rc.name || R.areas[rc.area]?.name || `Room ${i + 1}`;
     // an outline (`points`) wins over rectangles; its rectangles are only a rough fill for furniture and lights
     const poly = roomOutline(rc);
@@ -906,7 +919,7 @@ export function buildModel(cfg = {}, hass) {
     // a garage (`garage`): 'building' (walls, a garage door) or 'open' (a parking space outside: no walls, a gate if any)
     const garage = garageOf(rc);
     const r = {
-      id: roomIdOf(rc, i, R), name, area: rc.area || null, icon: rc.icon || (rc.stairs ? 'mdi:stairs' : garage ? (garage === 'open' ? 'mdi:car' : 'mdi:garage') : roomIcon(name)), level: lvl, ci: auto ? null : i, stairs: rc.stairs ?? null,
+      id: roomIdOf(rc, i, R), name, area: rc.area || null, areaIds: everything && rc.area ? [...(R.byArea[rc.area] || [])] : undefined, noArea: everything && rc.area !== false && rc.label !== false && !R.areas[rc.area] ? String(rc._wanted ?? arr(rc.area || name)[0]) : undefined, icon: rc.icon || (rc.stairs ? 'mdi:stairs' : garage ? (garage === 'open' ? 'mdi:car' : 'mdi:garage') : roomIcon(name)), level: lvl, ci: auto ? null : i, stairs: rc.stairs ?? null,
       rects, poly: poly || undefined, floorRects: rc.floor_rects || rc.floorRects || undefined, floor: rc.floor || (garage ? 'asphalt' : roomFloor(roomWords(name))),
       outdoor: rc.outdoor ?? (garage ? garage === 'open' : isOutdoor(name)), garage: garage || undefined,
       // `walls: false`: a room without walls of its own (a garden, a lawn, a yard); rooms it touches keep theirs

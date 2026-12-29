@@ -3662,6 +3662,8 @@ try {
     out.opens = $('rpop').classList.contains('open') && shown($('drawer')) && /Kitchen/.test($('drawer').textContent);
     $('drawer').querySelector('.dh, b, span')?.click(); out.staysOpen = card._sel === 'kitchen';
     $('rpop').click(); out.backdrop = card._sel === null && !$('rpop').classList.contains('open');
+    { // a real tap on the 3D view: the click that follows it lands beside the pop-up it opened, and leaves it open; a later one closes it
+      card._cvTap = performance.now(); card._select('kitchen'); $('rpop').click(); out.sameTap = card._sel === 'kitchen'; card._cvTap = performance.now() - 700; $('rpop').click(); out.laterTap = card._sel === null; }
     card._select('bedroom'); out.again = card._sel === 'bedroom' && /Bedroom/.test($('drawer').textContent);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); out.escape = card._sel === null && !$('rpop').classList.contains('open');
     return Object.values(out).every(Boolean) || JSON.stringify(out);

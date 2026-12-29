@@ -762,6 +762,8 @@ export default {
   'Hail': 'Hagel',
   'Snowy Rainy': 'Natte sneeuw',
   'Exceptional': 'Uitzonderlijk',
+  'Also in this area': 'Ook in deze ruimte',
+  'Home Assistant has no area called “{0}”, so its devices can’t be listed here.': 'Home Assistant heeft geen ruimte met de naam ‘{0}’, dus de apparaten kunnen hier niet worden getoond.',
   'Whole floor': 'Hele verdieping',
   'Whole house': 'Hele huis',
   'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)': 'Zoomen op één kamer (de verdiepingsknoppen zijn verborgen; bij het sluiten van de pop-up keert de weergave ernaar terug)',

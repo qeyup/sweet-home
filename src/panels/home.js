@@ -1,6 +1,6 @@
 // Sweet Home — Header, tabs, At a glance, Climate, Modes, the room panel.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
-import { t as tr } from '../i18n.js';
+import { t as tr, uiLang } from '../i18n.js';
 import { peopleIn } from '../people.js';
 import { E, MODEL, ROOMS, ROOM, DOOR_INFO, FURN, tc, ago, agoShort, esc, ic, BAD, FAHR, tempRGB, rgb, skl, pretty, TOGGLE_DOMAINS, BIN_LABEL, DC_ICON, NAMED_DOMAINS, SMART, nameIcon, plugCharger, plugIcon, domIcon, furnName, furnIcon, fmtW, wxName, WEATHER_ICON, HVAC_ICON, HVAC_COLOR, ALARM, alarmInfo, bidi, lightCss } from '../core.js';
 
@@ -318,7 +318,19 @@ export class HomePanels {
       const ids = list.map(p => p[0]).filter(Boolean); if (!ids.length) return ''; this._ordSecs[key] = ids;
       return `<div class="dsec">${tr(title)}</div>${ids.map((id, i) => ordRow(id, i, ids.length, key)).join('')}`;
     };
-    const empty = !lights.length && !motion.length && !ac && !extra.length && !devs.length && t == null && !entry.length && !plugs.length && !pieces.length && !other.length && !sensors.length && !aps.length;
+    // `area_devices`: what else its Home Assistant area has, a group for each device
+    const inArea = [], had = new Set([...shown, ...inFurn, ...(r.entities || []).map(e => e.id), ...apList.flatMap(a => a.ids || [])]);
+    if (r.areaIds) {
+      const H = this._hass, groups = new Map();
+      for (const id of r.areaIds) if (!had.has(id) && this.s(id)) { const d = H.entities?.[id]?.device_id || id; (groups.get(d) || groups.set(d, []).get(d)).push(id); }
+      const list = [...groups].map(([d, ids]) => ({ d, ids, name: H.devices?.[d]?.name_by_user || H.devices?.[d]?.name || '' })).sort((a, b) => (a.name || this.s(a.ids[0]).attributes.friendly_name || a.d).localeCompare(b.name || this.s(b.ids[0]).attributes.friendly_name || b.d, uiLang()));
+      for (const { d, ids, name } of list) {
+        const nm = id => { const n = r.names?.[id] || this.s(id).attributes.friendly_name || id; return name && ids.length > 1 && n.toLowerCase().startsWith(name.toLowerCase() + ' ') ? tc(n.slice(name.length + 1)) : n; };
+        const rows = ids.map(id => this._entRow(id, { name: nm(id) }));
+        inArea.push([null, ids.length > 1 ? `<div class="fgrp"><div class="fhd">${ic('mdi:devices')}<span>${esc(name || nm(ids[0]))}</span></div>${fold('g' + d, rows)}</div>` : rows[0]]);
+      }
+    }
+    const empty = !inArea.length && !lights.length && !motion.length && !ac && !extra.length && !devs.length && t == null && !entry.length && !plugs.length && !pieces.length && !other.length && !sensors.length && !aps.length;
     return `<div class="dh">${ic(r.icon)}<h3>${esc(r.name)}</h3>${this._hass?.user?.is_admin && this._editing ? `<button class="ibtn edit-only ${ordering ? 'on' : ''}" data-act="reorder" title="${tr(ordering ? 'Save the order' : 'Reorder')}" aria-label="${tr(ordering ? 'Save the order' : 'Reorder')}">${ic(ordering ? 'mdi:check' : 'mdi:swap-vertical')}</button>` : ''}${this._hass?.user?.is_admin && this._editing && !ordering && this._roomRnIds(r).length ? `<button class="ibtn edit-only" data-act="names" title="${tr('Rename devices')}" aria-label="${tr('Rename devices')}">${ic('mdi:pencil-outline')}</button>` : ''}<button class="ibtn" data-act="close">${ic('mdi:close')}</button></div>
       ${ordering ? `<div class="ordhint">${ic("mdi:information-outline")}<span>${tr('Drag rows by their grip or use the arrows, then tap ✓ to save the order.')}</span></div>` : ''}
       ${focus && !ordering ? piece(focus, focus.entities, 'focus') : ''}
@@ -335,7 +347,9 @@ export class HomePanels {
       ${sec('Devices', 'v', devs)}
       ${sec('Sensors', 's', [...motion, ...extra, ...sensors])}
       ${sec('Other', 'o', other)}
-      ${empty && !ordering ? `<div class="empty">${ic('mdi:information-outline')} ${tr('No devices mapped to this room yet. Link it to an area, or add entities in the card editor (Rooms → Devices).')}</div>` : ''}`;
+      ${sec('Also in this area', 'x', inArea)}
+      ${r.noArea && this._hass?.user?.is_admin && !ordering ? `<div class="empty">${ic('mdi:information-outline')} ${esc(tr('Home Assistant has no area called “{0}”, so its devices can’t be listed here.', r.noArea))}</div>` : ''}
+      ${empty && !r.noArea && !ordering ? `<div class="empty">${ic('mdi:information-outline')} ${tr('No devices mapped to this room yet. Link it to an area, or add entities in the card editor (Rooms → Devices).')}</div>` : ''}`;
   }
 
   // The All on / All off switch is an option (`lights_switch: true`); a room can hide it (its own `lights_switch: false`, or
@@ -420,7 +434,7 @@ export class HomePanels {
   _entRow(id, o = {}) {
     const st = this.s(id);
     if (!st) return `<div class="mrow na">${ic('mdi:help-circle-outline')}<span>${esc(o.name || id)}</span><b>${tr('Not found')}</b></div>`;
-    const d = id.split('.')[0], a = st.attributes, v = st.state, bad = BAD.includes(v);
+    const d = id.split('.')[0], a = st.attributes, v = st.state, bad = BAD.includes(v) && !(v === 'unknown' && ['button', 'input_button', 'scene'].includes(d)); // never pressed yet: still a button
     const name = esc(o.name || tc(a.friendly_name || id));
     const icon = o.icon || (SMART && !(a.device_class && DC_ICON[a.device_class]) && NAMED_DOMAINS.includes(d) && nameIcon(id, o.name || a.friendly_name)) || a.icon || domIcon(d, v, a);
     if (o.val != null) return `<div class="mrow ${o.on ? 'on' : ''}" data-act="more" data-id="${id}">${ic(icon)}<span>${name}</span><b>${esc(o.val)}</b></div>`;
