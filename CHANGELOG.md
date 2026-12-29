@@ -7,6 +7,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 - Editor: four arrows under the plan move the picked piece of furniture 5 cm at a time (hold one to go on).
+- 3D view: walls that meet at an angle (a bay window) are cut to fit each other; their ends no longer stick out of the corner.
 - Editor: the 3D preview shows only the room being edited too, with its own walls, doors and furniture (the whole house with Whole floor).
 - Editor: the plan shows only the room being edited, enlarged; the Whole floor button brings the others back (remembered on the device).
 - Sweet Home 3D filling the window: it looks the same, and still fits the window, while the dashboard is edited.

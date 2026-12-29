@@ -1,3 +1,4 @@
+import { wallMeets, wallOutline } from '../src/walljoin.js';
 import { onlyRoom, wallParts } from '../src/oneroom.js';
 import { facadeOf, BRICK } from '../src/facade.js';
 import { outerSide, lidParts } from '../src/floorsbelow.js';
@@ -2319,4 +2320,16 @@ test('one room alone: its walls are cut to it, the rest of the house is left out
   assert.deepEqual([o.rooms.map(q => q.id), o.furniture.map(f => f.idx), o.levels.length, o.plan], [['b'], [0, 1], 1, m.plan]);
   assert.ok(o.walls.length && o.walls.every(w => w[0] >= 3.9 && w[2] >= 3.9 && w[5] === 0));
   const P = o.furniture[1].pipes; assert.equal(P.length, 1); assert.ok(P[0].every(([x]) => x >= 3.85));
+});
+
+test('walls that meet: their ends are cut to fit at any angle', () => {
+  const out = L => { const S = L.map(([q, t = 0.2]) => ({ q, t })), M = wallMeets(S); return S.map((s, i) => { const [x1, z1, x2, z2] = s.q, l = Math.hypot(x2 - x1, z2 - z1), u = [(x2 - x1) / l, (z2 - z1) / l]; return wallOutline(s.q, s.t, M[i]).map(([x, z]) => [(x1 + x2) / 2 + x * u[0] - z * u[1], (z1 + z2) / 2 + x * u[1] + z * u[0]].map(v => +v.toFixed(3) + 0)); }); };
+  const has = (P, p) => P.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.002);
+  const [a, b] = out([[[0, 0, 4, 0]], [[4, 0, 4, 3]]]); for (const p of [[4.1, -0.1], [3.9, 0.1]]) assert.ok(has(a, p) && has(b, p)); // a square corner: one line from outside to inside
+  assert.ok(has(a, [-0.1, -0.1])); // a free end goes on half its thickness
+  for (const deg of [10, 30, 45, 80, 100, 135]) for (const s of [1, -1]) { // both walls share the two points of the corner
+    const r = deg * Math.PI / 180, [p, q] = out([[[0, 0, 4, 0]], [[4 + 3 * Math.cos(r), 3 * s * Math.sin(r), 4, 0]]]); assert.equal(p.filter(x => has(q, x)).length, 3, `${deg}`);
+  }
+  const [t1, t2, t3] = out([[[0, 0, 2, 0]], [[2, 0, 4, 0]], [[2, 0, 2, 3], 0.1]]); assert.ok(has(t1, [2, 0.1]) && has(t2, [2, 0.1]) && has(t3, [1.95, 0.1]) && has(t3, [2.05, 0.1])); // against two in a row: they stay whole
+  const [, w] = out([[[0, 0, 4, 0]], [[2, 0, 2, 3], 0.1]]); assert.ok(has(w, [1.95, 0.1]) && !w.some(p => p[1] < -0.001)); // against the side of one
 });

@@ -9,6 +9,7 @@ import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN
 import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildFloorHeat, buildRadiator, tendHeat, heatOfAll } from './heatart.js';
 import { facadeMaterial, metreUV } from './facade.js';
+import { wallMeets, wallOutline, wallSolid } from './walljoin.js';
 import { buildDoor } from './doorart.js';
 import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
 import { turnOf, buildCamera, buildThermo, buildCarLive, buildCable, syncSensor, sensorSig, tendSensor, follow } from './sensorart.js';
@@ -751,8 +752,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const frameMat = new T.MeshStandardMaterial({ color: 0x5b6472, roughness: 0.5, metalness: 0.4 });
     const winMat = this.winMat = MODEL.frames != null ? new T.MeshStandardMaterial({ color: toColor(MODEL.frames, 0xffffff), roughness: 0.55 }) : frameMat; // the windows' frames
     // a wall piece in any direction (slanted and bent walls too: a bent one is many short pieces that overlap a little)
-    const add = (mat, x1, z1, x2, z2, y0, h, thick, cast = true, over = thick) => {
-      const len = Math.hypot(x2 - x1, z2 - z1), g = new T.BoxGeometry(len + over, h, thick), u0 = ((x1 + x2) * (x2 - x1) + (z1 + z2) * (z2 - z1)) / 2 / (len || 1);
+    // `side`: a skin on one side of a wall, `thick` deep. Where walls meet (`join`, walljoin.js) their ends are cut to fit
+    const add = (mat, x1, z1, x2, z2, y0, h, thick, cast = true, over = thick, side = 0) => {
+      const at = side ? (join?.t ?? 0) / 2 + 0.005 : 0, across = side < 0 ? [-at - thick / 2, -at + thick / 2] : [at - thick / 2, at + thick / 2];
+      const len = Math.hypot(x2 - x1, z2 - z1), g = join && (over || side) ? wallSolid(T, wallOutline([x1, z1, x2, z2], join.t, join.meets, { from: across[0], to: across[1], free: over / 2 }), h) : new T.BoxGeometry(len + over, h, thick), u0 = ((x1 + x2) * (x2 - x1) + (z1 + z2) * (z2 - z1)) / 2 / (len || 1);
       if (mat === facade) metreUV(g, h, u0, y0);
       const m = new T.Mesh(g, mat); if (mat === facade) m.userData.uv = [u0, y0];
       const [cx, cz] = this.w((x1 + x2) / 2, (z1 + z2) / 2);
@@ -771,12 +774,19 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const fenceMat = new T.MeshStandardMaterial({ color: 0x6b4f35, roughness: 0.85 }), boardMat = new T.MeshStandardMaterial({ color: 0x9a7552, roughness: 0.9 });
     const kerbMat = new T.MeshStandardMaterial({ color: 0xaeb6c0, roughness: 0.95 });
     const glassWall = new T.MeshPhysicalMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.08, depthWrite: false });
-    for (const [x1, z1, x2, z2, type, lvl, opt] of WALLS) {
+    const isOuter = ([x1, z1, x2, z2, type, lvl, opt]) => { const l = Math.hypot(x2 - x1, z2 - z1) || 1, nx = -(z2 - z1) / l * 0.3, nz = (x2 - x1) / l * 0.3, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2; return !(opt && type !== 'win') && (!indoor(mx + nx, mz + nz, lvl ?? 0) || !indoor(mx - nx, mz - nz, lvl ?? 0)); };
+    const joins = new Map(); let join = null; // the walls and windows that meet at their ends, floor by floor
+    for (const l of new Set(WALLS.map(q => q[5] ?? 0))) {
+      const L = WALLS.filter(q => (q[5] ?? 0) === l && (!q[4] || q[4] === 'w' || q[4] === 'win') && !(q[4] !== 'win' && q[6]?.bent)), S = L.map(q => ({ q, t: q[4] !== 'win' && q[6] ? 0.1 : isOuter(q) ? 0.22 : 0.12 }));
+      wallMeets(S).forEach((meets, i) => joins.set(L[i], { t: S[i].t, meets }));
+    }
+    for (const wallSeg of WALLS) {
+      const [x1, z1, x2, z2, type, lvl, opt] = wallSeg; join = joins.get(wallSeg) || null;
       const eave = (MODEL.roofs || []).find(R => R.level === (lvl ?? 0) && roofEdge(R, x1, z1, x2, z2))?.eave; // under a sloped roof the walls end at its eaves
       const o = type === 'win' ? null : opt, win = type === 'win' ? opt : null; // a window's options are its size, not a separate wall's
       this._cl = lvl ?? 0;
       const len = Math.hypot(x2 - x1, z2 - z1) || 1, nx = -(z2 - z1) / len * 0.3, nz = (x2 - x1) / len * 0.3, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
-      const outer = !o && (!indoor(mx + nx, mz + nz, lvl ?? 0) || !indoor(mx - nx, mz - nz, lvl ?? 0));
+      const outer = isOuter(wallSeg);
       const t = o ? 0.1 : outer ? 0.22 : 0.12, over = o?.bent ? t * 0.6 : t;
       const low = this._low(lvl), sides = low < 0 && !o ? this._beside(x1, z1, x2, z2, lvl) : [];
       const ry = type === 'rail' || type === 'kerb' ? sides.filter(r => r?.outdoor && !r.noWalls).reduce((a, r) => Math.max(a, r.railElev), -Infinity) : 0, base = Number.isFinite(ry) ? ry : 0; // a railing stands on its own area
@@ -793,7 +803,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       cut = cutaway && (!type || type === 'w' || type === 'win' || gw) ? [] : null;
       // the facade: a thin skin on the outside of an outer wall
       const inP = facade && outer && indoor(mx + nx, mz + nz, lvl ?? 0), skin = facade && outer && (!type || type === 'w' || type === 'win') && inP !== indoor(mx - nx, mz - nz, lvl ?? 0)
-        ? (y0, h) => { const s = (inP ? -1 : 1) * (t / 2 + 0.005) / 0.3; add(facade, x1 + nx * s, z1 + nz * s, x2 + nx * s, z2 + nz * s, y0, h, 0.02, false, type === 'win' ? 0 : t + 0.02); } : () => {};
+        ? (y0, h) => add(facade, x1, z1, x2, z2, y0, h, 0.02, false, type === 'win' ? 0 : t + 0.02, inP ? -1 : 1) : () => {};
       if (type === 'half') { // a low wall (kitchen bar, stair rail): `height`, else about two thirds of the wall
         const h = Math.min(WALL_H, o?.h ?? Math.max(0.5, WALL_H * 0.62));
         add(wallMat, x1, z1, x2, z2, 0, h, t, true, over); add(capMat, x1, z1, x2, z2, h, 0.04, t + 0.01, false, over);

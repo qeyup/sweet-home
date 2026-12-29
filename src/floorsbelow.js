@@ -6,6 +6,7 @@
 import { clipBox, inPoly } from './model.js';
 import { buildLean } from './roofart.js';
 import { metreUV } from './facade.js';
+import { wallMeets, wallOutline, wallSolid } from './walljoin.js';
 
 const inRoom = (r, x, z) => (r.poly ? inPoly(x, z, r.poly) : r.rects.some(([a, b, c, d]) => x > a && x < c && z > b && z < d));
 // which way the outside is from a line on the plan: [x, z] of length 1, or null (rooms on both sides, or none)
@@ -30,8 +31,8 @@ export function buildBelow(S, { rooms, walls, doors, furn, height, leans = [] })
   const pane = new T.MeshStandardMaterial({ color: 0x3d5878, roughness: 0.25, metalness: 0.2 }), frame = S.winMat;
   const wells = l => furn.filter(f => f.type === 'stairs' && f.well && (rooms.find(r => r.id === f.room)?.level ?? 0) === l).map(f => f.well);
   const put = (g, m, cast = true) => { m.castShadow = cast; m.receiveShadow = true; m.raycast = () => {}; g.add(m); return m; };
-  const box = (g, mat, [x1, z1, x2, z2], y0, y1, t, over = 0, [ox, oz] = [0, 0]) => {
-    if (y1 - y0 < 0.01) return; const len = Math.hypot(x2 - x1, z2 - z1), b = new T.BoxGeometry(len + over, y1 - y0, t), m = put(g, new T.Mesh(b, mat)), [cx, cz] = S.w((x1 + x2) / 2 + ox, (z1 + z2) / 2 + oz);
+  const box = (g, mat, [x1, z1, x2, z2], y0, y1, t, over = 0, [ox, oz] = [0, 0], meets = null) => {
+    if (y1 - y0 < 0.01) return; const len = Math.hypot(x2 - x1, z2 - z1), b = meets ? wallSolid(T, wallOutline([x1, z1, x2, z2], t, meets, { free: over / 2 }), y1 - y0) : new T.BoxGeometry(len + over, y1 - y0, t), m = put(g, new T.Mesh(b, mat)), [cx, cz] = S.w((x1 + x2) / 2 + ox, (z1 + z2) / 2 + oz);
     m.position.set(cx, (y0 + y1) / 2, cz); m.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
     if (mat === S.facade) metreUV(b, y1 - y0, ((x1 + x2) * (x2 - x1) + (z1 + z2) * (z2 - z1)) / 2 / (len || 1), y0);
   };
@@ -42,18 +43,19 @@ export function buildBelow(S, { rooms, walls, doors, furn, height, leans = [] })
     const here = rooms.filter(r => (r.level ?? 0) === l), low = S._low(l);
     const outside = walls.filter(q => (q[5] ?? 0) === l && (!q[4] || q[4] === 'w' || q[4] === 'win') && !(q[4] !== 'win' && q[6])).map(q => [q, outerSide(here, ...q)]).filter(q => q[1]);
     const gates = doors.filter(d => (d.level ?? 0) === l && !d.gate).map(d => [d, [d.x, d.z, d.x + d.vx * d.w, d.z + d.vz * d.w]]).map(([d, s]) => [d, s, outerSide(here, ...s)]).filter(q => q[2]);
+    const joins = wallMeets(outside.map(([q]) => ({ q, t: 0.22 }))), at0 = [0, 0]; // where they meet, their ends are cut to fit
     if (i) { // under an upper floor: its slab, seen from outside
-      const g = skirts[l] = new T.Group(); for (const [q] of outside) box(g, wall, q, -SLAB, 0, 0.22, 0.22); for (const [, s] of gates) box(g, wall, s, -SLAB, 0, 0.22);
+      const g = skirts[l] = new T.Group(); outside.forEach(([q], k) => box(g, wall, q, -SLAB, 0, 0.22, 0.22, at0, joins[k])); for (const [, s] of gates) box(g, wall, s, -SLAB, 0, 0.22);
       lid(g, l, -SLAB, wells(l));
     }
     if (i === levels.length - 1) return;
     const g = shells[l] = new T.Group(), foot = Math.min(low, 0), full = height - 0.05, own = leans.filter(L => L.level === l);
-    for (const [q, out] of outside) {
+    for (const [k, [q, out]] of outside.entries()) {
       const lean = own.find(L => [0, 2].every(k => q[k] > L.box[0] - 0.1 && q[k] < L.box[2] + 0.1 && q[k + 1] > L.box[1] - 0.1 && q[k + 1] < L.box[3] + 0.3)), top = lean ? lean.eave : full; // under a lean-to roof the walls end at its eave
       const opt = q[4] === 'win' ? q[6] : null, o = [out[0] * 0.02, out[1] * 0.02];
-      if (q[4] !== 'win') { box(g, wall, q, foot, top, 0.22, 0.22); continue; }
+      if (q[4] !== 'win') { box(g, wall, q, foot, top, 0.22, 0.22, at0, joins[k]); continue; }
       const s = opt?.sill === 0 ? 0 : opt?.sill ?? 0.9, t = Math.min(top - 0.2, Math.max(s + 0.4, opt?.top ?? 2.1)), [x1, z1, x2, z2] = q, len = Math.hypot(x2 - x1, z2 - z1), ux = (x2 - x1) / len, uz = (z2 - z1) / len;
-      box(g, wall, q, foot, s, 0.22); box(g, wall, q, t, top, 0.22); box(g, pane, q, s, t, 0.08);
+      box(g, wall, q, foot, s, 0.22, 0, at0, joins[k]); box(g, wall, q, t, top, 0.22, 0, at0, joins[k]); box(g, pane, q, s, t, 0.08);
       box(g, frame, q, s, s + 0.08, 0.2, 0, o); box(g, frame, q, t - 0.08, t, 0.2, 0, o);
       const n = Math.max(1, Math.round(len / 1.1)); for (let k = 0; k <= n; k++) { const c = 0.035 + (len - 0.07) * k / n; box(g, frame, [x1 + ux * (c - 0.035), z1 + uz * (c - 0.035), x1 + ux * (c + 0.035), z1 + uz * (c + 0.035)], s, t, 0.19, 0, o); }
     }
