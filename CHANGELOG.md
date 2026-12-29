@@ -7,7 +7,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 - 3D view: a TV that is on has a glow around it and its badge lit; it is also on when another player of the same device is, or a linked power sensor reads more than 5 W.
-- Rooms: `floor_color` gives a tile floor its colour.
+- Editor: a floor's texture and its colour are picked apart, any texture in any colour (`floor_color`), with a picture of each texture. The same for a path (`surface_color`) and what fills a raised bed (`fill_color`).
 - Furniture: a linked `group` lights up while its entity is in `on_state` (a boiler, while the switch that blocks it is off).
 - An oven with one cavity whose state belongs to that cavity (LG ThinQ) shows what it does in its pop-up, with Start and Stop.
 - Furniture: an oven's display shows its temperature while it works or is hot.

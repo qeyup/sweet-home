@@ -311,7 +311,7 @@ export default {
   'Its devices are found on their own': 'De apparaten worden vanzelf gevonden',
   'Name & icon': 'Naam en pictogram',
   'Empty: the area’s name and an icon that suits it': 'Leeg: de naam van de ruimte en een passend pictogram',
-  'Floor surface': 'Vloeroppervlak',
+  'Floor texture': 'Vloertextuur', 'Floor color': 'Vloerkleur', 'Texture': 'Textuur', 'Filling color': 'Kleur van de vulling', 'Its own': 'Eigen', 'Another color': 'Andere kleur',
   'Balcony, garden: no ceiling light, glass railing': 'Balkon, tuin: geen plafondlamp, glazen balustrade',
   'Auto: only a room named Stairs. Yes: up or down, by the floors.': 'Automatisch: alleen een kamer met de naam Trap. Ja: omhoog of omlaag, volgens de verdiepingen.',
   'Yes': 'Ja',

@@ -5,6 +5,7 @@
  * Nothing here is specific to one house: every entity is either configured or discovered.
  */
 
+import { hexColor } from './surfaces.js';
 import { zbConfig } from './zigbee.js';
 import { doorMaterial } from './doormat.js';
 import { CAL_MODES, CAL_VIEWS, CAL_BADGE, CAL_DAYS, CAL_PALETTE } from './calendar.js';
@@ -294,7 +295,7 @@ const ROOM_ICONS = [[/stair/, 'mdi:stairs'], [/parking|carport|driveway/, 'mdi:c
   [/stair/, 'mdi:stairs'], [/laundry|utility/, 'mdi:washing-machine'], [/kid|child|nursery|play/, 'mdi:teddy-bear'], [/basement|cellar|storage/, 'mdi:archive'],
   [/room/, 'mdi:bed']]; // a plain "… room" last: a bathroom, laundry room or storage room has its own icon
 export const roomIcon = n => (ROOM_ICONS.find(([re]) => re.test(roomWords(n))) || [0, 'mdi:home-outline'])[1];
-const roomFloor = n => /bath|toilet|wc|shower|kitchen|laundry/.test(n) ? 'tile' : /bed|kid|nursery/.test(n) ? 'carpet' : /garage|parking|carport|driveway/.test(n) ? 'asphalt' : /garden|yard|patio|terrace|balcony|outside|outdoor/.test(n) ? 'stone' : /living|dining|lounge|office|study/.test(n) ? 'wood' : 'marble';
+export const roomFloor = n => /bath|toilet|wc|shower|kitchen|laundry/.test(n) ? 'tile' : /bed|kid|nursery/.test(n) ? 'carpet' : /garage|parking|carport|driveway/.test(n) ? 'asphalt' : /garden|yard|patio|terrace|balcony|outside|outdoor/.test(n) ? 'stone' : /living|dining|lounge|office|study/.test(n) ? 'wood' : 'marble';
 // a room's garage setting: 'building' or 'open' (true = 'building'), else null
 export const garageOf = rc => (rc?.garage === 'open' ? 'open' : rc?.garage === 'building' || rc?.garage === true ? 'building' : null);
 const isOutdoor = n => /garden|yard|patio|terrace|balcony|outside|outdoor|driveway|carport|parking/.test(roomWords(n));
@@ -925,7 +926,7 @@ export function buildModel(cfg = {}, hass) {
     const garage = garageOf(rc);
     const r = {
       id: roomIdOf(rc, i, R), name, area: rc.area || null, areaIds: everything && rc.area ? [...(R.byArea[rc.area] || [])] : undefined, noArea: everything && rc.area !== false && rc.label !== false && !R.areas[rc.area] ? String(rc._wanted ?? arr(rc.area || name)[0]) : undefined, icon: rc.icon || (rc.stairs ? 'mdi:stairs' : garage ? (garage === 'open' ? 'mdi:car' : 'mdi:garage') : roomIcon(name)), level: lvl, ci: auto ? null : i, stairs: rc.stairs ?? null,
-      rects, poly: poly || undefined, floorRects: rc.floor_rects || rc.floorRects || undefined, floorColor: /^#[0-9a-f]{6}$/i.test(rc.floor_color || '') ? rc.floor_color : undefined, floor: rc.floor || (garage ? 'asphalt' : roomFloor(roomWords(name))),
+      rects, poly: poly || undefined, floorRects: rc.floor_rects || rc.floorRects || undefined, floorColor: hexColor(rc.floor_color), floor: rc.floor || (garage ? 'asphalt' : roomFloor(roomWords(name))),
       outdoor: rc.outdoor ?? (garage ? garage === 'open' : isOutdoor(name)), garage: garage || undefined,
       // `walls: false`: a room without walls of its own (a garden, a lawn, a yard); rooms it touches keep theirs
       noWalls: rc.walls === false || garage === 'open' || undefined, anchor: rc.anchor || undefined,

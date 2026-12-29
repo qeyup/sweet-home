@@ -311,7 +311,7 @@ export default {
   'Its devices are found on their own': 'Seine Geräte werden automatisch gefunden',
   'Name & icon': 'Name & Symbol',
   'Empty: the area’s name and an icon that suits it': 'Leer: der Name des Bereichs und ein passendes Symbol',
-  'Floor surface': 'Bodenbelag',
+  'Floor texture': 'Bodentextur', 'Floor color': 'Bodenfarbe', 'Texture': 'Textur', 'Filling color': 'Farbe der Füllung', 'Its own': 'Eigene', 'Another color': 'Andere Farbe',
   'Balcony, garden: no ceiling light, glass railing': 'Balkon, Garten: kein Deckenlicht, Glasgeländer',
   'Auto: only a room named Stairs. Yes: up or down, by the floors.': 'Auto: nur ein Raum namens Treppe. Ja: nach oben oder unten, je nach Etage.',
   'Yes': 'Ja',

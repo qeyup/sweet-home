@@ -11,6 +11,7 @@ import { buildFloorHeat, buildRadiator, tendHeat, heatOfAll } from './heatart.js
 import { facadeMaterial, metreUV } from './facade.js';
 import { pieceHides, wallHides, wallMeets, wallOutline, wallSolid } from './walljoin.js';
 import { buildDoor } from './doorart.js';
+import { drawSurface, hexColor } from './surfaces.js';
 import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
 import { NET_SIZE, buildPc, buildRouter, buildIrrigation, buildInverter, buildMeter, buildSolar, onRoof, panelsOnRoof } from './netart.js';
 import { turnOf, tvSource, buildCamera, buildThermo, buildCarLive, buildCable, syncSensor, sensorSig, tendSensor, follow } from './sensorart.js';
@@ -334,66 +335,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     for (let i = 0; i < 4; i++) { const p = Math.round(i * 128 / 4); g.fillRect(p, 0, 7, 128); g.fillRect(0, p, 128, 7); }
     const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t;
   }
-  _tex(kind, color) { // `color`: of a tile floor's tiles
-    const T = this.T; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-    const rnd = (a, b) => a + Math.random() * (b - a);
-    if (kind === 'marble') {
-      g.fillStyle = '#e8dfcf'; g.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 14; i++) { g.strokeStyle = `rgba(160,140,115,${rnd(.05, .14)})`; g.lineWidth = rnd(.5, 2); g.beginPath(); g.moveTo(rnd(0, 256), rnd(0, 256)); g.bezierCurveTo(rnd(0, 256), rnd(0, 256), rnd(0, 256), rnd(0, 256), rnd(0, 256), rnd(0, 256)); g.stroke(); }
-      g.strokeStyle = 'rgba(120,100,80,.18)'; g.lineWidth = 1.5;
-      for (let i = 0; i <= 256; i += 128) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
-    } else if (kind === 'carpet') {
-      g.fillStyle = '#9097a1'; g.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 9000; i++) { const v = rnd(110, 175) | 0; g.fillStyle = `rgba(${v},${v + 4},${v + 10},.35)`; g.fillRect(rnd(0, 256), rnd(0, 256), 1.5, 1.5); }
-    } else if (kind === 'wood') {
-      g.fillStyle = '#b08a62'; g.fillRect(0, 0, 256, 256);
-      for (let y = 0; y < 256; y += 32) { g.fillStyle = `rgba(${rnd(90, 130) | 0},${rnd(60, 90) | 0},${rnd(30, 50) | 0},.25)`; g.fillRect(0, y, 256, 31); g.fillStyle = 'rgba(60,40,20,.35)'; g.fillRect(0, y + 31, 256, 1); g.fillRect(rnd(0, 256), y, 1, 31); }
-      for (let i = 0; i < 400; i++) { g.strokeStyle = `rgba(80,55,30,${rnd(.04, .1)})`; g.beginPath(); const yy = rnd(0, 256); g.moveTo(0, yy); g.lineTo(256, yy + rnd(-3, 3)); g.stroke(); }
-    } else if (kind === 'grass') {
-      g.fillStyle = '#4d7c3a'; g.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 7000; i++) { g.fillStyle = `rgba(${rnd(40, 110) | 0},${rnd(110, 170) | 0},${rnd(30, 70) | 0},.45)`; g.fillRect(rnd(0, 256), rnd(0, 256), 1.2, rnd(2, 5)); }
-    } else if (kind === 'asphalt') {
-      g.fillStyle = '#565c66'; g.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 9000; i++) { const v = rnd(62, 128) | 0; g.fillStyle = `rgba(${v},${v + 2},${v + 6},.5)`; g.fillRect(rnd(0, 256), rnd(0, 256), 1.4, 1.4); }
-    } else if (kind === 'tile') {
-      g.fillStyle = color || '#eef2f6'; g.fillRect(0, 0, 256, 256); g.strokeStyle = color ? 'rgba(203,213,225,.55)' : 'rgba(100,116,139,.25)'; g.lineWidth = color ? 3 : 2;
-      if (color) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const v = rnd(-1, 1); g.fillStyle = v > 0 ? `rgba(255,255,255,${0.07 * v})` : `rgba(0,0,0,${-0.14 * v})`; g.fillRect(i * 64, j * 64, 64, 64); }
-      for (let i = 0; i <= 256; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
-    } else if (kind === 'patio') { // garden surfaces. Patio: 60 cm grey stone tiles, 4 × 4 on one repeat
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const v = rnd(118, 150) | 0; g.fillStyle = `rgb(${v},${v + 3},${v + 6})`; g.fillRect(i * 64, j * 64, 64, 64); for (let k = 0; k < 260; k++) { const u = rnd(-28, 28) | 0; g.fillStyle = `rgba(${v + u},${v + u + 3},${v + u + 6},.55)`; g.fillRect(i * 64 + rnd(0, 64), j * 64 + rnd(0, 64), 2, 2); } }
-      g.strokeStyle = 'rgba(55,60,66,.55)'; g.lineWidth = 2; for (let i = 0; i <= 256; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
-    } else if (kind === 'slabs') { // paving slabs: warm sandstone rectangles, laid in a stretcher bond
-      g.fillStyle = '#6f6658'; g.fillRect(0, 0, 256, 256);
-      for (let j = 0; j < 8; j++) for (let i = -1; i < 3; i++) { const v = rnd(170, 215) | 0, x = i * 128 + (j % 2) * 64; g.fillStyle = `rgb(${v},${v - 12 | 0},${v - 30 | 0})`; g.fillRect(x + 1, j * 32 + 1, 126, 30); }
-    } else if (kind === 'gravel') {
-      g.fillStyle = '#a39886'; g.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 5200; i++) { const v = rnd(120, 225) | 0, r = rnd(1, 2.6); g.fillStyle = `rgb(${v},${v - rnd(4, 14) | 0},${v - rnd(12, 30) | 0})`; g.beginPath(); g.arc(rnd(0, 256), rnd(0, 256), r, 0, 7); g.fill(); }
-    } else if (kind === 'bark') {
-      g.fillStyle = '#4a2f20'; g.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 1400; i++) { const v = rnd(0.6, 1.25); g.fillStyle = `rgb(${130 * v | 0},${82 * v | 0},${58 * v | 0})`; g.save(); g.translate(rnd(0, 256), rnd(0, 256)); g.rotate(rnd(0, 3.2)); g.fillRect(-rnd(3, 7), -1.5, rnd(6, 14), rnd(2, 4)); g.restore(); }
-    } else if (kind === 'soil') {
-      g.fillStyle = '#4a3627'; g.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 6000; i++) { const v = rnd(0.6, 1.3); g.fillStyle = `rgba(${92 * v | 0},${68 * v | 0},${48 * v | 0},.6)`; g.fillRect(rnd(0, 256), rnd(0, 256), 2, 2); }
-    } else if (kind === 'pavers') { // grey concrete blocks, 20 × 10 cm, half a block apart from row to row
-      g.fillStyle = '#4d5055'; g.fillRect(0, 0, 256, 256);
-      for (let y = 0; y < 16; y++) for (let x = 0; x < 8; x++) {
-        const v = rnd(112, 156) | 0, X = x * 32 + (y % 2 ? 16 : 0); g.fillStyle = `rgb(${v},${v + 1},${v + 4})`; g.fillRect(X + 1, y * 16 + 1, 30, 14); if (X > 224) g.fillRect(X - 255, y * 16 + 1, 30, 14);
-      }
-      for (let i = 0; i < 3000; i++) { const v = rnd(80, 180) | 0; g.fillStyle = `rgba(${v},${v},${v + 4},.25)`; g.fillRect(rnd(0, 256), rnd(0, 256), 1.4, 1.4); }
-    } else if (kind === 'terracotta') { // red clay tiles, about 33 cm, each fired a little differently, with pale joints
-      g.fillStyle = '#a99a8c'; g.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-        const v = rnd(0.86, 1.1); g.fillStyle = `rgb(${168 * v | 0},${74 * v | 0},${50 * v | 0})`; g.fillRect(i * 64 + 1.5, j * 64 + 1.5, 61, 61);
-        for (let k = 0; k < 160; k++) { const u = rnd(0.8, 1.2) * v; g.fillStyle = `rgba(${168 * u | 0},${74 * u | 0},${50 * u | 0},.5)`; g.fillRect(i * 64 + rnd(2, 60), j * 64 + rnd(2, 60), 2, 2); }
-      }
-    } else if (kind === 'decking') { // decking boards, about 14 cm wide
-      g.fillStyle = '#5a3d27'; g.fillRect(0, 0, 256, 256);
-      for (let y = 0; y < 256; y += 16) { const v = rnd(0.85, 1.1); g.fillStyle = `rgb(${170 * v | 0},${118 * v | 0},${78 * v | 0})`; g.fillRect(0, y + 1, 256, 14); for (let k = 0; k < 6; k++) { g.fillStyle = 'rgba(70,45,25,.18)'; g.fillRect(0, y + rnd(2, 14), 256, 1); } }
-    } else {
-      g.fillStyle = '#b8b1a5'; g.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 4000; i++) { const v = rnd(150, 200) | 0; g.fillStyle = `rgba(${v},${v - 5},${v - 12},.4)`; g.fillRect(rnd(0, 256), rnd(0, 256), 2, 2); }
-    }
-    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+  _tex(kind, color) { // a surface (surfaces.js), in its own colour or in `color`
+    const T = this.T, t = new T.CanvasTexture(drawSurface(kind, color)); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
     return t;
   }
 
@@ -1151,7 +1094,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     };
     // textured surfaces for paths and raised beds: one texture per surface, repeated to the piece's size
     const surfTex = this._surfTex ||= {};
-    const surfMat = (kind, w, d) => { const base = surfTex[kind] ||= this._tex(kind), map = base.clone(), rep = SURF_REP[kind] || 2.5; map.needsUpdate = true; map.repeat.set(w / rep, d / rep); return new T.MeshStandardMaterial({ map, roughness: 0.95 }); };
+    const surfMat = (kind, w, d, color) => { const base = surfTex[`${kind}|${color || ''}`] ||= this._tex(kind, color), map = base.clone(), rep = SURF_REP[kind] || 2.5; map.needsUpdate = true; map.repeat.set(w / rep, d / rep); return new T.MeshStandardMaterial({ map, roughness: 0.95 }); };
 
     // pieces from the config (house.furniture / room.furniture, or the automatic set for automatic rooms)
     this.tvs = []; this.chargers = []; this.lamps = []; this.fans = []; this.markers = []; this.fpieces = []; this.blinds = []; this.vacuums = []; this.cars = []; this.pools = []; this.sprinklers = []; this.washers = []; this.steams = []; this.appls = []; this.fires = []; this.heats = []; this.sens = [];
@@ -1581,7 +1524,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
           }
           case 'path': { // a path or paved area: a thin slab of its surface (`surface`, `h` its height)
             const x0 = N(f.x0, 0), z0 = N(f.z0, 0), x1 = N(f.x1, 1), z1 = N(f.z1, 3), w = Math.abs(x1 - x0), d = Math.abs(z1 - z0), h = N(f.h, 0.03);
-            add(rm, new T.BoxGeometry(w, h, d), surfMat(f.surface || 'stone', w, d), (x0 + x1) / 2, h / 2, (z0 + z1) / 2, false);
+            add(rm, new T.BoxGeometry(w, h, d), surfMat(f.surface || 'stone', w, d, hexColor(f.surface_color)), (x0 + x1) / 2, h / 2, (z0 + z1) / 2, false);
             break;
           }
           case 'planter': { // a raised bed: a timber (or `color`) border round a bed of `fill` (bark, soil, gravel…), `h` high
@@ -1589,7 +1532,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             const h = N(f.h, 0.45), e = Math.min(N(f.edge, 0.08), (x1 - x0) / 3, (z1 - z0) / 3), col = C(f.color, 0xb06a2c);
             for (const [a, b, c, dd] of [[x0, z0, x1, z0 + e], [x0, z1 - e, x1, z1], [x0, z0 + e, x0 + e, z1 - e], [x1 - e, z0 + e, x1, z1 - e]]) ext(rm, a, b, c, dd, h, col, 0, { r: 0.8 });
             const w = x1 - x0 - 2 * e, d = z1 - z0 - 2 * e, fh = h - 0.05;
-            add(rm, new T.BoxGeometry(w, fh, d), surfMat(f.fill || 'bark', w, d), (x0 + x1) / 2, fh / 2, (z0 + z1) / 2, false);
+            add(rm, new T.BoxGeometry(w, fh, d), surfMat(f.fill || 'bark', w, d, hexColor(f.fill_color)), (x0 + x1) / 2, fh / 2, (z0 + z1) / 2, false);
             break;
           }
           case 'bench': { // a built-in timber bench: a seat block (`h` high) with a back on its `back` side (none: no back)

@@ -52,7 +52,7 @@ Each item of `house.rooms`:
   icon: mdi:bed
   floor: carpet               # wood, tile, marble, carpet, stone, grass, asphalt (parking), and for gardens patio,
                               # slabs, gravel, bark, soil, decking, terracotta (red clay tiles), pavers (grey blocks)
-  floor_color: '#1b2f5e'      # the tiles' colour, with `floor: tile`
+  floor_color: '#1b2f5e'      # the floor's colour, whatever its texture; without it, the texture's own
   outdoor: false
   elevation: -0.3             # an outdoor area lower (or higher) than the house's floor, in metres; its furniture stands on it.
                               # Areas at different heights side by side make steps. rail_elevation: its railing's own height
@@ -192,8 +192,8 @@ furniture:
 | `hedge` | `from to h color` |
 | `pool` | `from to color` |
 | `sprinkler` | `x z radius entity`: sprays water in 3D while its valve or switch is on |
-| `path` | `from to` (or `x z w d`) `surface h`: a path, paving or a patio, a thin slab of its `surface`: `patio`, `slabs`, `stone`, `gravel`, `bark`, `soil`, `decking`, `terracotta`, `pavers` or `grass` |
-| `planter` | `from to` (or `x z w d`) `h edge fill color`: a raised bed, a timber border (`color`, `edge` thick) round a bed of `fill` (a surface, default bark), `h` high (0.45 m). Plants and garden lights in it sit on top |
+| `path` | `from to` (or `x z w d`) `surface h`: a path, paving or a patio, a thin slab of its `surface`: `patio`, `slabs`, `stone`, `gravel`, `bark`, `soil`, `decking`, `terracotta`, `pavers` or `grass`; `surface_color: '#rrggbb'`: that texture in another colour |
+| `planter` | `from to` (or `x z w d`) `h edge fill color`: a raised bed, a timber border (`color`, `edge` thick) round a bed of `fill` (a surface, default bark; `fill_color`: in another colour), `h` high (0.45 m). Plants and garden lights in it sit on top |
 | `bench` | `from to` (or `x z w d`) `h back (n/s/e/w/none) back_h color`: a built-in timber bench with slats, its back on the `back` side |
 | `picnic` | `from to` (or `x z w d`) `color`: a picnic table with a bench along each long side |
 | `shed` | `from to` (or `x z w d`) `h facing (n/s/e/w: the door's side) color roof door`: a timber garden shed with an overhanging roof |

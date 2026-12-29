@@ -311,7 +311,7 @@ export default {
   'Its devices are found on their own': 'I suoi dispositivi vengono trovati da soli',
   'Name & icon': 'Nome e icona',
   'Empty: the area’s name and an icon that suits it': 'Vuoto: il nome dell’area e un’icona adatta',
-  'Floor surface': 'Pavimentazione',
+  'Floor texture': 'Trama del pavimento', 'Floor color': 'Colore del pavimento', 'Texture': 'Trama', 'Filling color': 'Colore del riempimento', 'Its own': 'Il suo', 'Another color': 'Altro colore',
   'Balcony, garden: no ceiling light, glass railing': 'Balcone, giardino: nessuna luce a soffitto, ringhiera in vetro',
   'Auto: only a room named Stairs. Yes: up or down, by the floors.': 'Automatico: solo una stanza chiamata Scale. Sì: in salita o in discesa, secondo i piani.',
   'Yes': 'Sì',

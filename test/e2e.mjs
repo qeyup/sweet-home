@@ -2217,6 +2217,14 @@ try {
     check('…the room panel: name, area and size in its header', await p.evaluate(() => { const h = editor.querySelector('.sh-rpanel .sh-tgh'); return !!h && h.querySelector('b').textContent === editor._roomName(editor._config.house.rooms[0], 0) && /Area: .* · .* · [\d.]+ × [\d.]+ m/.test(h.querySelector('small').textContent); }));
     await p.evaluate(() => editor.querySelector('[data-surf=marble]').click());
     check('…a floor surface swatch sets floor', (await room0()).floor === 'marble' && await p.evaluate(() => editor.querySelector('[data-surf=marble]').getAttribute('aria-checked') === 'true'));
+    await p.evaluate(() => editor.querySelector('[data-scol="#1b2f5e"]').click());
+    check('…its colour is picked apart: the texture stays, and every texture is shown in it', await p.evaluate(() => { const r = editor._config.house.rooms[0], on = editor.querySelector('[data-scol="#1b2f5e"]'); return r.floor === 'marble' && r.floor_color === '#1b2f5e' && on.classList.contains('on') && editor.querySelectorAll('.sh-texs [data-surf]').length === 16; }));
+    await p.evaluate(() => editor.querySelector('[data-surf=wood]').click());
+    check('…another texture keeps the colour', await p.evaluate(() => { const r = editor._config.house.rooms[0]; return r.floor === 'wood' && r.floor_color === '#1b2f5e'; }));
+    await p.evaluate(() => { const c = editor.querySelector('[data-scode]'); c.value = 'nope'; c.dispatchEvent(new Event('change')); });
+    check('…a wrong colour code changes nothing', (await room0()).floor_color === '#1b2f5e');
+    await p.evaluate(() => editor.querySelector('[data-scol=""]').click());
+    check('…"Its own" gives the texture its colour back', (await room0()).floor_color === undefined);
     await p.evaluate(() => editor.querySelector('[data-surf=""]').click());
     check('…Automatic takes it away again', (await room0()).floor === undefined);
     await p.evaluate(() => editor.querySelector('[data-outdoor]').click());

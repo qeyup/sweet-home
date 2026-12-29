@@ -311,7 +311,7 @@ export default {
   'Its devices are found on their own': 'Cihazları kendiliğinden bulunur',
   'Name & icon': 'Ad ve simge',
   'Empty: the area’s name and an icon that suits it': 'Boş: alanın adı ve ona uygun bir simge',
-  'Floor surface': 'Zemin yüzeyi',
+  'Floor texture': 'Zemin dokusu', 'Floor color': 'Zemin rengi', 'Texture': 'Doku', 'Filling color': 'Dolgu rengi', 'Its own': 'Kendi rengi', 'Another color': 'Başka renk',
   'Balcony, garden: no ceiling light, glass railing': 'Balkon, bahçe: tavan ışığı yok, cam korkuluk',
   'Auto: only a room named Stairs. Yes: up or down, by the floors.': 'Otomatik: yalnızca adı Merdiven olan oda. Evet: katlara göre yukarı veya aşağı.',
   'Yes': 'Evet',

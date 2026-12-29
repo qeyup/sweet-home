@@ -33,7 +33,8 @@ import { FUELS, fuelOf } from './fireart.js';
 import { DEV_KINDS, PIECE_KINDS, devName, rootOf } from './devcard.js';
 import { PIECE_GROUPS, groupPieces, groupsOnce, groupFor, findPieces } from './palette.js';
 import { DOOR_MATERIALS, PIECE_MATERIALS, doorColor, doorMaterial, pieceColor, pieceMaterial, topColor, TOPPED, wallTable } from './doormat.js';
-import { movePiece, groupParts, buildModel, registry, roomWords, roomIcon, findArea, discoverRoom, roomAppliances, roleOf, SINGLE_ROLES, roomIdOf, garageOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, GARDEN_FX, SURFACES, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, tabCards, ownTab, cardsOff, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
+import { FLOOR_SURFACES, SURFACE_COLORS, hexColor, surfacePic } from './surfaces.js';
+import { roomFloor, movePiece, groupParts, buildModel, registry, roomWords, roomIcon, findArea, discoverRoom, roomAppliances, roleOf, SINGLE_ROLES, roomIdOf, garageOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, GARDEN_FX, SURFACES, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, tabCards, ownTab, cardsOff, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
 
 // the full card's themes (`theme`), and what each looks like (the Theme dropdown's help)
 const THEMES = [['classic', 'Classic'], ['terracotta', 'Terracotta'], ['winter', 'Winter'], ['frieren', 'Frieren'], ['carbon', 'Carbon'], ['home-assistant', 'Home Assistant']];
@@ -194,7 +195,7 @@ const PIECE_FIELDS = {
   coffee: [['style', sel([['espresso', 'Espresso machine'], ['drip', 'Filter coffee maker']])], ['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()], ['y', num()]], kettle: [['h', num()], ['y', num()]],
   fireplace: [['style', sel([['mantel', 'Mantelpiece'], ['linear', 'Modern (wide)'], ['stove', 'Stove']])], ['fuel', sel(FUELS)], ['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()], ['y', num()], ['lit', { boolean: {} }]],
   // garden pieces
-  path: [['surface', sel(SURFACES.map(([v, l]) => [v, l]))], ['w', num()], ['d', num()]], planter: [['fill', sel(SURFACES.map(([v, l]) => [v, l]))], ['h', num()], ['edge', num(0, 0.01, 0.02, 0.4)], ['w', num()], ['d', num()]],
+  path: [['w', num()], ['d', num()]], planter: [['h', num()], ['edge', num(0, 0.01, 0.02, 0.4)], ['w', num()], ['d', num()]],
   bench: [['back', sel([...DIR_OPTS, ['none', 'No back']])], ['w', num()], ['d', num()], ['h', num()]], picnic: [['w', num()], ['d', num()]], shed: [['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()]],
   tv: [['w', num()], ['h', num()], ['y', num()], ['facing', sel(DIR_OPTS)]], lamp: [['h', num()], ['size', num(0, 0.1, 0.3, 3, '×')]],
   fan: [['radius', num()], ['y', num()]], marker: [['y', num()]], camera: [['facing', sel(DIR_OPTS)], ['y', num()]], thermometer: [['facing', sel(DIR_OPTS)], ['y', num()]], ...Object.fromEntries(['irrigation', 'inverter'].map(k => [k, [['facing', sel(DIR_OPTS)], ['y', num()]]])), meter: [['facing', sel(DIR_OPTS)], ['y', num()], ['export_positive', { boolean: {} }]], pc: [['style', sel([['desk', 'Monitor, keyboard and tower'], ['tower', 'Only the tower']])], ['facing', sel(DIR_OPTS)], ['y', num()]], router: [['style', sel([['table', 'On a table'], ['wall', 'On the wall']])], ['facing', sel(DIR_OPTS)], ['y', num()]], solar: [['w', num()], ['d', num()], ['facing', sel(DIR_OPTS)], ['tilt', num(0, 5, 0, 80, '°')], ['y', num()]], blinds: [['y', num()], ['h', num()]], curtain: [['side', sel([['both', 'Both sides'], ['start', 'One panel, from the start'], ['end', 'One panel, from the end']])], ['y', num()], ['h', num()], ['inset', num(0, 0.01, 0, 0.5)]],
@@ -210,13 +211,13 @@ const ENT_LABEL = { meter: 'Grid power sensor (lights run in while the home impo
   hood: 'Fan, switch or light (steam rises while it runs, its light glows)', dishwasher: 'Plug, power sensor or status (its light shows while it runs)', dryer: 'Plug, power sensor or status (the drum turns while it runs)', airfryer: 'Plug, power sensor or status (it glows while it runs)',
   coffee: 'Plug, power sensor or status (steam while it runs)', kettle: 'Plug, power sensor or status (steam while it runs)', sink: 'Mirror light (the mirror glows while it is on)', washer: 'Plug, power sensor or status (the drum turns while it runs)',
   shower: 'Water heater, switch or humidity sensor (steam while it is on, or above 70 %)', towel: 'Switch (the rails glow warm while it is on)', radiator: 'Thermostat, switch or valve (it glows while it heats)', floorheat: 'Thermostat, switch or valve (the pipes of the whole room glow while it heats)' };
-const PIECE_LABELS = { material: 'Material', top_material: 'Top material', fuel: 'In the fire', lit: 'Always burning (a fire with nothing to link)', w: 'Width', surface: 'Surface', fill: 'Filled with', edge: 'Border thickness', plug: 'Phone charger plug (the phone shows while it charges)', power: 'Charger power sensor (found from the plug when empty)', charging_w: 'Charging above', drawers: 'Drawers', tilt: 'Tilt', export_positive: 'Positive means exporting (off: importing)', lamp: 'Table lamp on top', trunk: 'Trunk color', d: 'Depth', h: 'Height', y: 'Height above the floor', width: 'Width', length: 'Length', head: 'Head of the bed', back: 'Back side', arms: 'Arms', face: 'Faces', facing: 'Front faces', size: 'Size', radius: 'Radius', axis: 'Direction', mode: 'Mode', steps: 'Steps', side: 'Curtain panels', inset: 'Distance from the wall', hob: 'Hob', reverse: 'Climbs the other way' };
+const PIECE_LABELS = { material: 'Material', top_material: 'Top material', fuel: 'In the fire', lit: 'Always burning (a fire with nothing to link)', w: 'Width', edge: 'Border thickness', plug: 'Phone charger plug (the phone shows while it charges)', power: 'Charger power sensor (found from the plug when empty)', charging_w: 'Charging above', drawers: 'Drawers', tilt: 'Tilt', export_positive: 'Positive means exporting (off: importing)', lamp: 'Table lamp on top', trunk: 'Trunk color', d: 'Depth', h: 'Height', y: 'Height above the floor', width: 'Width', length: 'Length', head: 'Head of the bed', back: 'Back side', arms: 'Arms', face: 'Faces', facing: 'Front faces', size: 'Size', radius: 'Radius', axis: 'Direction', mode: 'Mode', steps: 'Steps', side: 'Curtain panels', inset: 'Distance from the wall', hob: 'Hob', reverse: 'Climbs the other way' };
 
 // garden pieces. Clearer labels for their fields and main colour; the palette of an outdoor room starts with them
 const ON_TOP = 'Height above the floor (empty: sits on the counter under it)';
 const GARDEN_LABELS = { pc: { style: 'Type', y: ON_TOP }, solar: { facing: 'Tilted towards (on a sloped roof: by itself)', y: 'Height above the floor (empty: on the roof over it, else on the ground)' }, router: { style: 'Type', y: 'Height above the floor (empty: on the table under it, or 0.85 m on a wall)' }, table: { material: 'Legs material', style: 'Type', facing: 'Comes out towards' }, ...Object.fromEntries(COUNTERTOP.map(k => [k, { y: ON_TOP }])), dryer: { y: 'Height above the floor (empty: sits on the washing machine under it)' },
   ...Object.fromEntries(['fridge', 'freezer', 'oven', 'hood', 'coffee', 'fireplace'].map(k => [k, { style: 'Type', ...(k === 'coffee' ? { y: ON_TOP } : {}) }])), planter: { h: 'Height', edge: 'Border thickness', fill: 'Filled with' }, bench: { h: 'Seat height', back: 'Back side' }, shed: { facing: 'Door faces', h: 'Wall height' },
-  plant: { kind: 'Kind of plant', stems: 'Stems (more than 1: a clump, palms)', y: 'Raised by (empty: sits on a raised bed by itself)' }, path: { surface: 'Surface' } };
+  plant: { kind: 'Kind of plant', stems: 'Stems (more than 1: a clump, palms)', y: 'Raised by (empty: sits on a raised bed by itself)' } };
 const MAIN_LABEL = { sofa: 'Color (frame and back)', planter: 'Border color', bench: 'Timber color', picnic: 'Timber color', shed: 'Wall color', plant: 'Leaf color' };
 const clone = o => JSON.parse(JSON.stringify(o || {}));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -588,7 +589,14 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-menu [role=menuitem]:hover{background:rgba(127,127,127,.12)}
       .sh-swatches{display:flex;flex-wrap:wrap;gap:6px;margin-inline-start:auto}
       .sh-swatches button{width:30px;height:30px;border-radius:8px;border:2px solid transparent;box-shadow:0 0 0 1px var(--divider-color);cursor:pointer;padding:0;font:inherit;font-size:12px;font-weight:700;color:var(--secondary-text-color)}
-      .sh-swatches button.auto{background:repeating-linear-gradient(45deg,rgba(127,127,127,.18) 0 4px,transparent 4px 8px)}.sh-swatches button.on{border-color:var(--primary-color);box-shadow:0 0 0 1px var(--primary-color)}
+      .sh-swatches button.on{border-color:var(--primary-color);box-shadow:0 0 0 1px var(--primary-color)}
+      .sh-swatches .own{width:auto;padding:0 8px;background-size:44px;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+      .sh-swatches .any{position:relative;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;cursor:pointer;color:#fff;background:conic-gradient(#e0637f,#e0b040,#5f8f4a,#5b9bc4,#7a5bc4,#e0637f)}.sh-swatches .any ha-icon{--mdc-icon-size:18px;filter:drop-shadow(0 0 2px #000)}
+      .sh-swatches .any input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.sh-swatches .any:focus-within{outline:2px solid var(--primary-color);outline-offset:2px}
+      .sh-swatches .code{width:86px;height:30px;box-sizing:border-box;border:1px solid var(--divider-color);border-radius:8px;background:none;color:var(--primary-text-color);font:inherit;font-size:13px;padding:0 8px}
+      .sh-surf .sh-swatches{margin:0;flex-basis:100%}.sh-texs{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;flex-basis:100%}
+      .sh-texs button{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:4px;border:2px solid transparent;border-radius:10px;background:none;font:inherit;font-size:11px;line-height:1.2;color:var(--primary-text-color);cursor:pointer}.sh-texs button.on{border-color:var(--primary-color)}
+      .sh-texs i{width:100%;height:40px;border-radius:7px;background-size:44px;box-shadow:0 0 0 1px var(--divider-color)}.sh-texs span{max-width:100%;overflow-wrap:anywhere}.sh-texs button:focus-visible{outline:2px solid var(--primary-color);outline-offset:1px}
       .sh-switch{position:relative;width:44px;height:24px;flex:none;border-radius:99px;border:0;background:var(--divider-color);cursor:pointer;margin-inline-start:auto;padding:0}
       .sh-switch i{position:absolute;top:3px;inset-inline-start:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:inset-inline-start .15s}.sh-switch.on{background:var(--primary-color)}.sh-switch.on i{inset-inline-start:23px}
       .sh-segrow.wide>ha-form,.sh-segrow.wide>.sh-shapes{flex-basis:100%}.sh-rpanel{margin-top:4px}.sh-rpanel .sh-tgh .sh-btn{min-height:34px}
@@ -1028,7 +1036,7 @@ class SweetHomeCardEditor extends HTMLElement {
       if (f.type === 'sprinkler') h += `<circle cx="${X(fp.circle[0])}" cy="${Z(fp.circle[1])}" r="${N(f.radius, 2) * S}" fill="#38bdf8" fill-opacity=".08" stroke="#38bdf8" stroke-opacity=".5" stroke-dasharray="4 4" pointer-events="none"/>`;
       if (fp.circle) h += `<circle cx="${X(fp.circle[0])}" cy="${Z(fp.circle[1])}" r="${fp.circle[2] * S}" ${st}/>`;
       else { // paths and raised beds show their surface's colour
-        const sw = (f.type === 'path' ? SURFACES.find(x => x[0] === (f.surface || 'stone')) : f.type === 'planter' ? SURFACES.find(x => x[0] === (f.fill || 'bark')) : null)?.[2];
+        const sw = hexColor(f.type === 'path' ? f.surface_color : f.type === 'planter' ? f.fill_color : '') || (f.type === 'path' ? SURFACES.find(x => x[0] === (f.surface || 'stone')) : f.type === 'planter' ? SURFACES.find(x => x[0] === (f.fill || 'bark')) : null)?.[2];
         h += `<rect x="${X(fp.rect[0])}" y="${Z(fp.rect[1])}" width="${(fp.rect[2] - fp.rect[0]) * S}" height="${(fp.rect[3] - fp.rect[1]) * S}" rx="3" ${sw ? st.replace(/fill="[^"]*" fill-opacity="[^"]*"/, `fill="${sw}" fill-opacity="${on ? 0.85 : 0.6}"`) : st}/>`;
       }
       if (f.type === 'stairs' && fp.rect) { // the steps
@@ -1472,20 +1480,18 @@ class SweetHomeCardEditor extends HTMLElement {
       const h = this.querySelector('.sh-rpname'); if (h) h.textContent = n;
     }, {}, true));
     box.appendChild(nameRow);
-    const FLOORS = [['', 'Automatic', ''], ['wood', 'Wood', '#8a5a34'], ['tile', 'Tiles', '#cbd5e1'], ['marble', 'Marble', '#e7e5e4'], ['carpet', 'Carpet', '#6b7280'], ['stone', 'Stone', '#a8a29e'], ['grass', 'Grass', '#3f7d3a'], ['asphalt', 'Parking (asphalt)', '#3f444c'], ['patio', 'Patio tiles', '#8b8f94'], ['pavers', 'Pavers', '#85888d'], ['slabs', 'Paving slabs', '#c9bba4'], ['gravel', 'Gravel', '#b9ae9c'], ['bark', 'Bark', '#7a4f36'], ['decking', 'Decking', '#a0714b'], ['terracotta', 'Terracotta tiles', '#a84a32']];
-    const fl = FLOORS.find(f => f[0] === (r.floor || '')) || FLOORS[0];
+    const autoFloor = garageOf(r) ? 'asphalt' : roomFloor(roomWords(this._roomName(r, this._sel)));
+    box.appendChild(this._surfacePicker(['Floor texture', 'Floor color'], [['', 'Automatic'], ...FLOOR_SURFACES], r.floor || '', autoFloor, r.floor_color, (k, v) => { k = k === 'kind' ? 'floor' : 'floor_color'; if (v) r[k] = v; else delete r[k]; }));
     const garageNow = garageOf(r) || '';
     const stairsNow = r.stairs === true || (r.stairs && typeof r.stairs === 'object') ? 'auto' : r.stairs === false ? 'none' : ['both', 'up', 'down'].includes(r.stairs) ? r.stairs : '';
     box.insertAdjacentHTML('beforeend',
-      srow('Floor surface', esc(t(fl[1])), `<div class="sh-swatches" role="radiogroup" aria-label="${t('Floor surface')}">${FLOORS.map(([v, n, c]) => `<button data-surf="${v}" role="radio" aria-checked="${fl[0] === v}" class="${fl[0] === v ? 'on' : ''}${v ? '' : ' auto'}" title="${t(n)}" aria-label="${t(n)}"${c ? ` style="background:${c}"` : ''}>${v ? '' : 'A'}</button>`).join('')}</div>`)
-      + srow('Garage', t(garageNow === 'open' ? 'A parking space outside: no walls, just a gate' : garageNow ? 'Walls and a garage door that rolls up' : 'A building with a garage door, or an open parking space with a gate'), seg('data-garage', garageNow, [['', 'No'], ['building', 'Building'], ['open', 'Open (no walls)']]))
+      srow('Garage', t(garageNow === 'open' ? 'A parking space outside: no walls, just a gate' : garageNow ? 'Walls and a garage door that rolls up' : 'A building with a garage door, or an open parking space with a gate'), seg('data-garage', garageNow, [['', 'No'], ['building', 'Building'], ['open', 'Open (no walls)']]))
       + (garageNow === 'open' ? '' : srow('Walls', t(r.walls === false ? 'None: a garden, a lawn, a yard. Rooms it touches keep their walls.' : 'Turn off for a garden, a lawn or a yard'), `<button class="sh-switch${r.walls !== false ? ' on' : ''}" data-walls role="switch" aria-checked="${r.walls !== false}" aria-label="${t('Walls')}"><i></i></button>`))
       + (garageNow === 'open' ? '' : srow('Outdoor', t('Balcony, garden: no ceiling light, glass railing'), `<button class="sh-switch${r.outdoor ? ' on' : ''}" data-outdoor role="switch" aria-checked="${!!r.outdoor}" aria-label="${t('Outdoor')}"><i></i></button>`))
       + srow('Label on the 3D view', t(r.label === false ? 'Hidden: the name shows only while the room is selected' : 'Turn off for a small room whose label gets in the way'), `<button class="sh-switch${r.label !== false ? ' on' : ''}" data-label role="switch" aria-checked="${r.label !== false}" aria-label="${t('Label on the 3D view')}"><i></i></button>`)
       + (this._config?.lights_switch !== true ? '' : srow('All-lights button', t('A button by Lights in the room’s pop-up turns every light in the room on or off (rooms with 2 or more lights)'), `<button class="sh-switch${r.lights_switch !== false ? ' on' : ''}" data-rlsw role="switch" aria-checked="${r.lights_switch !== false}" aria-label="${t('All-lights button')}"><i></i></button>`))
       + srow('Stairs', t('Auto: only a room named Stairs. Yes: up or down, by the floors.'), seg('data-stairs', stairsNow, [['', 'Auto'], ['auto', 'Yes'], ['up', 'Up'], ['down', 'Down'], ['both', 'Both'], ['none', 'None']]))
       + (L.length > 1 ? srow('Floor', '', seg('data-level', String(this._lvOf(r)), L.map(l => [String(l.level), l.given ? l.name : l.name.startsWith('Floor ') ? t('Floor {0}', l.level) : l.name]))) : ''));
-    box.querySelectorAll('[data-surf]').forEach(b => b.addEventListener('click', () => { if (b.dataset.surf) r.floor = b.dataset.surf; else delete r.floor; this._emit(); this._render(); }));
     box.querySelectorAll('[data-garage]').forEach(b => b.addEventListener('click', () => { const v = b.dataset.garage; if (v === garageNow) return; this._setGarage(r, v); this._emit(); this._render(); }));
     box.querySelector('[data-walls]')?.addEventListener('click', () => { if (r.walls === false) delete r.walls; else r.walls = false; this._emit(); this._render(); });
     box.querySelector('[data-label]')?.addEventListener('click', () => { if (r.label === false) delete r.label; else r.label = false; this._emit(); this._render(); });
@@ -1493,6 +1499,23 @@ class SweetHomeCardEditor extends HTMLElement {
     box.querySelector('[data-rlsw]')?.addEventListener('click', () => { if (r.lights_switch === false) delete r.lights_switch; else r.lights_switch = false; this._emit(); this._render(); });
     box.querySelectorAll('[data-stairs]').forEach(b => b.addEventListener('click', () => { const v = b.dataset.stairs; if (v === stairsNow) return; if (!v) delete r.stairs; else r.stairs = v === 'auto' ? true : v === 'none' ? false : v; this._emit(); this._render(); }));
     box.querySelectorAll('[data-level]').forEach(b => b.addEventListener('click', () => { const l = Number(b.dataset.level); if (l === this._lvOf(r)) return; this._setLv(r, l); this._lvl = l; this._emit(); this._render(); }));
+  }
+  // a surface's texture and its colour, picked apart: any texture in any colour. `list`: [kind, name], '' draws `auto`;
+  // `set(what, value)` gets 'kind' or 'color' (no colour: the texture's own)
+  _surfacePicker([name, colName], list, kind, auto, color, set) {
+    const col = hexColor(color), cur = list.find(x => x[0] === kind) || list[0], own = cur[0] || auto, box = document.createElement('div'); box.className = 'sh-surf';
+    const cols = col && !SURFACE_COLORS.includes(col) ? [...SURFACE_COLORS, col] : SURFACE_COLORS;
+    box.innerHTML = `<div class="sh-segrow wide"><span class="l">${esc(t(name))}</span><div class="sh-texs" role="radiogroup" aria-label="${esc(t(name))}">${list.map(([v, n]) => `<button type="button" data-surf="${v}" role="radio" aria-checked="${cur[0] === v}" class="${cur[0] === v ? 'on' : ''}"><i style="background-image:url(${surfacePic(v || auto, col)})"></i><span>${esc(t(n))}</span></button>`).join('')}</div></div>
+      <div class="sh-segrow wide"><span class="l">${esc(t(colName))}</span><div class="sh-swatches" role="radiogroup" aria-label="${esc(t(colName))}"><button type="button" data-scol="" role="radio" aria-checked="${!col}" class="own${col ? '' : ' on'}" style="background-image:url(${surfacePic(own)})">${esc(t('Its own'))}</button>${cols.map(c => `<button type="button" data-scol="${c}" role="radio" aria-checked="${col === c}" class="${col === c ? 'on' : ''}" title="${c}" aria-label="${c}" style="background:${c}"></button>`).join('')}
+        <label class="any" title="${esc(t('Another color'))}"><ha-icon icon="mdi:palette"></ha-icon><input type="color" data-sany value="${col || '#c9b79c'}" aria-label="${esc(t('Another color'))}"></label><input class="code" data-scode value="${col || ''}" placeholder="#rrggbb" maxlength="7" spellcheck="false" autocomplete="off" aria-label="${esc(t('Color codes'))}"></div></div>`;
+    const put = (k, v) => { set(k, v); this._emit(); this._render(); };
+    box.querySelectorAll('[data-surf]').forEach(b => b.addEventListener('click', () => put('kind', b.dataset.surf)));
+    box.querySelectorAll('[data-scol]').forEach(b => b.addEventListener('click', () => put('color', b.dataset.scol)));
+    box.querySelector('[data-sany]').addEventListener('change', e => put('color', e.target.value));
+    const code = box.querySelector('[data-scode]');
+    code.addEventListener('change', () => { const v = code.value.trim(), hx = hexColor(v && '#' + v.replace(/^#/, '')); if (v && !hx) { code.value = col || ''; return; } put('color', hx || ''); });
+    code.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); code.blur(); } });
+    return box;
   }
   // a room gets a ready-made shape, in the box it takes now (the box is kept while you try shapes on the same room)
   _applyShape(r, kind) {
@@ -2965,6 +2988,8 @@ class SweetHomeCardEditor extends HTMLElement {
     head.querySelector('[data-turn]')?.addEventListener('click', () => { turnPiece(f); this._emit(); this._render(); });
     head.querySelector('[data-copy]').addEventListener('click', () => { const c = clone(f); movePiece(c, this._grid * 2, this._grid * 2); r.furniture.push(c); this._fsel = r.furniture.length - 1; this._emit(); this._render(); });
     head.querySelector('[data-delp]').addEventListener('click', () => { r.furniture.splice(this._fsel, 1); this._fsel = null; this._emit(); this._render(); });
+    const SK = { path: ['surface', 'stone', 'Texture', 'Color'], planter: ['fill', 'bark', 'Filled with', 'Filling color'] }[ty]; // what it is paved or filled with, and its colour
+    if (SK) slot.appendChild(this._surfacePicker([SK[2], SK[3]], SURFACES, f[SK[0]] || SK[1], SK[1], f[SK[0] + '_color'], (k, v) => { k = k === 'kind' ? SK[0] : SK[0] + '_color'; if (v) f[k] = v; else delete f[k]; }));
     slot.appendChild(this._form(schema, data, (v, typing) => {
       const ids = arr(v.entities).filter(Boolean);
       delete f.entity; delete f.entities;
