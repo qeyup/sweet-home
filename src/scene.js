@@ -1824,6 +1824,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       }
       return best;
     };
+    this.hasBall = id => { const R = this.rooms[id]; return !!R && [R.lamp, ...(R.cl || []).map(L => L.lamp)].some(m => m?.visible); };
     // a furniture piece with entities under the pointer (its index), or null
     const furnAt = (cx, cy) => {
       const b = el.getBoundingClientRect(); v2.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1);
@@ -1896,7 +1897,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         this.lastInput = performance.now();
       } else if (e.pointerType === 'mouse') {
         const now = performance.now(); if (now - (this._lh || 0) < 50) return; this._lh = now;
-        const r = pickAt(e.clientX, e.clientY), fi = furnAt(e.clientX, e.clientY);
+        const only = this.card._ballOnly(), r = only ? ballAt(e.clientX, e.clientY) : pickAt(e.clientX, e.clientY); let fi = only && r ? null : furnAt(e.clientX, e.clientY); if (fi != null && this.card._ballOnly(null, fi)) fi = null;
         if (r !== this.hover || fi !== this.hoverF) { this.hover = r; this.hoverF = fi; el.style.cursor = r || fi != null ? 'pointer' : 'grab'; this.sync(); }
         if (this.arrange) el.style.cursor = fiAt(e.clientX, e.clientY) != null ? 'move' : 'grab';
       }
@@ -1905,8 +1906,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (!ptrs.delete(e.pointerId)) return;
       if (drag && !drag.moving && !drag.soft && e.type === 'pointerup' && performance.now() - drag.t < 800) {
         const ball = ballAt(drag.sx, drag.sy), fi = ball ? null : furnAt(drag.sx, drag.sy); this.card._cvTap = performance.now(); this.card.haptic('selection');
-        if (fi != null) this.card._selectFurn(fi);
-        else { const r = ball || pickAt(drag.sx, drag.sy); this.card._select(r && r === this.sel ? null : r); }
+        if (fi != null) { if (!this.card._ballOnly(null, fi)) this.card._selectFurn(fi); }
+        else { const r = ball || (this.card._ballOnly() ? null : pickAt(drag.sx, drag.sy)); this.card._select(r && r === this.sel ? null : r); }
       }
       const two = !!pinch; if (ptrs.size < 2) pinch = null; drag = null;
       if (two && ptrs.size === 1) { const [q] = ptrs.values(); drag = { ...startDrag({ clientX: q.x, clientY: q.y }, true) }; } // one finger lifted: the other one goes on

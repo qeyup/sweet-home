@@ -3665,6 +3665,24 @@ try {
     $('rpop').click(); out.backdrop = card._sel === null && !$('rpop').classList.contains('open');
     { // a real tap on the 3D view: the click that follows it lands beside the pop-up it opened, and leaves it open; a later one closes it
       card._cvTap = performance.now(); card._select('kitchen'); $('rpop').click(); out.sameTap = card._sel === 'kitchen'; card._cvTap = performance.now() - 700; $('rpop').click(); out.laterTap = card._sel === null; }
+    { // `area_devices`: the pop-up by device, each one a block that folds
+      const cfg = card._config, h0 = card._hass._raw || card._hass, D = 'heater1', st = (id, state, name, a = {}) => ({ entity_id: id, state, attributes: { friendly_name: name, ...a }, last_changed: new Date().toISOString(), last_updated: new Date().toISOString() });
+      const ids = [['sensor.t_heater_energy', '4', 'Hall heater Energy', { unit_of_measurement: 'kWh', device_class: 'energy' }], ['sensor.t_heater_power', '812', 'Hall heater Power', { unit_of_measurement: 'W', device_class: 'power' }], ['switch.t_heater', 'on', 'Hall heater', { device_class: 'outlet' }]], area = 'kitchen';
+      try { localStorage.removeItem('sweet-home-devfold'); } catch (e) { /* storage blocked */ }
+      card.hass = { ...h0, areas: { ...h0.areas, [area]: { area_id: area, name: 'Kitchen', ...(h0.areas?.[area] || {}) } }, devices: { ...h0.devices, [D]: { id: D, name: 'Hall heater', area_id: area } }, states: { ...h0.states, ...Object.fromEntries(ids.map(([id, v, n, a]) => [id, st(id, v, n, a)])) }, entities: { ...h0.entities, ...Object.fromEntries(ids.map(([id]) => [id, { entity_id: id, device_id: D, area_id: null }])) } };
+      card.setConfig({ ...cfg, area_devices: true }); await new Promise(r => setTimeout(r, 400)); card._select('kitchen'); await new Promise(r => setTimeout(r, 50));
+      const block = () => [...$('drawer').querySelectorAll('.dvb')].find(b => b.querySelector('.dvh span').textContent === 'Hall heater'), rows = () => [...block().querySelectorAll('.dvl span')].map(e => e.textContent).join();
+      out.byDevice = !!block() && rows() === 'Switch,Power,Energy'; block()?.querySelector('.dvh').click(); await new Promise(r => setTimeout(r, 50));
+      out.folded = !!block() && !block().querySelector('.dvl') && /On · 812 W/.test(block().querySelector('.dvh b').textContent); block()?.querySelector('.dvh').click(); await new Promise(r => setTimeout(r, 50)); out.unfolded = !!block()?.querySelector('.dvl');
+      card._select(null); card.hass = h0; card.setConfig(cfg); await new Promise(r => setTimeout(r, 400)); }
+    { // only the ball opens a room: not its floor, its name or a piece in it; `room_tap: room` opens it from its name again
+      const cfg = card._config, name = R.querySelector('.lbl[data-room=kitchen]'), S = card._three, b = $('cv').getBoundingClientRect(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const at = (x, y) => { for (const type of ['pointerdown', 'pointerup']) $('cv').dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 7, pointerType: 'mouse', button: 0, bubbles: true })); const s = card._sel; card._select(null); return s; };
+      const pos = (o, dy = 0) => { const v = o.position.clone(); o.getWorldPosition(v); v.y -= dy; v.project(S.cam); return [(v.x + 1) / 2 * b.width + b.left, (1 - v.y) / 2 * b.height + b.top]; };
+      const lamp = S.rooms.kitchen.lamp, up = pos(lamp), low = pos(lamp, 1);
+      out.ball = !S.hasBall('kitchen') || at(...up) === 'kitchen'; out.floorNo = at(...low) === null; card._cvTap = 0; await wait(620);
+      name.click(); out.nameNo = card._sel === null; card.setConfig({ ...cfg, room_tap: 'room' }); await wait(300); R.querySelector('.lbl[data-room=kitchen]').click(); out.nameYes = card._sel === 'kitchen';
+      card._select(null); card.setConfig(cfg); await wait(300); }
     card._select('bedroom'); out.again = card._sel === 'bedroom' && /Bedroom/.test($('drawer').textContent);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); out.escape = card._sel === null && !$('rpop').classList.contains('open');
     return Object.values(out).every(Boolean) || JSON.stringify(out);

@@ -222,6 +222,7 @@ export class HomePanels {
   _rDrawer() {
     const r = ROOM[this._sel]; if (!r) return '';
     if (this._naming === r.id && this._editing) return this._rRename(r);
+    const grouped = this._config?.area_devices === true, dev = grouped && this._devNames(r);
     const t = r.temp ? this.n(r.temp) : null, h = r.hum ? this.n(r.hum) : null;
     const lights = (r.lights || []).filter(l => this.s(l)).map(l => {
       const st = this.s(l); const on = st.state === 'on';
@@ -231,7 +232,7 @@ export class HomePanels {
       const pct = st.attributes.brightness ? Math.max(1, Math.round(st.attributes.brightness / 2.55)) : 100;
       const fx = r.lightFx?.[l];
       const icon = fx === 'strip' ? 'mdi:led-strip-variant' : fx === 'tv' ? 'mdi:television-ambient-light' : fx === 'spots' ? 'mdi:light-recessed' : fx === 'pendant' ? (on ? 'mdi:ceiling-light-multiple' : 'mdi:ceiling-light-multiple-outline') : on ? 'mdi:ceiling-light' : 'mdi:ceiling-light-outline';
-      const lname = r.lightNames?.[l] || tc((st.attributes.friendly_name || l).replace(/^Shelly\s*/i, ''));
+      const lname = (grouped && dev.short(l)) || r.lightNames?.[l] || tc((st.attributes.friendly_name || l).replace(/^Shelly\s*/i, ''));
       // a dimmable light that is on: its % shows once, on the row (the slider under it moves that number)
       const slid = !simple && dim && on;
       // the row, its icon, % and slider take the bulb's real colour
@@ -303,7 +304,7 @@ export class HomePanels {
     };
     // each section's rows ([entity id, html]) in the room's order (Reorder in edit mode: `order`); Reorder shows each row
     // with ▲ ▼ and keeps the ids it shows, section by section, for the buttons (ordmv in card.js)
-    const O = this._pendOrder?.[r.id] || r.order || [], ordering = this._ordering === r.id && this._editing;
+    const O = this._pendOrder?.[r.id] || r.order || [], ordering = !grouped && this._ordering === r.id && this._editing;
     const sorted = pairs => (O.length ? pairs.map((p, i) => [p, p[0] ? O.indexOf(p[0]) : -1, i]).sort((a, b) => (a[1] < 0) - (b[1] < 0) || a[1] - b[1] || a[2] - b[2]).map(x => x[0]) : pairs);
     if (ordering) this._ordSecs = {};
     if (ordering) this._apOrd = Object.fromEntries(apList.map(a => [a.main, a]));
@@ -318,27 +319,19 @@ export class HomePanels {
       const ids = list.map(p => p[0]).filter(Boolean); if (!ids.length) return ''; this._ordSecs[key] = ids;
       return `<div class="dsec">${tr(title)}</div>${ids.map((id, i) => ordRow(id, i, ids.length, key)).join('')}`;
     };
-    // `area_devices`: what else its Home Assistant area has, a group for each device
-    const inArea = [], had = new Set([...shown, ...inFurn, ...(r.entities || []).map(e => e.id), ...apList.flatMap(a => a.ids || [])]);
-    if (r.areaIds) {
-      const H = this._hass, groups = new Map();
-      for (const id of r.areaIds) if (!had.has(id) && this.s(id)) { const d = H.entities?.[id]?.device_id || id; (groups.get(d) || groups.set(d, []).get(d)).push(id); }
-      const list = [...groups].map(([d, ids]) => ({ d, ids, name: H.devices?.[d]?.name_by_user || H.devices?.[d]?.name || '' })).sort((a, b) => (a.name || this.s(a.ids[0]).attributes.friendly_name || a.d).localeCompare(b.name || this.s(b.ids[0]).attributes.friendly_name || b.d, uiLang()));
-      for (const { d, ids, name } of list) {
-        const nm = id => { const n = r.names?.[id] || this.s(id).attributes.friendly_name || id; return name && ids.length > 1 && n.toLowerCase().startsWith(name.toLowerCase() + ' ') ? tc(n.slice(name.length + 1)) : n; };
-        const rows = ids.map(id => this._entRow(id, { name: nm(id) }));
-        inArea.push([null, ids.length > 1 ? `<div class="fgrp"><div class="fhd">${ic('mdi:devices')}<span>${esc(name || nm(ids[0]))}</span></div>${fold('g' + d, rows)}</div>` : rows[0]]);
-      }
-    }
-    const empty = !inArea.length && !lights.length && !motion.length && !ac && !extra.length && !devs.length && t == null && !entry.length && !plugs.length && !pieces.length && !other.length && !sensors.length && !aps.length;
-    return `<div class="dh">${ic(r.icon)}<h3>${esc(r.name)}</h3>${this._hass?.user?.is_admin && this._editing ? `<button class="ibtn edit-only ${ordering ? 'on' : ''}" data-act="reorder" title="${tr(ordering ? 'Save the order' : 'Reorder')}" aria-label="${tr(ordering ? 'Save the order' : 'Reorder')}">${ic(ordering ? 'mdi:check' : 'mdi:swap-vertical')}</button>` : ''}${this._hass?.user?.is_admin && this._editing && !ordering && this._roomRnIds(r).length ? `<button class="ibtn edit-only" data-act="names" title="${tr('Rename devices')}" aria-label="${tr('Rename devices')}">${ic('mdi:pencil-outline')}</button>` : ''}<button class="ibtn" data-act="close">${ic('mdi:close')}</button></div>
+    // `area_devices`: everything in the room and its Home Assistant area by device, each one a block that folds
+    const byDev = grouped ? this._devBlocks(r, { rich: new Map([...lights, ...(ac ? [[r.climate, ac]] : []), ...aps.filter(p => !(r.areaIds || []).some(id => id !== p[0] && dev.of(id) && dev.of(id) === dev.of(p[0])))]),
+      ids: [...(r.areaIds || []), ...shown, ...pieces.flatMap(f => f.entities), ...(r.entities || []).map(e => e.id), ...apList.flatMap(a => [a.main, ...(a.ids || [])])].filter(id => id && id !== r.temp && id !== r.hum || (r.areaIds || []).includes(id)),
+      opt: id => { const f = pieces.find(f => f.type === 'car' && f.entities[0] === id), e = (r.entities || []).find(e => e.id === id); return { ...(e?.icon ? { icon: e.icon } : {}), ...(f ? carVal(f, id) : {}) }; }, dev }) : '';
+    const empty = !byDev && !lights.length && !motion.length && !ac && !extra.length && !devs.length && t == null && !entry.length && !plugs.length && !pieces.length && !other.length && !sensors.length && !aps.length;
+    return `<div class="dh">${ic(r.icon)}<h3>${esc(r.name)}</h3>${this._hass?.user?.is_admin && this._editing && !grouped ? `<button class="ibtn edit-only ${ordering ? 'on' : ''}" data-act="reorder" title="${tr(ordering ? 'Save the order' : 'Reorder')}" aria-label="${tr(ordering ? 'Save the order' : 'Reorder')}">${ic(ordering ? 'mdi:check' : 'mdi:swap-vertical')}</button>` : ''}${this._hass?.user?.is_admin && this._editing && !ordering && this._roomRnIds(r).length ? `<button class="ibtn edit-only" data-act="names" title="${tr('Rename devices')}" aria-label="${tr('Rename devices')}">${ic('mdi:pencil-outline')}</button>` : ''}<button class="ibtn" data-act="close">${ic('mdi:close')}</button></div>
       ${ordering ? `<div class="ordhint">${ic("mdi:information-outline")}<span>${tr('Drag rows by their grip or use the arrows, then tap ✓ to save the order.')}</span></div>` : ''}
       ${focus && !ordering ? piece(focus, focus.entities, 'focus') : ''}
       ${!ordering && (t != null || h != null) ? `<div class="dstats">
         ${t != null ? `<div data-act="more" data-id="${r.temp}"><b style="color:${rgb(tempRGB(t))}">${t.toFixed(1)}°</b><span>${tr('Temperature')}</span></div>` : ''}
         ${h != null ? `<div data-act="more" data-id="${r.hum}"><b class="blue">${Math.round(h)}%</b><span>${tr('Humidity')}</span></div>` : ''}
       </div>` : ''}
-      ${ordering ? '' : ac}
+      ${grouped ? byDev : `${ordering ? '' : ac}
       ${!ordering && lights.length > 1 && this._allLightsOn(r) ? this._allLightsHead(r) + fold('l', sorted(lights).map(p => p[1])) : sec('Lights', 'l', lights)}
       ${sec(r.locks?.length ? tr("Entrance") : tr("Doors"), 'd', entry)}
       ${sec('Appliances', 'a', aps)}
@@ -346,12 +339,42 @@ export class HomePanels {
       ${sec('Furniture', 'f', furn)}
       ${sec('Devices', 'v', devs)}
       ${sec('Sensors', 's', [...motion, ...extra, ...sensors])}
-      ${sec('Other', 'o', other)}
-      ${sec('Also in this area', 'x', inArea)}
+      ${sec('Other', 'o', other)}`}
       ${r.noArea && this._hass?.user?.is_admin && !ordering ? `<div class="empty">${ic('mdi:information-outline')} ${esc(tr('Home Assistant has no area called “{0}”, so its devices can’t be listed here.', r.noArea))}</div>` : ''}
       ${empty && !r.noArea && !ordering ? `<div class="empty">${ic('mdi:information-outline')} ${tr('No devices mapped to this room yet. Link it to an area, or add entities in the card editor (Rooms → Devices).')}</div>` : ''}
       ${this._solo && !ordering ? `<div class="sver">Sweet Home · v${VERSION}</div>` : ''}`;
   }
+
+  // the devices of a room (`area_devices`): an entity's device, its name, and the entity's own name without the device's
+  _devNames(r) {
+    const H = this._hass, of = id => H.entities?.[id]?.device_id || null, name = d => H.devices?.[d]?.name_by_user || H.devices?.[d]?.name || '';
+    const OWN = { switch: 'Switch', fan: 'Fan', lock: 'Lock', climate: 'Thermostat', button: 'Button' }; // the one that carries the device's name
+    const short = id => {
+      const full = String(r.names?.[id] || this.s(id)?.attributes.friendly_name || id), n = name(of(id)); if (r.names?.[id] || !n) return full;
+      if (full.toLowerCase() === n.toLowerCase()) { const k = OWN[id.split('.')[0]]; return k ? tr(k) : full; }
+      const rest = full.toLowerCase().startsWith(n.toLowerCase() + ' ') ? full.slice(n.length + 1).trim() : full; return rest.charAt(0).toUpperCase() + rest.slice(1);
+    };
+    return { of, name, short };
+  }
+  // a block for each device: its name (tap: folds it, remembered on this device), then its switches and other controls, then its
+  // sensors. `rich`: rows with more than a tap (a light's sliders, a thermostat's buttons). Folded, it shows its first values.
+  _devBlocks(r, { ids, rich, opt, dev }) {
+    const CTRL = ['light', 'switch', 'climate', 'media_player', 'cover', 'valve', 'fan', 'lock', 'humidifier', 'water_heater', 'vacuum', 'camera', 'siren', 'input_boolean', 'scene', 'script', 'button', 'input_button', 'select', 'number'];
+    const rank = id => { const d = id.split('.')[0], k = CTRL.indexOf(d), c = this.s(id).attributes.device_class; return k >= 0 ? k : d === 'binary_sensor' ? 40 : 50 + (['power', 'energy', 'temperature', 'humidity'].indexOf(c) + 1 || 9); };
+    const groups = new Map(); for (const id of new Set(ids)) if (this.s(id)) { const d = dev.of(id) || ''; (groups.get(d) || groups.set(d, []).get(d)).push(id); }
+    if (!groups.size) return '';
+    const list = [...groups].map(([d, l]) => ({ d, key: `${r.id}|${d}`, name: d ? dev.name(d) || dev.short(l[0]) : tr('No device'), l: l.sort((a, b) => rank(a) - rank(b) || dev.short(a).localeCompare(dev.short(b), uiLang())) }))
+      .sort((a, b) => !a.d - !b.d || a.name.localeCompare(b.name, uiLang()));
+    const folded = this._devFolds(), all = list.every(g => folded.has(g.key)), val = html => /<b(?:\s[^>]*)?>((?:(?!<\/b>).)*)<\/b>(?!.*<\/b>)/s.exec(html)?.[1].replace(/<[^>]*>/g, '');
+    return (list.length > 1 ? `<div class="dvall"><button data-act="devfoldall" data-on="${all ? 0 : 1}" data-keys="${esc(JSON.stringify(list.map(g => g.key)))}">${ic(all ? 'mdi:chevron-down' : 'mdi:chevron-up')}${tr(all ? 'Expand all' : 'Collapse all')}</button></div>` : '')
+      + list.map(g => {
+        const shut = folded.has(g.key), plain = id => this._entRow(id, { name: dev.short(id), ...opt(id) }), icon = this.s(g.l[0]);
+        const live = g.l.some(id => !/^(binary_)?sensor\./.test(id) && (this.on(id) || (id.startsWith('climate.') && this.climOn(id))));
+        return `<div class="dvb${shut ? ' shut' : ''}${live ? ' dvon' : ''}"><button class="dvh" data-act="devfold" data-k="${esc(g.key)}" aria-expanded="${!shut}">${ic(g.d ? icon.attributes.icon || domIcon(g.l[0].split('.')[0], icon.state, icon.attributes) : 'mdi:shape-outline')}<span>${esc(g.name)}</span>${shut ? `<b>${g.l.slice(0, 2).map(id => val(plain(id))).filter(Boolean).join(' · ')}</b>` : ''}${ic('mdi:chevron-down', 'dvc')}</button>${shut ? '' : `<div class="dvl">${g.l.map(id => rich.get(id) || plain(id)).join('')}</div>`}</div>`;
+      }).join('');
+  }
+  _devFolds() { if (!this._dvF) { let l = []; try { l = JSON.parse(localStorage.getItem('sweet-home-devfold') || '[]'); } catch (e) { /* storage blocked */ } this._dvF = new Set(Array.isArray(l) ? l : []); } return this._dvF; }
+  _devFold(keys, on) { const F = this._devFolds(); for (const k of keys) if (on ?? !F.has(k)) F.add(k); else F.delete(k); try { localStorage.setItem('sweet-home-devfold', JSON.stringify([...F])); } catch (e) { /* storage blocked */ } this._rerender('drawer'); }
 
   // The All on / All off switch is an option (`lights_switch: true`); a room can hide it (its own `lights_switch: false`, or
   // its id in `lights_switch_hide` for a room found from an area). While the dashboard is edited, an admin sees it in every

@@ -1157,12 +1157,15 @@ export class SweetHomeCard extends HTMLElement {
       case 'room':
         // the click that follows a tap on the 3D canvas can land on the bubble that tap just made visible: ignore it
         if (performance.now() - (this._cvTap || 0) < 600) break;
+        { const b = this._ballOnly() && e.clientX ? this._three?.ballAt?.(e.clientX, e.clientY, 12) : null; if (b) { this._select(b); break; } if (this._ballOnly(t.dataset.room)) break; } // its name doesn't open it, a ball under the name does
         this._select(t.dataset.room === this._sel ? null : t.dataset.room); break;
       case 'close': this._select(null); break;
       case 'roomclose': if (e.target !== t || (this._cvTap && performance.now() - this._cvTap < 600)) return; /* the click of the very tap that opened it lands here */ this._select(null); break; // a tap beside the room pop-up
-      case 'furn': if (performance.now() - (this._cvTap || 0) < 600) break; { const b = e.clientX ? this._three?.ballAt?.(e.clientX, e.clientY, 12) : null; if (b) { this._select(b); break; } } /* a piece's badge right over a room's ball: the ball */ this._selectFurn(Number(t.dataset.idx)); break;
+      case 'furn': if (performance.now() - (this._cvTap || 0) < 600) break; { const b = e.clientX ? this._three?.ballAt?.(e.clientX, e.clientY, 12) : null; if (b) { this._select(b); break; } } /* a piece's badge right over a room's ball: the ball */ if (!this._ballOnly(null, Number(t.dataset.idx))) this._selectFurn(Number(t.dataset.idx)); break;
       case 'run': this.call('homeassistant', 'turn_on', { entity_id: id }); this._toast(tr(id.startsWith('scene.') ? tr("Scene activated") : tr("Script started"))); break;
       case 'press': this.call(id.split('.')[0], 'press', { entity_id: id }); this._toast(tr('Pressed')); break;
+      case 'devfold': this._devFold([t.dataset.k]); break; // a device's block in a room's pop-up (panels/home.js)
+      case 'devfoldall': this._devFold(JSON.parse(t.dataset.keys), t.dataset.on === '1'); break;
       case 'dfold': { const k = t.dataset.k; (this._dOpen ||= new Set()).has(k) ? this._dOpen.delete(k) : this._dOpen.add(k); this._rerender('drawer'); break; }
       case 'hintx': this._hintDone(); break;
       case 'level': this._setLevel(Number(t.dataset.level)); break;
@@ -1505,6 +1508,13 @@ export class SweetHomeCard extends HTMLElement {
     this._camWin = openLive({ stream: f.stream, title: f.name && f.name !== 'Camera' ? f.name : a.friendly_name || id, poster: a.entity_picture ? (h.hassUrl ? h.hassUrl(a.entity_picture) : a.entity_picture) : null, paths: streamPaths(a.client_id, f.stream), sign, close: tr('Close'), icon: '✕',
       failed: tr('This video can’t be opened'), other: () => this.more(id) });
   }
+  // Sweet Home 3D: only a room's ball opens its pop-up (`room_tap: room`: its floor, its name and its pieces do too). With a room
+  // or a piece: does a tap on it do nothing? A piece with a window of its own (a camera, an appliance) and a room with no ball still open.
+  _ballOnly(room, idx) {
+    if (!this.constructor.SOLO || this._config?.room_tap === 'room') return false;
+    if (idx != null) { const f = FURN[idx]; if (!f || (f.type === 'camera' && this.cameraOf(f)) || this._apPiece(f) || !ROOM[f.room]) return false; room = f.room; }
+    return room == null || !!this._three?.hasBall?.(room);
+  }
   _selectFurn(idx) {
     const f = FURN[idx]; if (!f || !f.entities?.length) return;
     // a TV linked to one of the Media card's TVs: the Media tab opens on that TV (the room panel stays for the 3D-only card,
@@ -1524,7 +1534,7 @@ export class SweetHomeCard extends HTMLElement {
     let seen = false; try { seen = localStorage.getItem('sweet-home-hint') === '1'; } catch (e) { /* storage blocked */ }
     const el = this.$('hint'); if (!el || seen || this._config?.hint === false || (MODEL && !MODEL.gltf && !ROOMS.length)) return; // no rooms: nothing to tap yet
     const pieces = FURN.some(f => f.entities?.length);
-    el.innerHTML = `${ic('mdi:gesture-tap')}<span>${tr("Tap a room to see and control what's in it.")}${pieces ? ' ' + tr('Furniture with a dot can be tapped too.') : ''} ${tr('Long press any row for details.')}</span><button class="ibtn" data-act="hintx" aria-label="${tr('Close hint')}">${ic('mdi:close')}</button>`;
+    el.innerHTML = `${ic('mdi:gesture-tap')}<span>${tr(this._ballOnly() ? "Tap a room's ball to see and control what's in it." : "Tap a room to see and control what's in it.")}${pieces && !this._ballOnly() ? ' ' + tr('Furniture with a dot can be tapped too.') : ''} ${tr('Long press any row for details.')}</span><button class="ibtn" data-act="hintx" aria-label="${tr('Close hint')}">${ic('mdi:close')}</button>`;
     el.classList.add('on');
   }
   _hintDone() {
