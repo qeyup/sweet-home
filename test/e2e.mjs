@@ -3741,13 +3741,18 @@ try {
     out.bare = card.hasAttribute('bare'); out.wide = await rows(1100) === 1; out.side = await rows(860) === 1; const ph = await rows(400); out.phone = ph === 2 || ph === 3; const n = await rows(300); out.narrow = n >= 3 && n !== 'out';
     if (!Object.values(out).every(Boolean)) out.got = [await rows(1100), await rows(860), await rows(400), n].join();
     { // the dashboard's edit mode: Home Assistant sets `preview` and puts a row of buttons under the card; the look and the fit stay. In the editor's popup: the look only
-      const home = card.parentNode, next = card.nextSibling, prev = card.preview, hidden = e => getComputedStyle(e).display === 'none', off = () => [R.querySelector('.stage-top .title'), R.getElementById('legend'), R.getElementById('lvls')].every(hidden) && !hidden(R.getElementById('pickrow'));
+      const home = card.parentNode, next = card.nextSibling, prev = card.preview, hidden = e => getComputedStyle(e).display === 'none', off = () => [R.querySelector('.stage-top .title'), R.getElementById('lvls')].every(hidden) && !hidden(R.getElementById('pickrow'));
       const others = [...document.body.children].filter(e => e !== card && e.style.display !== 'none').map(e => [e, e.style.display]); card.style.cssText = '';
       const box = document.createElement('hui-card-options'), bar = document.createElement('div'); box.style.display = 'block'; bar.style.height = '56px'; for (const [e] of others) if (!e.contains(card)) e.style.display = 'none';
       document.body.appendChild(box); box.append(card, bar); card.preview = true; await wait(600);
       out.edit = card.hasAttribute('fill') && off(); out.noScroll = document.scrollingElement.scrollHeight <= innerHeight + 1 && bar.getBoundingClientRect().bottom <= innerHeight + 1; if (!out.noScroll) out.sizes = [document.scrollingElement.scrollHeight, innerHeight, bar.getBoundingClientRect().bottom, card.style.getPropertyValue('--fill-h')].join();
       const pop = document.createElement('hui-card-preview'); document.body.appendChild(pop); pop.append(card); await wait(300); out.popup = !card.hasAttribute('fill') && off();
       home.insertBefore(card, next); box.remove(); pop.remove(); for (const [e, d] of others) e.style.display = d; card.preview = prev; await wait(200); }
+    { // no labels over the rooms; the temperature layer writes the degrees on them
+      const t = card._three, up = () => Object.values(t.lbls).filter(e => getComputedStyle(e).display !== 'none'), go = async m => { R.querySelector(`#modeSeg [data-mode=${m}]`).click(); await wait(700); };
+      await go('lights'); out.noLabels = up().length === 0; await go('climate'); const L = up(), on = Object.values(t.rooms).filter(r => r.temp != null && r.r.level === t.level && !r.r.noLabel).length;
+      out.degrees = L.length === on && on > 0 && L.every(e => getComputedStyle(e.querySelector('b')).display === 'none' && /°$/.test(e.querySelector('.t').textContent)); if (!out.degrees) out.n = [L.length, on].join();
+      await go('none'); out.none = up().length === 0; await go('lights'); }
     card.style.cssText = was; card.setConfig(cfg); await wait(300);
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Sweet Home 3D filling the window: the bar takes one row where it fits, more where it does not', r === true, r); }
@@ -4358,7 +4363,7 @@ try {
       out.up = JSON.stringify(editor._config.card_order) === '{"system":["devlog","alerts","zigbee","zblist","zbmap","lab","devices"]}';
       co().querySelector('[data-co-reset=system]').click(); out.reset = !editor._config.card_order;
       editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 50));
-      for (const x of ['lights', 'climate', 'presence']) editor.querySelector(`[data-chips=view_modes] [data-v="${x}"]`).click();
+      for (const x of ['lights', 'climate', 'presence', 'none']) editor.querySelector(`[data-chips=view_modes] [data-v="${x}"]`).click();
       out.modes = JSON.stringify(editor._config.view_modes) === '["zigbee"]';
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('card editor: Tabs & panels → System → Card order moves cards and resets; Look → Modes on the 3D view', r === true, r); }
@@ -4562,6 +4567,9 @@ try {
       const top = id => R.getElementById(id).getBoundingClientRect().top;
       out.shown = top('devices') <= top('alerts') && top('zbmap') < top('alerts');
       await cfg({}); out.reset = R.getElementById('alerts').style.order === '' && card._mode === 'presence'; // the mode picked stays while it is offered
+      await cfg({}); { const b = m => R.querySelector(`#modeSeg [data-mode=${m}]`), lg = R.getElementById('legend'), shows = () => getComputedStyle(lg).display !== 'none' && lg.innerHTML !== ''; // no layer: no legend and no colours
+        b('climate').click(); out.bar = shows() && !!lg.querySelector('.lg-bar'); b('none').click(); out.off = !shows() && card._three.mode === 'none' && b('none').classList.contains('on'); b('lights').click(); out.on = shows();
+        await cfg({ legend: false }); out.noLegend = !shows(); }
       await cfg({ view_modes: [] }); out.none = R.getElementById('modeSeg').hidden && getComputedStyle(R.getElementById('legend')).display === 'none';
       card._setTab('system'); await wait(200); card._zbOpen(); await wait(300);
       const sh = R.querySelector('#sheet .sheet'); out.wide = sh.classList.contains('wide') && sh.getBoundingClientRect().width > 800;

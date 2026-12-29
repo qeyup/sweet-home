@@ -2177,6 +2177,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         for (const L of R.cl) { const st = c.s(L.id), rc = st?.state === 'on' && st.attributes.rgb_color; L.t = lvlOf(L.id); L.ckT = rc ? 1 : 0; if (rc) L.colT.copy(srgb(rc)); }
       }
       R.temp = r.temp ? c.n(r.temp) : null;
+      if (R.temp == null && r.climate && !r.outdoor) { const x = parseFloat(c.s(r.climate)?.attributes?.current_temperature); if (!isNaN(x)) R.temp = x; } // no thermometer of its own: what its thermostat measures
       const el = this.lbls[id]; const t = R.temp, h = r.hum ? c.n(r.hum) : null;
       const ac = r.climate && c.climOn(r.climate), acm = ac ? acMode(c.s(r.climate)) : '';
       // plugs in use: a charger drawing power → charging; any other plug that is on (and drawing power, when it has a sensor) → its own icon
@@ -2372,6 +2373,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         const zs = this.zbRooms?.[id];
         target = zs === 'off' ? new T.Color(0.95, 0.45, 0.5) : zs === 'weak' ? new T.Color(0.98, 0.8, 0.45) : new T.Color(0.5, 0.55, 0.62);
         emis = new T.Color(zs === 'off' ? 0xf43f5e : 0xfbbf24); ei = zs ? 0.25 : 0;
+      } else if (this.mode === 'none') { target = new T.Color(1, 1, 1); emis = warm; // no layer: the floors as they are
       } else if (this.mode === 'presence') {
         target = R.motion ? new T.Color(0.4, 0.95, 0.85) : new T.Color(0.5, 0.55, 0.62); emis = new T.Color(0x14b8a6); ei = R.motion ? 0.35 + 0.2 * Math.sin(tt * 4) : 0;
       } else {
@@ -2386,7 +2388,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       mv += Math.abs(R.col.r - target.r) + Math.abs(R.col.g - target.g) + Math.abs(R.col.b - target.b);
       R.col.lerp(target, Math.min(1, dt * 5));
       for (const m of R.mats) { m.color.copy(R.col); m.emissive.copy(emis).multiplyScalar(ei + R.hl * 0.12); }
-      const lightsMode = this.mode === 'lights' ? 1 : 0.55;
+      const lightsMode = this.mode === 'lights' ? 1 : this.mode === 'none' ? 0 : 0.55;
       R.pl.intensity = R.lit * 9 * lightsMode;
       R.lamp.material.emissive.copy(lampWarm).lerp(R.tint, R.tk); R.halo.material.color.copy(R.lamp.material.emissive); R.pl.color.copy(warm).lerp(R.tint, R.tk);
       R.lamp.material.emissiveIntensity = R.lit * 1.1;
@@ -2441,7 +2443,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         R.tv.pl.intensity = R.tvL * 9 * lightsMode;
       }
       R.outline.material.opacity = R.hl * (0.6 + 0.4 * Math.sin(tt * 3));
-      const showRing = R.motion && (this.mode !== 'lights' || true);
+      const showRing = R.motion && this.mode !== 'none';
       const ph = (tt * 0.8) % 1;
       R.ring.material.opacity = showRing ? (1 - ph) * 0.8 : 0;
       R.ring.scale.setScalar(showRing ? 1 + ph * 2.5 : 1);
@@ -2498,7 +2500,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const d = L.t - L.m.material.emissiveIntensity / 1.6; mv += Math.abs(d);
       L.m.material.emissiveIntensity += d * 1.6 * Math.min(1, dt * 5);
       L.m.material.emissive.lerp(L.col, Math.min(1, dt * 5)); L.glow.material.color.copy(L.m.material.emissive);
-      L.glow.material.opacity = (L.m.material.emissiveIntensity / 1.6) * 0.32 * (this.mode === 'lights' ? 1 : 0.55);
+      L.glow.material.opacity = (L.m.material.emissiveIntensity / 1.6) * 0.32 * (this.mode === 'lights' ? 1 : this.mode === 'none' ? 0 : 0.55);
     }
     for (const F of this.fans || []) { if (F.sp) { F.g.rotation.y -= dt * F.sp * 6; anim = true; } }
     for (const W of this.washers || []) { W.sp += ((W.on ? 5 : 0) - W.sp) * Math.min(1, dt * 1.5); if (W.sp > 0.01) { W.drum.rotation.z -= dt * W.sp; anim = true; } }
@@ -2578,13 +2580,15 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     this.renderer.render(this.scene, this.cam);
     // labels
     const W = this.vp.clientWidth, H = this.vp.clientHeight; const v = new T.Vector3();
+    const plain = !!this.card?._noLabels?.(); this.lblLayer.classList.toggle('plain', plain); // no labels over the rooms: only the degrees, written on them, in the temperature layer
     for (const id in this.rooms) {
       const R = this.rooms[id]; const el = this.lbls[id];
-      v.set(R.cx, R.r.labelY ?? 1.75, R.cz).project(this.cam);
+      if (plain && (this.mode !== 'climate' || R.temp == null)) { el.style.display = 'none'; continue; }
+      v.set(R.cx, plain ? (R.r.elev || 0) + 0.1 : R.r.labelY ?? 1.75, R.cz).project(this.cam);
       if (v.z > 1 || R.r.level !== this.level || (R.r.noLabel && this.sel !== id)) { el.style.display = 'none'; continue; } // `label: false`: only while selected
       el.style.display = '';
       const lx = (v.x + 1) / 2 * W, ly = (1 - v.y) / 2 * H; el._x = lx; el._y = ly;
-      el.style.transform = `translate(-50%,-100%) translate(${lx.toFixed(1)}px,${ly.toFixed(1)}px)`;
+      el.style.transform = `translate(-50%,${plain ? -50 : -100}%) translate(${lx.toFixed(1)}px,${ly.toFixed(1)}px)`;
     }
     if (this.card?._config?.label_fade !== true) { // `label_fade` off (the default): every label as it is
       if (this._lblDim) { this._lblDim = false; for (const id in this.lbls) this.lbls[id].classList.remove('dim'); }

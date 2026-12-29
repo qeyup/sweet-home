@@ -23,7 +23,8 @@ import { appliancesIn, pieceLinks, rootOf, CLOSED, PIECE_KINDS, keyOf } from './
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
 // the modes of the 3D view, in their usual order (`view_modes` picks which show and the first is the one it opens on)
-export const VIEW_MODES = ['lights', 'climate', 'presence', 'zigbee'];
+// `none`: the house as it is, with no colours over it
+export const VIEW_MODES = ['lights', 'climate', 'presence', 'zigbee', 'none'];
 // the chips at the top of the card (`header_chips` picks which show)
 export const HEADER_CHIPS = ['weather', 'alarm', 'doors', 'locks', 'lights', 'temperature', 'power', 'people'];
 // on phones, a room with no temperature shows its label only while one of these is on (`phone_badges`; `always`: every room).

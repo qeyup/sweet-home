@@ -1036,7 +1036,7 @@ test('several instances: Sonarr / Radarr / qBittorrent per config entry, every P
 
 test('view_modes and card_order: the 3D view\'s modes (all by default, unknown ones left out) and each tab\'s card order', () => {
   const M = c => buildModel(c, hass);
-  assert.deepEqual(M({}).viewModes, ['lights', 'climate', 'presence', 'zigbee']);
+  assert.deepEqual(M({}).viewModes, ['lights', 'climate', 'presence', 'zigbee', 'none']);
   assert.deepEqual(M({ view_modes: ['zigbee', 'nope', 'climate'] }).viewModes, ['zigbee', 'climate']);
   assert.deepEqual(M({ view_modes: 'presence' }).viewModes, ['presence']);
   assert.deepEqual(M({ view_modes: [] }).viewModes, []);

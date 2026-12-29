@@ -767,6 +767,7 @@ export default {
   'Simple': 'Semplice', 'Wooden': 'In legno', 'Office chair': 'Sedia da ufficio', 'Custom piece': 'Pezzo personalizzato',
   'Only this room': 'Solo questa stanza',
   'Move left': 'Sposta a sinistra', 'Move right': 'Sposta a destra',
+  'No layer': 'Nessun livello',
   'Collapse all': 'Comprimi tutto',
   'Expand all': 'Espandi tutto',
   'No device': 'Senza dispositivo',

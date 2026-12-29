@@ -74,7 +74,7 @@ More in [Styling](styling.md).
 
 | Option | Description |
 |---|---|
-| `view_modes` | The 3D view's mode buttons, any of `lights`, `climate`, `presence`, `zigbee` (default: all; Zigbee shows only with Zigbee devices in rooms). It opens on the first one; with only one, no buttons. Card editor: Look & access → Modes on the 3D view |
+| `view_modes` | The 3D view's mode buttons, any of `lights`, `climate`, `presence`, `zigbee`, `none` (default: all; Zigbee shows only with Zigbee devices in rooms). `none` shows the house with no colours over it and no legend. It opens on the first one; with only one, no buttons. Card editor: Look & access → Modes on the 3D view |
 | `default_view` | where the 3D view starts, per kind of device: `{phone: top, tablet: top, pc: 3d}` (`top` = floor plan from above, `3d` = angled view; not set: 3D on a computer, the floor plan on phones and tablets) |
 | `default_floor` | the floor shown first, per kind of device: `{phone: 0, tablet: 1, pc: 0}` (the floor's level; not set: the ground floor) |
 | `my_view` | **My view**, per kind of device: `{phone: {view: 3d, floor: 0, angle: {…}}, …}`. Saved from the card (see [My view](#my-view)), not typed; Look → Start on shows it as *My view*, and picking another choice there forgets it |
@@ -106,7 +106,8 @@ tablets, computers: `my_view`). **Back to automatic** in the same sheet forgets 
 | `fill_screen` | Sweet Home 3D only: makes the card exactly as high as the window (under Home Assistant's own bar), on phones and computers, so the page does not scroll. On by itself in a view of the type Panel (`false`: use `height`); `true` turns it on elsewhere |
 | `show_title` | Sweet Home 3D only: a card that fills the window shows no title, so its buttons fit in one row; `true` shows it |
 | `area_devices` | `true`: a room's pop-up lists every device of its Home Assistant area by name, each one a block that folds with its switches, sensors and the rest inside. A room with no `area` belongs to the area with its name; a room's `area` can be an area's ID, its name, or a list of names to try (`area: false`: none) |
-| `legend` | Sweet Home 3D with `floor_menu` only: the 3D view's legend (lights on / off, the temperature scale) in its bottom corner is left out; `true` shows it. |
+| `room_labels` | The labels with each room's name over the 3D view: `true` / `false`. Default: shown, but left out in Sweet Home 3D with `floor_menu`. Without them the temperature layer writes each room's degrees on it. |
+| `legend` | `false` leaves out the 3D view's legend (lights on / off, the temperature scale) in its bottom corner. |
 | `room_tap` | Sweet Home 3D only: what opens a room's pop-up. `ball` (the default): only the ball that hangs in the room; its floor, its name and its pieces do nothing, except the ones with a window of their own (a camera, an appliance) and those of a room with no ball. `room`: all of them. |
 | `floor_menu` | Sweet Home 3D only: two lists above the 3D view: the floor, and its rooms. In a card that fills the window they share one row with the buttons where all of it fits (a phone on its side, a computer), and go on to more rows where it doesn't. Picking a room frames it as large as the window allows (`true`); `false`: the floor buttons on the 3D view instead. With the two lists, two arrows in the 3D view's top corner go one floor up or down, and the zoom buttons (`move_buttons`) are in the corner of the 3D view. On in a card that fills the window |
 | `move_buttons` | Buttons above the 3D view that choose what dragging does (turn or move the house), and zoom. On in the Sweet Home 3D card (`false` hides them), off in the full card (`true` shows them) |

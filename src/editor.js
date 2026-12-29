@@ -3801,7 +3801,7 @@ class SweetHomeCardEditor extends HTMLElement {
       // an open door pulses red (off: open doors only show open)
       { name: 'door_flash', selector: { boolean: {} } },
       // the 3D view's mode buttons; it opens on the first one of them
-      { name: 'view_modes', help: 'It opens on the first one; with only one, there are no buttons.', chips: [['lights', 'Lights'], ['climate', 'Climate'], ['presence', 'Presence'], ['zigbee', 'Zigbee']] },
+      { name: 'view_modes', help: 'It opens on the first one; with only one, there are no buttons.', chips: [['lights', 'Lights'], ['climate', 'Climate'], ['presence', 'Presence'], ['zigbee', 'Zigbee'], ['none', 'No layer']] },
       ...(this.solo ? [] : [{ name: 'header_chips', help: 'Alarm, doors and locks also hide with Security, temperature with Climate, power with Energy.', chips: [['weather', 'Weather'], ['alarm', 'Alarm (while armed)'], ['doors', 'Doors'], ['locks', 'Unlocked locks'], ['lights', 'Lights on'], ['temperature', 'Inside temperature'], ['power', 'Power now'], ['people', 'People']] }]),
       // phones: what keeps the label of a room with no temperature on the 3D view
       { name: 'phone_badges', help: 'A room with a temperature, or the one selected, always shows its label.', chips: [['lights', 'Lights on'], ['motion', 'Motion'], ['climate', 'AC on'], ['doors', 'Door open'], ['unlocked', 'Lock unlocked'], ['charging', 'Phone charging'], ['plugs', 'Plug in use'], ['locked', 'All locks locked'], ['always', 'Always (every room)']] },

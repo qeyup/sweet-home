@@ -123,6 +123,8 @@ export class SweetHomeCard extends HTMLElement {
     const ed = window.__sweetHomeEditor;
     return ed?.isConnected && this.isConnected && this._inDialog(ed) && this._inDialog(this) ? ed.onlyRoom ?? null : null;
   }
+  // `room_labels`: the labels with each room's name over the 3D view (left out by default with `floor_menu`, whose list names the rooms)
+  _noLabels() { const v = this._config?.room_labels; return v === false || (v !== true && this._solo && this.hasAttribute('flmenu')); }
   _houseKey() { return `${this._houseJSON}|${this._only ?? ''}`; } // what its 3D view was built from
   // the card editor just changed a card on a tab (Tabs & panels): its preview opens that tab (after a build, or once the
   // new preview is in the popup)
@@ -411,11 +413,11 @@ export class SweetHomeCard extends HTMLElement {
     const cmods = [...this.shadowRoot.children].filter(el => el.localName === 'card-mod').map(el => [el, el === this.shadowRoot.firstElementChild]);
     // the 3D view's mode buttons (Look → Modes on the 3D view; Zigbee only with Zigbee devices in rooms): it opens on the
     // first one, keeps the one picked while it is still offered; with one mode or none, no buttons
-    const MI = { lights: ['mdi:lightbulb-group', 'Lights'], climate: ['mdi:thermometer', 'Climate'], presence: ['mdi:motion-sensor', 'Presence'], zigbee: ['mdi:zigbee', 'Zigbee'] };
+    const MI = { lights: ['mdi:lightbulb-group', 'Lights'], climate: ['mdi:thermometer', 'Climate'], presence: ['mdi:motion-sensor', 'Presence'], zigbee: ['mdi:zigbee', 'Zigbee'], none: ['mdi:layers-off-outline', 'No layer'] };
     const VM = MODEL.viewModes.filter(m => m !== 'zigbee' || this._zb3d?.());
     if (!VM.includes(this._mode)) this._mode = VM[0] || 'lights';
     this._noModes = !VM.length; // no mode picked: the view stays as Lights, with no legend
-    const modeBar = `<div class="seg" id="modeSeg"${VM.length < 2 ? ' hidden' : ''}>${VM.map(m => `<button data-act="mode" data-mode="${m}"${m === this._mode ? ' class="on"' : ''}>${ic(MI[m][0])}<span>${tr(MI[m][1])}</span></button>`).join('')}</div>`;
+    const modeBar = `<div class="seg" id="modeSeg"${VM.length < 2 ? ' hidden' : ''}>${VM.map(m => `<button data-act="mode" data-mode="${m}" title="${esc(tr(MI[m][1]))}" aria-label="${esc(tr(MI[m][1]))}"${m === this._mode ? ' class="on"' : ''}>${ic(MI[m][0])}<span>${tr(MI[m][1])}</span></button>`).join('')}</div>`;
     this.shadowRoot.innerHTML = `<style id="hacss"></style><style>${CSS}</style><style id="hacm"></style><style id="xcss"></style><i id="haprobe" hidden></i>
     ${this._solo ? '<ha-card class="sh-card">' : ''}<div class="app${this._solo ? ' solo' : ''}" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}">
       <div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div><div class="xsnow" aria-hidden="true"></div>
@@ -1565,8 +1567,8 @@ export class SweetHomeCard extends HTMLElement {
   }
   _renderLegend() {
     const el = this.$('legend'); if (!el) return;
-    el.classList.toggle('keep', this._config?.legend === true); // with `floor_menu` it is left out (styles.js), unless asked for
-    el.hidden = !!this._noModes; if (this._noModes) { el.innerHTML = ''; return; } // no mode picked (Look → Modes on the 3D view): no legend
+    el.hidden = !!this._noModes || this._mode === 'none' || this._config?.legend === false; // no mode picked (Look → Modes on the 3D view), or no layer: no legend
+    if (el.hidden) { el.innerHTML = ''; return; }
     if (this._mode === 'climate') el.innerHTML = `<div class="lg-bar"></div><div class="lg-lbl"><span>16°</span><span>22°</span><span>29°</span></div>`;
     else if (this._mode === 'zigbee') { const Z = this._zb3d?.(); el.innerHTML = `<span class="dot green"></span> ${tr('Online')} <span class="dot amber"></span> ${tr('Weak')} <span class="dot rose"></span> ${tr('Offline')}${Z?.missing ? ` · ${esc(tr('{0} without a room', Z.missing))}` : ''}`; }
     else if (this._mode === 'presence') el.innerHTML = `<span class="dot pulse teal"></span> ${tr('occupied')} <span class="dot gray"></span> ${tr('empty')}`;

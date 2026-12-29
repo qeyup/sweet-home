@@ -13,7 +13,9 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - Sweet Home 3D filling the window: the buttons and the floor and room lists are in one row where they fit, and in as many rows as they need where they don't.
 - Furniture: `chair` has a `style` (`wood`, `office`); `group` makes one piece out of several simple shapes, so it is one piece in the editor too.
 - Editor: a room linked to its area by name (or a list of names) is read as the card reads it, not reported as linked to an area that no longer exists. With `area_devices`, two rooms sharing an area is no warning.
-- Sweet Home 3D with `floor_menu`: no legend on the 3D view (`legend: true` shows it).
+- Sweet Home 3D with `floor_menu`: no labels over the rooms; the temperature layer writes each room's degrees on it (`room_labels: true` brings the labels back).
+- Temperature layer: a room with no thermometer of its own shows what its thermostat measures.
+- 3D view: a No layer button (`none` in `view_modes`) shows the house with no colours over it and no legend; `legend: false` leaves the legend out in every mode.
 - Sweet Home 3D with `floor_menu`: arrows in the 3D view's top corner go one floor up or down.
 - Sweet Home 3D: only a room's ball opens its pop-up (`room_tap: room` for the whole room, as before).
 - Sweet Home 3D on a phone: a tap on a room no longer opens its pop-up and closes it at once.

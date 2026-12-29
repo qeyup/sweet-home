@@ -683,6 +683,8 @@ main{scroll-margin-top:84px}
 .lbl.sel{background:rgba(45,212,191,.25);border-color:var(--teal)}
 .lbl:not(.dim){z-index:1}.lbl.dim{opacity:.18}.lbl.dim:hover{opacity:1;z-index:2}
 .lbl.nodata{opacity:.75;font-size:10.5px}
+.labels.plain .lbl{padding:0;border:0;background:none;box-shadow:none;pointer-events:none;opacity:1}.labels.plain .lbl::after,.labels.plain .lbl>:not(.t){display:none}
+.labels.plain .lbl .t{color:#fff!important;font-size:18px;line-height:1.1;text-shadow:0 0 3px #000,0 1px 4px #000,0 0 10px rgba(0,0,0,.7)}
 .legend{position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;background:rgba(var(--s1),.65);font-size:11px;color:var(--mu);pointer-events:none}
 .lg-bar{width:120px;height:6px;border-radius:3px;background:linear-gradient(90deg,#3b82f6,#22d3ee,#34d399,#fbbf24,#f43f5e)}
 .legend:has(.lg-bar){flex-direction:column;align-items:stretch;gap:3px}.lg-lbl{display:flex;justify-content:space-between;font-size:10px}
@@ -1142,11 +1144,10 @@ ha-icon.pulse{animation:none;color:var(--teal)}
   :host([solo][bare]) .stage-top .tools .ibtn,:host([solo][bare]) .stage-top .seg button{flex-basis:42px}
 }
 @container app (max-width:999px){:host([solo][bare]) #modeSeg button span{display:none}}
-@container app (min-width:1000px){:host([solo][bare]) #modeSeg button{padding:0 12px}}
+@container app (min-width:1000px){:host([solo][bare]) #modeSeg button{padding:0 12px;white-space:nowrap}}
 :host([solo][flmenu]) .lvls,:host([solo]:not([flmenu])) .pickrow,.pickrow[hidden]{display:none!important} /* the floors are in the second row */
 :host([solo][flmenu]) .navb [data-nav=in],:host([solo][flmenu]) .navb [data-nav=out],:host([solo]:not([flmenu])) .zoomb,.viewport:has(.drawer.open) .zoomb{display:none!important} /* zoom: in the 3D view's corner, where the floor buttons were */
 .zoomb{position:absolute;inset-inline-end:12px;bottom:12px;display:flex;flex-direction:column;gap:4px;padding:4px;border-radius:14px;background:rgba(var(--s1),.72);border:1px solid rgba(var(--ink),.1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:1}
-:host([solo][flmenu]) .legend:not(.keep){display:none}
 .zoomb.floorb{top:12px;bottom:auto}.zoomb[hidden]{display:none}.zoomb [aria-disabled=true]{opacity:.35;cursor:default}
 .zoomb button{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;color:var(--tx);touch-action:manipulation}.zoomb button:active{background:rgba(var(--ink),.12)}.zoomb ha-icon{--mdc-icon-size:22px}
 .pickrow{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%;min-width:0}

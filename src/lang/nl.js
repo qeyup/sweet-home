@@ -767,6 +767,7 @@ export default {
   'Simple': 'Eenvoudig', 'Wooden': 'Van hout', 'Office chair': 'Bureaustoel', 'Custom piece': 'Eigen meubel',
   'Only this room': 'Alleen deze kamer',
   'Move left': 'Naar links', 'Move right': 'Naar rechts',
+  'No layer': 'Geen laag',
   'Collapse all': 'Alles inklappen',
   'Expand all': 'Alles uitklappen',
   'No device': 'Zonder apparaat',
