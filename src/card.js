@@ -447,6 +447,7 @@ export class SweetHomeCard extends HTMLElement {
             <div class="legend" id="legend"></div>
             <div class="hint" id="hint" role="note"></div>
             <div class="lvls" id="lvls" role="tablist" aria-label="${tr('Floors')}"></div>
+            ${this._solo ? '<div class="zoomb floorb" id="floorb" hidden></div>' : ''}
             ${this._solo && this._config?.move_buttons !== false ? `<div class="zoomb"><button data-act="nav" data-nav="in" title="${tr('Zoom in')}" aria-label="${tr('Zoom in')}">${ic('mdi:plus')}</button><button data-act="nav" data-nav="out" title="${tr('Zoom out')}" aria-label="${tr('Zoom out')}">${ic('mdi:minus')}</button></div>` : ''}
             <div class="loading" id="loading"><div class="spinner"></div><span>${tr('Building your home…')}</span></div>
             ${!this._solo && this._config?.room_backdrop !== false ? '<div class="rback" id="rback" data-act="roomclose"></div>' : ''}
@@ -1168,6 +1169,10 @@ export class SweetHomeCard extends HTMLElement {
       case 'devfoldall': this._devFold(JSON.parse(t.dataset.keys), t.dataset.on === '1'); break;
       case 'dfold': { const k = t.dataset.k; (this._dOpen ||= new Set()).has(k) ? this._dOpen.delete(k) : this._dOpen.add(k); this._rerender('drawer'); break; }
       case 'hintx': this._hintDone(); break;
+      case 'floorstep': { // one floor up or down, from the angle in use; from a picked room, the whole floor again
+        const L = (MODEL?.levels || []).map(l => l.level), to = L[L.indexOf(this._level) + Number(t.dataset.step)]; if (to == null) break;
+        if (this._pick) this._picked('level', to); else this._setLevel(to); break;
+      }
       case 'level': this._setLevel(Number(t.dataset.level)); break;
       case 'arrange': {
         if (!this._editing && !this._arrange) break;
@@ -1417,6 +1422,12 @@ export class SweetHomeCard extends HTMLElement {
     const el = this.$?.('pickrow'), L = MODEL?.levels || []; if (!el) return;
     if (this._pick && ROOM[this._pick]?.level !== this._level) this._pick = null;
     const rooms = ROOMS.filter(r => (r.level ?? 0) === this._level && !r.noLabel), opt = (v, t, on) => `<option value="${esc(String(v))}"${on ? ' selected' : ''}>${esc(t)}</option>`;
+    const fb = this.$('floorb'), at = L.findIndex(l => l.level === this._level);
+    if (fb) { // one floor up / down, in the 3D view's top corner; made once, so a tap keeps its button (and the focus)
+      fb.hidden = !!this._focus || L.length < 2;
+      if (!fb.firstChild) fb.innerHTML = [[1, 'Floor above', 'mdi:arrow-up'], [-1, 'Floor below', 'mdi:arrow-down']].map(([d, n, i]) => `<button data-act="floorstep" data-step="${d}" title="${tr(n)}" aria-label="${tr(n)}">${ic(i)}</button>`).join('');
+      for (const b of fb.children) b.setAttribute('aria-disabled', String(!L[at + Number(b.dataset.step)]));
+    }
     el.hidden = !!this._focus; // a card zoomed on one room (`room`) has nothing to pick
     el.innerHTML = (L.length > 1 ? `<label>${ic('mdi:layers-outline')}<select data-pick="level" aria-label="${tr('Floor')}">${[...L].reverse().map(l => opt(l.level, label(l), l.level === this._level)).join('')}</select></label>` : '')
       + `<label>${ic('mdi:door-open')}<select data-pick="room" aria-label="${tr('Room')}">${opt('', tr('Whole floor'), !this._pick)}${rooms.map(r => opt(r.id, r.name, r.id === this._pick)).join('')}</select></label>`;
@@ -1543,6 +1554,7 @@ export class SweetHomeCard extends HTMLElement {
   }
   _renderLegend() {
     const el = this.$('legend'); if (!el) return;
+    el.classList.toggle('keep', this._config?.legend === true); // with `floor_menu` it is left out (styles.js), unless asked for
     el.hidden = !!this._noModes; if (this._noModes) { el.innerHTML = ''; return; } // no mode picked (Look → Modes on the 3D view): no legend
     if (this._mode === 'climate') el.innerHTML = `<div class="lg-bar"></div><div class="lg-lbl"><span>16°</span><span>22°</span><span>29°</span></div>`;
     else if (this._mode === 'zigbee') { const Z = this._zb3d?.(); el.innerHTML = `<span class="dot green"></span> ${tr('Online')} <span class="dot amber"></span> ${tr('Weak')} <span class="dot rose"></span> ${tr('Offline')}${Z?.missing ? ` · ${esc(tr('{0} without a room', Z.missing))}` : ''}`; }

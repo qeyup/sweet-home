@@ -763,6 +763,7 @@ export default {
   'Snowy Rainy': 'Karla karışık yağmur',
   'Exceptional': 'Olağanüstü',
   "Tap a room's ball to see and control what's in it.": 'İçindekileri görmek ve kontrol etmek için bir odanın topuna dokunun.',
+  'Floor above': 'Üst kat', 'Floor below': 'Alt kat',
   'Collapse all': 'Tümünü daralt',
   'Expand all': 'Tümünü genişlet',
   'No device': 'Cihazsız',

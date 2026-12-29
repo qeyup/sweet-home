@@ -6,6 +6,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Sweet Home 3D with `floor_menu`: no legend on the 3D view (`legend: true` shows it).
+- Sweet Home 3D with `floor_menu`: arrows in the 3D view's top corner go one floor up or down.
 - Sweet Home 3D: only a room's ball opens its pop-up (`room_tap: room` for the whole room, as before).
 - Sweet Home 3D on a phone: a tap on a room no longer opens its pop-up and closes it at once.
 - 3D view on a phone: two fingers move and zoom the house also when one of them lands on a room's label, and lifting one of them goes on with the other.

@@ -763,6 +763,7 @@ export default {
   'Snowy Rainy': 'Schneeregen',
   'Exceptional': 'Außergewöhnlich',
   "Tap a room's ball to see and control what's in it.": 'Tippe auf die Kugel eines Raums, um zu sehen und zu steuern, was darin ist.',
+  'Floor above': 'Etage höher', 'Floor below': 'Etage tiefer',
   'Collapse all': 'Alle einklappen',
   'Expand all': 'Alle ausklappen',
   'No device': 'Ohne Gerät',

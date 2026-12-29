@@ -763,6 +763,7 @@ export default {
   'Snowy Rainy': 'Nevischio',
   'Exceptional': 'Eccezionale',
   "Tap a room's ball to see and control what's in it.": 'Tocca la sfera di una stanza per vedere e controllare cosa contiene.',
+  'Floor above': 'Piano superiore', 'Floor below': 'Piano inferiore',
   'Collapse all': 'Comprimi tutto',
   'Expand all': 'Espandi tutto',
   'No device': 'Senza dispositivo',
