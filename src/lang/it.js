@@ -762,6 +762,7 @@ export default {
   'Hail': 'Grandine',
   'Snowy Rainy': 'Nevischio',
   'Exceptional': 'Eccezionale',
+  'Whole floor': 'Tutto il piano',
   'Whole house': 'Tutta la casa',
   'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)': 'Zoom su una stanza (i pulsanti dei piani sono nascosti; chiudendo il suo popup si torna a essa)',
   'Tab bar labels': 'Etichette della barra delle schede',

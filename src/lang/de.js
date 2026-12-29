@@ -762,6 +762,7 @@ export default {
   'Hail': 'Hagel',
   'Snowy Rainy': 'Schneeregen',
   'Exceptional': 'Außergewöhnlich',
+  'Whole floor': 'Ganze Etage',
   'Whole house': 'Ganzes Haus',
   'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)': 'Auf einen Raum zoomen (seine Etagen-Schaltflächen sind ausgeblendet; beim Schließen seines Pop-ups kehrt die Ansicht zu ihm zurück)',
   'Tab bar labels': 'Beschriftung der Tab-Leiste',

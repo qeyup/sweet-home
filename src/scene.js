@@ -1928,9 +1928,13 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     this._goFocus(false);
   }
   // Sweet Home 3D with `room`: its "home" view is that room, framed (3D or from above)
-  _focusR() { const id = this.card?._focus; return id && this.rooms[id] ? this.rooms[id] : null; }
+  _focusR() { const id = this.card?._focus || this.card?._pick; return id && this.rooms[id] ? this.rooms[id] : null; }
   _goFocus(snap) {
     const R = this._focusR(); if (!R) return false;
+    if (!this.card._focus) { // a room picked in the bar (`floor_menu`): as large as the window allows, from the angle in use
+      if (this.vmode === 'top') Object.assign(this.goal, { phi: 0.08, theta: this._topTheta() });
+      const f = this._fit(this.goal.theta, this.goal.phi, false, R); this.goal.radius = f.radius; this.goal.target.copy(f.target); this._dirty = true; return true;
+    }
     const [x0, z0, x1, z1] = R.box, tv = Math.tan(this.cam.fov * Math.PI / 360), th = tv * this.cam.aspect;
     const hw = (x1 - x0) / 2 + 0.9, hd = (z1 - z0) / 2 + 0.9, top = this.vmode === 'top';
     this.goal.target.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
@@ -1969,21 +1973,21 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   // Frame the shown floor so it fills the 3D window: the floor's box (walls included) is projected for the camera's angle,
   // and the radius and target are solved so it fits inside the window less its overlays (the view buttons at the top, the
   // floor buttons on the right). Returns null with no rooms.
-  _fit(theta, phi, whole) {
-    const T = this.T, all = Object.values(this.rooms), on = all.filter(R => (R.r.level ?? 0) === this.level), list = whole || !on.length ? all : on;
+  _fit(theta, phi, whole, one) { // `one`: a single room
+    const T = this.T, all = Object.values(this.rooms), on = all.filter(R => (R.r.level ?? 0) === this.level), list = one ? [one] : whole || !on.length ? all : on;
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const R of list) { const [a, b, c, d] = R.box; x0 = Math.min(x0, a, c); z0 = Math.min(z0, b, d); x1 = Math.max(x1, a, c); z1 = Math.max(z1, b, d); }
     if (!isFinite(x0)) return null;
-    const pts = []; for (const x of [x0, x1]) for (const z of [z0, z1]) for (const y of [whole ? 0 : this._low(this.level), WALL_H + 0.3]) pts.push(new T.Vector3(x, y, z));
-    if (phi > 0.3 && !whole) for (const R of MODEL.roofs || []) if (R.level === this.level) for (const e of [R.lo, R.hi]) { const [x, z] = R.ridge === 'x' ? this.w(e, R.mid) : this.w(R.mid, e); pts.push(new T.Vector3(x, R.y0 + 0.2, z)); } // the ridge of its roof
-    if (phi > 0.3 && !whole && this.below) { // …and the house under it
+    const pts = []; for (const x of [x0, x1]) for (const z of [z0, z1]) for (const y of one ? [one.r.elev || 0, one.r.outdoor ? 0.4 : WALL_H] : [whole ? 0 : this._low(this.level), WALL_H + 0.3]) pts.push(new T.Vector3(x, y, z));
+    if (phi > 0.3 && !whole && !one) for (const R of MODEL.roofs || []) if (R.level === this.level) for (const e of [R.lo, R.hi]) { const [x, z] = R.ridge === 'x' ? this.w(e, R.mid) : this.w(R.mid, e); pts.push(new T.Vector3(x, R.y0 + 0.2, z)); } // the ridge of its roof
+    if (phi > 0.3 && !whole && !one && this.below) { // …and the house under it
       const at = this.below.levels.indexOf(this.level); for (const R of all) { const i = this.below.levels.indexOf(R.r.level ?? 0); if (i < at && !R.r.noWalls) { const [a, b, c, d] = R.box, y = (i - at) * this.below.height; for (const x of [a, c]) for (const z of [b, d]) for (const h of R.r.outdoor ? [0] : [0, this.below.height]) pts.push(new T.Vector3(x, y + h, z)); } }
     }
-    const ty = phi > 0.3 && !whole && this.below ? -this.below.levels.indexOf(this.level) * this.below.height / 2 : 0; // turn around the middle of what is seen
+    const ty = one ? 0 : phi > 0.3 && !whole && this.below ? -this.below.levels.indexOf(this.level) * this.below.height / 2 : 0; // turn around the middle of what is seen
     const cam = this.cam.clone(), tgt = new T.Vector3((x0 + x1) / 2, ty, (z0 + z1) / 2), tv = Math.tan(this.cam.fov * Math.PI / 360), a = this.cam.aspect;
     // where the house may go, in screen units (-1 … 1): clear of the floor buttons on the right (only with several floors)
     // and of the room labels above the top rooms
-    const many = (MODEL?.levels?.length || 0) > 1, box = { l: -0.92, r: many ? 0.74 : 0.92, b: -0.9, t: 0.8 };
+    const many = (MODEL?.levels?.length || 0) > 1 && !this.card?.hasAttribute?.('flmenu'), box = { l: -0.92, r: many ? 0.74 : 0.92, b: -0.9, t: one ? 0.88 : 0.8 };
     let r = 20, fill = 0;
     for (let i = 0; i < 12; i++) {
       const sp = Math.sin(phi); cam.position.set(tgt.x + r * sp * Math.sin(theta), ty + r * Math.cos(phi), tgt.z + r * sp * Math.cos(theta)); cam.lookAt(tgt); cam.updateMatrixWorld();
@@ -1994,7 +1998,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       tgt.x += Math.cos(theta) * ox * r * tv * a; tgt.z += -Math.sin(theta) * ox * r * tv * a;
       const g = oy * r * tv / Math.max(0.35, Math.cos(phi)); tgt.x -= Math.sin(theta) * g; tgt.z -= Math.cos(theta) * g;
     }
-    return { radius: clamp(r, 4, SPAN * 4), target: tgt, fill }; // fill: how much of that space the house's outline covers (0 … 1)
+    return { radius: clamp(r, one ? 2.4 : 4, SPAN * 4), target: tgt, fill }; // fill: how much of that space the house's outline covers (0 … 1)
   }
   // The angled view's home angle for this house in this window: the house's long side along the window's long side, and in a
   // tall window (a phone) a wide house is seen more from above so it fills the height too. Each candidate (turned a quarter,

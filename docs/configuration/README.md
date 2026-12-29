@@ -105,7 +105,7 @@ tablets, computers: `my_view`). **Back to automatic** in the same sheet forgets 
 | `room` | Sweet Home 3D only: zoom on one room, by its area, id or name (its floor buttons are hidden) |
 | `fill_screen` | Sweet Home 3D only: makes the card exactly as high as the window (under Home Assistant's own bar), on phones and computers, so the page does not scroll. On by itself in a view of the type Panel (`false`: use `height`); `true` turns it on elsewhere |
 | `show_title` | Sweet Home 3D only: a card that fills the window shows no title, so its buttons fit in one row; `true` shows it |
-| `floor_menu` | Sweet Home 3D only: a button above the 3D view that shows and hides the floor buttons (`true`), or the floor buttons always there (`false`). On in a card that fills the window |
+| `floor_menu` | Sweet Home 3D only: a second row above the 3D view with two lists: the floor, and its rooms. Picking a room frames it as large as the window allows (`true`); `false`: the floor buttons on the 3D view instead. On in a card that fills the window |
 | `move_buttons` | Buttons above the 3D view that choose what dragging does (turn or move the house), and zoom. On in the Sweet Home 3D card (`false` hides them), off in the full card (`true` shows them) |
 | `height` | Sweet Home 3D only: the height of the 3D view in pixels (default `420`; in a Sections view the card's size is used) |
 

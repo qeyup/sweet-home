@@ -762,6 +762,7 @@ export default {
   'Hail': 'Hagel',
   'Snowy Rainy': 'Natte sneeuw',
   'Exceptional': 'Uitzonderlijk',
+  'Whole floor': 'Hele verdieping',
   'Whole house': 'Hele huis',
   'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)': 'Zoomen op één kamer (de verdiepingsknoppen zijn verborgen; bij het sluiten van de pop-up keert de weergave ernaar terug)',
   'Tab bar labels': 'Labels van de tabbalk',

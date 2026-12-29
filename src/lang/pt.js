@@ -762,6 +762,7 @@ export default {
   'Hail': 'Granizo',
   'Snowy Rainy': 'Neve e chuva',
   'Exceptional': 'Excepcional',
+  'Whole floor': 'Andar inteiro',
   'Whole house': 'Casa inteira',
   'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)': 'Zoom em um cômodo (os botões de andar ficam ocultos; ao fechar o pop-up, a visão volta para ele)',
   'Tab bar labels': 'Rótulos da barra de abas',

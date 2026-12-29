@@ -762,6 +762,7 @@ export default {
   'Hail': 'Dolu',
   'Snowy Rainy': 'Karla karışık yağmur',
   'Exceptional': 'Olağanüstü',
+  'Whole floor': 'Tüm kat',
   'Whole house': 'Tüm ev',
   'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)': 'Tek odaya yakınlaş (kat düğmeleri gizlenir; açılır penceresi kapanınca ona geri döner)',
   'Tab bar labels': 'Sekme çubuğu etiketleri',

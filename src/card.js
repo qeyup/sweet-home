@@ -436,10 +436,10 @@ export class SweetHomeCard extends HTMLElement {
               <button class="ibtn" data-act="view" data-view="top" title="${tr('Top view')}">${ic('mdi:floor-plan')}</button>
               <button class="ibtn" data-act="view" data-view="reset" title="${tr('3D view')}">${ic('mdi:rotate-3d-variant')}</button>
               <button class="ibtn" data-act="spin" id="spinBtn" title="${tr('Auto-rotate')}">${ic('mdi:autorenew')}</button>
-              ${this._solo ? `<button class="ibtn flbtn${this.hasAttribute('flopen') ? ' on' : ''}" data-act="floors" id="flBtn" title="${tr('Floors')}" aria-label="${tr('Floors')}" aria-controls="lvls" aria-expanded="${this.hasAttribute('flopen')}" hidden>${ic('mdi:layers-outline')}</button>` : ''}
               ${this._hass?.user?.is_admin && !MODEL.gltf ? `<button class="ibtn edit-only ${this._arrange ? 'on' : ''}" data-act="arrange" id="arrBtn" title="${tr('Move furniture')}" aria-label="${tr('Move furniture')}">${ic('mdi:cursor-move')}</button>` : ''}
             </div>
           </div>
+          ${this._solo ? '<div class="pickrow" id="pickrow" hidden></div>' : ''}
           <div class="foldnote">${ic('mdi:arrow-collapse-vertical')}<span>${tr('The 3D view is folded while Tabs & panels is open, so the cards show here')}</span></div>
           <div class="viewport" id="viewport">
             <canvas id="cv"></canvas>
@@ -503,6 +503,7 @@ export class SweetHomeCard extends HTMLElement {
     this.shadowRoot.addEventListener('input', e => { if (e.target.matches?.('input[type=range],input[type=color]')) this._dragging = e.target; this._onSlide(e, false); });
     this.shadowRoot.addEventListener('change', e => { if (e.target.matches?.('[data-rename]')) { this._rename(e.target.dataset.rename, e.target.value); return; } });
     // the Zigbee sheet's area and sort pickers
+    this.shadowRoot.addEventListener('change', e => { const k = e.target.dataset?.pick; if (k) this._picked(k, e.target.value); });
     this.shadowRoot.addEventListener('change', e => { const k = e.target.dataset?.zbsel; if (k && this._zbF) { this._zbF[k] = e.target.value; this._zbF.open = null; this._renderInfo(); } });
     this.shadowRoot.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-rename]')) e.target.blur(); });
     this.shadowRoot.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.aprow')) { e.preventDefault(); e.target.click(); } }); // an appliance's row opens its card
@@ -1163,7 +1164,6 @@ export class SweetHomeCard extends HTMLElement {
       case 'press': this.call(id.split('.')[0], 'press', { entity_id: id }); this._toast(tr('Pressed')); break;
       case 'dfold': { const k = t.dataset.k; (this._dOpen ||= new Set()).has(k) ? this._dOpen.delete(k) : this._dOpen.add(k); this._rerender('drawer'); break; }
       case 'hintx': this._hintDone(); break;
-      case 'floors': { const on = this.toggleAttribute('flopen'); t.classList.toggle('on', on); t.setAttribute('aria-expanded', on); break; } // shows / hides the floor buttons
       case 'level': this._setLevel(Number(t.dataset.level)); break;
       case 'arrange': {
         if (!this._editing && !this._arrange) break;
@@ -1403,10 +1403,26 @@ export class SweetHomeCard extends HTMLElement {
   // floor buttons on the 3D view (only with more than one floor)
   _renderLevels() {
     const el = this.$?.('lvls'), L = MODEL?.levels || []; if (!el) return;
-    const label = l => (l.name.startsWith('Floor ') ? tr('Floor {0}', l.level) : tr(l.name)), btn = this.$('flBtn'); if (btn) btn.hidden = L.length < 2 || !!this._focus; // the button that shows and hides them (styles: [flmenu], [flopen])
+    const label = l => (l.name.startsWith('Floor ') ? tr('Floor {0}', l.level) : tr(l.name)); this._renderPicks(label);
     if (L.length < 2 || this._focus) { el.innerHTML = ''; el.style.display = 'none'; return; } // one room: no floor buttons
     el.style.display = '';
     el.innerHTML = [...L].reverse().map(l => `<button data-act="level" data-level="${l.level}" role="tab" aria-selected="${l.level === this._level}" class="${l.level === this._level ? 'on' : ''}" title="${esc(tr(l.name, l.level))}">${l.icon ? ic(l.icon) : ''}<span>${esc(label(l))}</span></button>`).join('');
+  }
+  // Sweet Home 3D with `floor_menu`: a second row over the 3D view, with the floor and one of its rooms to look at
+  _renderPicks(label) {
+    const el = this.$?.('pickrow'), L = MODEL?.levels || []; if (!el) return;
+    if (this._pick && ROOM[this._pick]?.level !== this._level) this._pick = null;
+    const rooms = ROOMS.filter(r => (r.level ?? 0) === this._level && !r.noLabel), opt = (v, t, on) => `<option value="${esc(String(v))}"${on ? ' selected' : ''}>${esc(t)}</option>`;
+    el.hidden = !!this._focus; // a card zoomed on one room (`room`) has nothing to pick
+    el.innerHTML = (L.length > 1 ? `<label>${ic('mdi:layers-outline')}<select data-pick="level" aria-label="${tr('Floor')}">${[...L].reverse().map(l => opt(l.level, label(l), l.level === this._level)).join('')}</select></label>` : '')
+      + `<label>${ic('mdi:door-open')}<select data-pick="room" aria-label="${tr('Room')}">${opt('', tr('Whole floor'), !this._pick)}${rooms.map(r => opt(r.id, r.name, r.id === this._pick)).join('')}</select></label>`;
+  }
+  _picked(what, v) {
+    this.haptic('light'); const T = this._three;
+    if (this._sel) this._select(null);
+    if (what === 'level') { this._pick = null; this._setLevel(Number(v)); T?.view(T.vmode); return; }
+    this._pick = ROOM[v] ? v : null;
+    if (this._pick) T?.select(null); else T?.view(T.vmode); // the room framed, or the whole floor again
   }
   // where the 3D view starts: My view (saved with 📷 → Save what I see: this device's own, else its kind's; panels/startview.js),
   // else Look → per device type, else automatic (3D on a PC, the floor plan on phones and tablets)
@@ -1420,7 +1436,7 @@ export class SweetHomeCard extends HTMLElement {
   }
   _setLevel(l) {
     if (l === this._level) return;
-    this._level = l; this._three?.setLevel(l);
+    this._level = l; this._pick = null; this._three?.setLevel(l);
     if (this._sel && ROOM[this._sel]?.level !== l) this._select(null);
     this._renderLevels(); this._three?.sync();
   }

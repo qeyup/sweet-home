@@ -1125,11 +1125,18 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([solo][bare]) .stage-top .title{display:none}
 :host([solo][bare]) .stage-top .tools{order:-1}
 :host([solo][bare]) #modeSeg{margin-inline-start:auto}
-:host([solo]:not([flmenu])) .flbtn{display:none}.flbtn[hidden]{display:none!important}
-:host([solo][flmenu]:not([flopen])) .lvls{display:none!important} /* the floors show with their button in the bar */
+:host([solo][flmenu]) .lvls,:host([solo]:not([flmenu])) .pickrow,.pickrow[hidden]{display:none!important} /* the floors are in the second row */
+.pickrow{display:flex;gap:8px;margin-bottom:8px}
+.pickrow label{position:relative;flex:1 1 0;min-width:0;max-width:280px;display:flex;align-items:center}
+.pickrow label>ha-icon{position:absolute;inset-inline-start:12px;--mdc-icon-size:18px;color:var(--mu);pointer-events:none}
+.pickrow label::after{content:'';position:absolute;inset-inline-end:15px;width:7px;height:7px;margin-top:-4px;border:solid var(--mu);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.pickrow select{-webkit-appearance:none;appearance:none;width:100%;height:42px;padding-block:0;padding-inline:38px 32px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font:inherit;font-size:13px;font-weight:600;text-overflow:ellipsis;cursor:pointer}
+.pickrow select:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.pickrow option{background:var(--card-background-color,var(--sheet));color:var(--tx)}
 @media (max-width:600px){
   :host([solo][bare]) .stage{padding:6px}
   :host([solo][bare]) .stage-top{gap:5px;margin-bottom:6px}
+  :host([solo][bare]) .pickrow{gap:5px;margin-bottom:6px}.pickrow label{max-width:none}
   :host([solo][bare]) .stage-top .tools{flex:4 1 0;min-width:0;gap:3px}
   :host([solo][bare]) .stage-top .seg{flex:3 1 0;min-width:0;padding:2px;border-radius:12px;margin:0}
   :host([solo][bare]) .stage-top .navb{flex-grow:4}
