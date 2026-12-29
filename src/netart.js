@@ -64,7 +64,18 @@ export function buildPc(T, k, color, tower = false) {
   const X = tower ? 0 : 0.385;
   box(0.19, 0.42, 0.4, body, X, 0, 0); box(0.165, 0.39, 0.004, dark, X, 0.015, 0.201, false);
   for (const y of [0.12, 0.29]) put(new T.TorusGeometry(0.055, 0.009, 10, 32), led, X, y, 0.206, false);
-  return { kind: 'net', g, meshes, a: 0, t: 0, sync: s => pcOn(g.userData.ents, s) ? 1 : 0, draw: a => { scr.emissiveIntensity = a * 0.95; led.emissiveIntensity = a * 1.8; } };
+  // the case lights up too: a strip along its edges, its two glass sides, and a glow on the floor and around it
+  for (const sx of [-1, 1]) { box(0.008, 0.4, 0.008, led, X + sx * 0.093, 0.01, 0.2, false); box(0.008, 0.008, 0.39, led, X + sx * 0.093, 0.416, 0, false); }
+  const sc = document.createElement('canvas'); sc.width = sc.height = 128; const q = sc.getContext('2d'), F = q.createLinearGradient(0, 0, 128, 128);
+  F.addColorStop(0, '#22d3ee'); F.addColorStop(0.5, '#6366f1'); F.addColorStop(1, '#d946ef'); q.fillStyle = F; q.fillRect(0, 0, 128, 128); q.fillStyle = 'rgba(2,6,23,.72)'; q.fillRect(14, 74, 84, 14); q.fillRect(40, 14, 58, 50);
+  q.strokeStyle = '#e0f2fe'; q.lineWidth = 5; q.beginPath(); q.arc(69, 39, 18, 0, 7); q.stroke();
+  const stx = new T.CanvasTexture(sc); stx.colorSpace = T.SRGBColorSpace; const glass = new T.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.2, emissive: 0xffffff, emissiveMap: stx, emissiveIntensity: 0 });
+  for (const sx of [-1, 1]) put(new T.PlaneGeometry(0.35, 0.36), glass, X + sx * 0.0965, 0.21, 0, false).rotation.y = sx * Math.PI / 2;
+  const hc = document.createElement('canvas'); hc.width = hc.height = 64; const hx = hc.getContext('2d'), H = hx.createRadialGradient(32, 32, 2, 32, 32, 32); H.addColorStop(0, 'rgba(255,255,255,1)'); H.addColorStop(0.4, 'rgba(255,255,255,.45)'); H.addColorStop(1, 'rgba(255,255,255,0)'); hx.fillStyle = H; hx.fillRect(0, 0, 64, 64);
+  const htx = new T.CanvasTexture(hc), glow = { map: htx, color: 0x38bdf8, transparent: true, opacity: 0, depthWrite: false }, pool = new T.MeshBasicMaterial(glow), air = new T.SpriteMaterial(glow);
+  const floor = new T.Mesh(new T.PlaneGeometry(1.3 * k, 1.5 * k), pool); floor.rotation.x = -Math.PI / 2; floor.position.set(X * k, 0.012, 0); g.add(floor);
+  const halo = new T.Sprite(air); halo.scale.set(0.95 * k, 1.05 * k, 1); halo.position.set(X * k, 0.24 * k, 0); g.add(halo);
+  return { kind: 'net', g, meshes, a: 0, t: 0, sync: s => pcOn(g.userData.ents, s) ? 1 : 0, draw: a => { scr.emissiveIntensity = a * 0.95; led.emissiveIntensity = a * 2.4; glass.emissiveIntensity = a * 1.1; pool.opacity = a * 0.75; air.opacity = a * 0.7; floor.visible = halo.visible = a > 0.01; } };
 }
 
 // a router with its antennas: green lights and radio waves while it is online, a red light that blinks while it is down
