@@ -930,7 +930,8 @@ export function buildModel(cfg = {}, hass) {
       outdoor: rc.outdoor ?? (garage ? garage === 'open' : isOutdoor(name)), garage: garage || undefined,
       // `walls: false`: a room without walls of its own (a garden, a lawn, a yard); rooms it touches keep theirs
       noWalls: rc.walls === false || garage === 'open' || undefined, anchor: rc.anchor || undefined,
-      lights: arr(pick('lights')), temp: pick('temperature', 'temp') || null, hum: pick('humidity', 'hum') || null,
+      lights: arr(pick('lights')), temp: pick('temperature', 'temp') || null, temp2: (rc.temperature && !rc.outdoor && found.temp !== rc.temperature && found.temp) || undefined, // the area's own thermometer, for when the one given has no data
+      hum: pick('humidity', 'hum') || null,
       motion: arr(pick('motion')), doors: arr(pick('doors')), locks: arr(pick('locks')),
       climate: pick('climate') || null, fan: pick('fan') || null, 
       // people in the room (people.js): one sensor or several; not set: the counts found in the area, unless they have a row of their own (`entities`)

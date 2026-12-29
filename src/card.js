@@ -294,6 +294,7 @@ export class SweetHomeCard extends HTMLElement {
   v(id) { return this.s(id)?.state; }
   // a number; of a weather entity (its state is a word) what it measures now, `at`: temperature or humidity
   n(id, at = 'temperature') { const x = parseFloat(typeof id === 'string' && id.startsWith('weather.') ? this.s(id)?.attributes?.[at] : this.v(id)); return isNaN(x) ? null : x; }
+  roomTemp(r) { return (r.temp ? this.n(r.temp) : null) ?? (r.temp2 ? this.n(r.temp2) : null); }
   f(id, d = 1, unit = true) {
     const st = this.s(id); if (!st || BAD.includes(st.state)) return '—';
     const x = parseFloat(st.state); if (isNaN(x)) return esc(st.state);
@@ -534,7 +535,7 @@ export class SweetHomeCard extends HTMLElement {
     }
 
     const all = (...a) => a.flat(Infinity).filter(Boolean);
-    const roomEnts = ROOMS.map(r => [r.temp, r.hum, r.lights, r.motion, r.climate, r.count, r.fan, r.locks, r.doors, (r.doors || []).map(d => DOOR_INFO[d]?.timeout), (r.plugs || []).map(p => [p.id, p.power]), r.media, (r.entities || []).map(e => e.id), r.furnEnts, MODEL.deviceCards ? (r.appliances || []).map(a => a.ids) : []]);
+    const roomEnts = ROOMS.map(r => [r.temp, r.temp2, r.hum, r.lights, r.motion, r.climate, r.count, r.fan, r.locks, r.doors, (r.doors || []).map(d => DOOR_INFO[d]?.timeout), (r.plugs || []).map(p => [p.id, p.power]), r.media, (r.entities || []).map(e => e.id), r.furnEnts, MODEL.deviceCards ? (r.appliances || []).map(a => a.ids) : []]);
     const acEnts = E.acs.map(a => [a.id, a.power, this._acExtras(a.id)]);
     const glanceEnts = all(E.alarm, E.doors.map(d => d.id), E.locks.map(l => l.id), roomEnts, acEnts, E.energy.grid, E.energy.solar,
       E.water.tank, E.car.charging, E.car.parking, E.car.lock, E.car.doors, E.car.boot, E.music.players, E.cameras.map(c => [c.person, c.car]), (E.media.tvs || []).map(x => x.id), E.lab.cpu, E.lab.status);
@@ -893,11 +894,11 @@ export class SweetHomeCard extends HTMLElement {
           const dev = this._hass.devices?.[this._hass.entities?.[id]?.device_id] || {};
           const nm = n || (this._nameMap?.[id] ? fn : cleanLabel(fn, [dev.name_by_user, dev.name, P.name, ps?.attributes.friendly_name, String(pid).split('.')[1]?.replace(/_/g, ' ')])), i = i0 || (SMART ? btnIcon(id, nm) : this.s(id).attributes.icon || domIcon(d, this.s(id).state, this.s(id).attributes)); return `<button class="phbtn" data-act="${d === 'script' || d === 'scene' ? 'run' : d === 'button' || d === 'input_button' ? 'press' : 'toggle'}" data-id="${id}" data-label="${esc(nm)}">${ic(i)}<span>${esc(nm)}</span></button>`; }).join('')}</div>`;
     } else {
-      const rows = ROOMS.filter(r => r.temp && this.s(r.temp)).map(r => {
-        const t = this.n(r.temp), h = r.hum ? this.n(r.hum, 'humidity') : null, ac = r.climate && this.climOn(r.climate);
+      const rows = ROOMS.filter(r => r.temp && this.s(r.temp) || r.temp2).map(r => {
+        const t = this.roomTemp(r), h = r.hum ? this.n(r.hum, 'humidity') : null, ac = r.climate && this.climOn(r.climate);
         return `<div class="mrow trow" data-act="more" data-id="${r.temp}">${ic(r.icon)}<span>${esc(r.name)}</span>${ac ? acIcon(this.s(r.climate)) : ''}${h != null ? `<em>${Math.round(h)}%</em>` : ''}<b style="color:${t != null ? rgb(tempRGB(t)) : 'inherit'}">${t != null ? t.toFixed(1) + '°' : '—'}</b></div>`;
       }).join('');
-      const inside = ROOMS.filter(r => r.temp && !r.outdoor).map(r => this.n(r.temp)).filter(x => x != null);
+      const inside = ROOMS.filter(r => r.temp && !r.outdoor).map(r => this.roomTemp(r)).filter(x => x != null);
       const avg = inside.length ? inside.reduce((a, b) => a + b, 0) / inside.length : null;
       const w = this.s(E.weather);
       const out = w ? `<div class="dsec">${tr("Outside")}</div><div class="mrow trow" data-act="info" data-kind="weather" data-id="${E.weather}">${ic(WEATHER_ICON[w.state] || 'mdi:weather-partly-cloudy')}<span>${esc(wxName(w.state))}</span>${w.attributes.humidity != null ? `<em>${Math.round(w.attributes.humidity)}%</em>` : ''}${isFinite(parseFloat(w.attributes.temperature)) ? `<b style="color:${rgb(tempRGB(Number(w.attributes.temperature)))}">${Number(w.attributes.temperature).toFixed(1)}°</b>` : '<b>—</b>'}</div>` : '';

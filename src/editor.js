@@ -33,6 +33,7 @@ import { FUELS, fuelOf } from './fireart.js';
 import { DEV_KINDS, PIECE_KINDS, devName, rootOf } from './devcard.js';
 import { PIECE_GROUPS, groupPieces, groupsOnce, groupFor, findPieces } from './palette.js';
 import { DOOR_MATERIALS, PIECE_MATERIALS, doorColor, doorMaterial, pieceColor, pieceMaterial, topColor, TOPPED, wallTable } from './doormat.js';
+import { windowFit } from './walljoin.js';
 import { FLOOR_SURFACES, SURFACE_COLORS, hexColor, surfacePic } from './surfaces.js';
 import { roomFloor, movePiece, groupParts, buildModel, registry, roomWords, roomIcon, findArea, discoverRoom, roomAppliances, roleOf, SINGLE_ROLES, roomIdOf, garageOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, GARDEN_FX, SURFACES, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, tabCards, ownTab, cardsOff, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
 
@@ -3094,14 +3095,14 @@ class SweetHomeCardEditor extends HTMLElement {
     if (it.k !== 'badge') slot.appendChild(this._widthRow(it));
     if (it.k === 'window') { // how low the glass starts (the 3D walls are cut away at the wall height)
       const w = H.windows[it.i], wh = Number(H.wall_height) || 1.35;
-      const num = x => (Number.isFinite(Number(x)) && x !== null && x !== '' ? Number(x) : null), mx = Math.round(wh * 100) / 100;
+      const num = x => (Number.isFinite(Number(x)) && x !== null && x !== '' ? Number(x) : null), mx = Math.round(wh * 100) / 100, usual = windowFit(null, mx, this._config.wall_fade === 'ghost');
       slot.appendChild(this._form([{ name: 'sill', selector: { number: { min: 0, max: Math.round((wh - 0.15) * 100) / 100, step: 0.05, mode: 'slider', unit_of_measurement: 'm' } } },
         { name: 'top', selector: { number: { min: 0.3, max: mx, step: 0.05, mode: 'slider', unit_of_measurement: 'm' } } }],
-        { sill: num(w[5]) ?? 0.75, top: num(w[6]) ?? mx }, v => {
+        { sill: num(w[5]) ?? usual.sill, top: num(w[6]) ?? Math.round(usual.top * 100) / 100 }, v => {
           const s = Math.round(Number(v.sill) * 100) / 100, tp = Math.round(Number(v.top) * 100) / 100;
-          const hasTop = Number.isFinite(tp) && tp < mx - 0.001, hasSill = Number.isFinite(s) && Math.abs(s - 0.75) >= 0.001;
+          const hasTop = Number.isFinite(tp) && Math.abs(tp - usual.top) >= 0.004, hasSill = Number.isFinite(s) && Math.abs(s - usual.sill) >= 0.004;
           if (w.length < 5) w[4] = this._lvl; // the sill is the 6th item and the top the 7th: a level goes in first
-          w[5] = hasSill ? s : hasTop ? 0.75 : undefined; w[6] = hasTop ? tp : undefined;
+          w[5] = hasSill || hasTop ? s : undefined; w[6] = hasTop ? tp : undefined;
           while (w.length > 5 && w[w.length - 1] === undefined) w.length--;
           this._emit();
         }, { sill: 'Bottom of the glass, above the floor (0 = a floor-length window; usual 0.75 m)', top: 'Top of the glass, above the floor (at the wall height: up to the top, as usual)' }));

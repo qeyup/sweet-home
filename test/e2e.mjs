@@ -160,6 +160,10 @@ try {
     const h = card._hass, st = { ...h.states, 'weather.t': { entity_id: 'weather.t', state: 'cloudy', attributes: { temperature: 7.4, humidity: 81 } }, 'sensor.t': { entity_id: 'sensor.t', state: '21.3', attributes: { temperature: 5 } } };
     card._hass = { ...h, states: st }; const out = [card.n('weather.t'), card.n('weather.t', 'humidity'), card.n('sensor.t'), card.n('weather.none'), card.n(undefined)]; card._hass = h; return JSON.stringify(out) === '[7.4,81,21.3,null,null]';
   }));
+  check('a room whose own thermometer has no data shows its area\'s other one', await p.evaluate(() => {
+    const h = card._hass; card._hass = { ...h, states: { ...h.states, 'sensor.t2': { entity_id: 'sensor.t2', state: '19.5', attributes: {} }, 'sensor.t3': { entity_id: 'sensor.t3', state: 'unavailable', attributes: {} } } };
+    const out = [{ temp: 'sensor.t2', temp2: 'x' }, { temp: 'sensor.t3', temp2: 'sensor.t2' }, { temp: 'sensor.none', temp2: 'sensor.t2' }, { temp: 'sensor.t3' }, {}].map(r => card.roomTemp(r)); card._hass = h; return JSON.stringify(out) === '[19.5,19.5,19.5,null,null]';
+  }));
   check('LED strip stops where a wall is missing (doors on two sides)', await p.evaluate(() => card._three.rooms.living_room.strip.washes.length === 6));
   { // strip_runs: the strip glows along its own stretch only (one wash, one floor glow), not round the walls
     const r = await p.evaluate(async () => {

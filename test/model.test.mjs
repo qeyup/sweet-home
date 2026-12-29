@@ -1,6 +1,6 @@
 import { pcOn, netState, wetOf, powerOf, powerText, inverterOf, onRoof, panelsOnRoof, gridOf, flowOf } from '../src/netart.js';
 import { ovenTemp, placeAppliances } from '../src/appliances.js';
-import { pieceHides, wallHides, wallMeets, wallOutline } from '../src/walljoin.js';
+import { pieceHides, wallHides, wallMeets, wallOutline, windowFit } from '../src/walljoin.js';
 import { onlyRoom, wallParts } from '../src/oneroom.js';
 import { facadeOf, BRICK } from '../src/facade.js';
 import { outerSide, lidParts } from '../src/floorsbelow.js';
@@ -224,6 +224,14 @@ test('an L made of two rectangles has no wall inside; a floor with no windows of
   assert.ok(!l.walls.some(w => w[1] === 2 && w[3] === 2 && Math.min(w[0], w[2]) < 2), 'no wall across the L');
   const m = buildModel({ house: { windows: [[0, 0, 1, 0, 1]], rooms: [{ name: 'A', rects: [[0, 0, 4, 4]] }, { name: 'B', level: 1, rects: [[0, 0, 4, 4]] }] } }, hass);
   assert.equal(m.walls.filter(w => w[5] === 0 && w[0] === w[2]).length, 2, 'both side walls on the ground floor');
+});
+test('windows: cut with the walls, or whole under a lintel where the walls keep their height', () => {
+  const r = x => [x.sill, x.top].map(v => Math.round(v * 100) / 100);
+  assert.deepEqual(r(windowFit(null, 1.35, false)), [0.75, 1.35]);
+  assert.deepEqual(r(windowFit(null, 1.35, true)), [0.55, 1.2]);
+  assert.deepEqual(r(windowFit({ sill: 0 }, 1.35, true)), [0, 1.2], 'floor-length');
+  assert.deepEqual(r(windowFit({ sill: 1.1 }, 1.35, true)), [1.1, 1.3], 'a high sill keeps some glass');
+  assert.deepEqual(r(windowFit({ sill: 0.3, top: 1.35 }, 1.35, true)), [0.3, 1.35], 'its own size wins');
 });
 test('windows: a 6th item sets the bottom of the glass (sill); without it the window keeps the usual sill', () => {
   const m = buildModel({ house: { windows: [[1, 0, 3, 0, 0, 0.3], [1, 4, 3, 4], [0, 1, 0, 3, 0, 0]], rooms: [{ name: 'A', rects: [[0, 0, 4, 4]] }] } }, hass);

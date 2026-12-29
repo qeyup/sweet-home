@@ -99,3 +99,10 @@ function boxBlocks(b, [cx, cy, cz], [px, py, pz]) {
   }
   return u1 > u0;
 }
+
+// Where a window's glass starts and ends in a wall `H` high: its own `sill` and `top`, else the usual ones. The 3D view cuts the
+// walls low, and a window with them; `whole` (walls that keep their height, `wall_fade: ghost`): all of it fits, under a lintel.
+export function windowFit(win, H, whole) {
+  const sill = Math.min(H - 0.15, win?.sill ?? (whole ? Math.min(0.55, H * 0.45) : 0.75));
+  return { sill, top: win?.top != null ? Math.min(H, Math.max(sill + 0.1, win.top)) : whole ? Math.min(H, Math.max(sill + 0.2, H - 0.15)) : H };
+}
