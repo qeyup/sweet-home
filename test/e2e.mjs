@@ -3672,6 +3672,19 @@ try {
     all().click(); await wait(50); out.back = names().length === n0; editor._mode = 'shape'; editor._render();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('editor: the plan shows only the room being edited; Whole floor brings the others back', r === true, r); }
+  { const r = await p.evaluate(async () => { // …and the popup's preview with it, never the card on the dashboard behind it
+    const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, home = editor.parentNode, next = editor.nextSibling, dlg = document.createElement('test-dialog'), pop = document.createElement('hui-card-preview'), cfg = editor._config, rooms = cfg.house.rooms, k = rooms.findIndex(r => r.area === 'kitchen');
+    const mk = to => { const c = document.createElement('sweet-home-card'); c.style.cssText = 'display:block;width:600px'; to.append(c); c.setConfig(cfg); c.hass = editor._hass; return c; }, until = async f => { for (let i = 0; i < 200 && !f(); i++) await wait(100); return !!f(); };
+    document.body.append(dlg); dlg.append(editor, pop); const pc = mk(pop), back = mk(document.body), ids = c => Object.keys(c._three?.rooms || {}).length;
+    editor._step = 'rooms'; editor._sel = k; editor._mode = 'furniture'; editor._planAll = false; editor._render();
+    out.alone = await until(() => pc._only === k && ids(pc) === 1); const M = pc._model; out.model = M.rooms.length === 1 && M.rooms[0].ci === k && M.furniture.every((f, i) => f.room === M.rooms[0].id && f.idx === i) && M.levels.length <= 1; out.level = pc._level === (rooms[k].level ?? 0);
+    out.behind = back._only == null && back._model.rooms.length === rooms.length;
+    const sc = pc._three; editor._mode = 'shape'; editor._render(); await wait(500); out.same = pc._three === sc;
+    editor.querySelector('[data-planall]').click(); out.whole = await until(() => pc._only == null && ids(pc) === rooms.length);
+    editor._planAll = false; editor._render(); await until(() => ids(pc) === 1); home.insertBefore(editor, next); await wait(50); out.closed = await until(() => pc._only == null && ids(pc) === rooms.length);
+    dlg.remove(); back.remove(); editor._planAll = true; localStorage.setItem('sweet-home-plan-all', '1'); editor._mode = 'shape'; editor._render(); await wait(100);
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('editor: the preview shows only the room being edited too', r === true, r); }
   { const r = await p.evaluate(() => {
     const keep = editor._config, out = {}, rooms = keep.house.rooms, k = rooms.findIndex(r => r.area === 'kitchen'), l = rooms.findIndex(r => r.area === 'living_room'), b = rooms.findIndex(r => r.area === 'bedroom'), nm = a => editor._hass.areas[a].name;
     const probs = (ch, top = {}) => { const c = JSON.parse(JSON.stringify(keep)); for (const [i, a] of ch) if (a === undefined) delete c.house.rooms[i].area; else c.house.rooms[i].area = a; editor._config = { ...c, ...top }; const t = editor._problems().map(x => x[1]).join(' | '); editor._config = keep; return t; };

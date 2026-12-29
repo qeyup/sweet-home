@@ -499,7 +499,9 @@ class SweetHomeCardEditor extends HTMLElement {
     const kept = this._keepScroll();
     try { this._render0(); } finally { kept(); }
     // the preview follows the step (it folds its 3D view on Tabs & panels: card.js _syncHold)
-    if (this._step !== this._stepSent) { this._stepSent = this._step; window.dispatchEvent(new Event('sweet-home-editor')); }
+    // and the room: only the one being edited, like the plan (card.js _onlyNow)
+    const r = this._step === 'rooms' ? this._onlyRoom() : null; this.onlyRoom = r ? this._sel : null;
+    const sent = `${this._step}|${this.onlyRoom ?? ''}`; if (sent !== this._stepSent) { this._stepSent = sent; window.dispatchEvent(new Event('sweet-home-editor')); }
   }
   _render0() {
     this._R = null; this._renderN = (this._renderN || 0) + 1;

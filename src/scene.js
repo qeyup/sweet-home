@@ -401,8 +401,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const m = new T.Mesh(new T.PlaneGeometry(Math.max(64, SPAN * 4), Math.max(64, SPAN * 4)), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.position.y = -0.25; m.renderOrder = -3; this.scene.add(m); this.under = [m];
     // base slab: drawn first and without depth, so a stairwell going down below the floor shows through it
-    const slab = new T.Mesh(new T.BoxGeometry(PLAN_W + 0.6, 0.5, PLAN_D + 0.6), new T.MeshStandardMaterial({ color: 0x1b2337, roughness: 0.9, depthWrite: false }));
-    slab.position.set(PLAN_W / 2 - CX, -0.27, PLAN_D / 2 - CZ); slab.receiveShadow = true; slab.renderOrder = -2; this.scene.add(slab); this.under.push(slab);
+    const P = MODEL.only ? ROOMS[0].poly || ROOMS[0].rects.flatMap(([a, b, c, d]) => [[a, b], [c, d]]) : [[0, 0], [PLAN_W, PLAN_D]]; // under the house, or the one room shown
+    const [x0, x1] = [Math.min(...P.map(p => p[0])), Math.max(...P.map(p => p[0]))], [z0, z1] = [Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[1]))];
+    const slab = new T.Mesh(new T.BoxGeometry(x1 - x0 + 0.6, 0.5, z1 - z0 + 0.6), new T.MeshStandardMaterial({ color: 0x1b2337, roughness: 0.9, depthWrite: false }));
+    slab.position.set((x0 + x1) / 2 - CX, -0.27, (z0 + z1) / 2 - CZ); slab.receiveShadow = true; slab.renderOrder = -2; this.scene.add(slab); this.under.push(slab);
     // shadow catcher
     const sc = new T.Mesh(new T.PlaneGeometry(PLAN_W + 24, PLAN_D + 24), new T.ShadowMaterial({ opacity: 0.35 }));
     sc.material.depthWrite = false; sc.renderOrder = -1;
@@ -764,7 +766,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     // `wall_fade`: the outer walls whose outside faces the camera turn see-through (a cut-away view that follows the camera)
     const fade = this.card?._config?.wall_fade === true; let cur = null; this.fadeWalls = [];
     // an outer wall has no room on one of its sides: it is drawn thicker
-    const inside = (x, z, l) => ROOMS.some(r => r.level === l && (r.poly ? inPoly(x, z, r.poly) : r.rects.some(([a, b, c, d]) => x > a && x < c && z > b && z < d)));
+    const inOne = R => (x, z, l) => R.some(r => r.level === l && (r.poly ? inPoly(x, z, r.poly) : r.rects.some(([a, b, c, d]) => x > a && x < c && z > b && z < d)));
+    const inside = inOne(ROOMS), indoor = inOne(MODEL.allRooms || ROOMS); // one room shown alone: its walls stay as they are in the whole house
     const fenceMat = new T.MeshStandardMaterial({ color: 0x6b4f35, roughness: 0.85 }), boardMat = new T.MeshStandardMaterial({ color: 0x9a7552, roughness: 0.9 });
     const kerbMat = new T.MeshStandardMaterial({ color: 0xaeb6c0, roughness: 0.95 });
     const glassWall = new T.MeshPhysicalMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.08, depthWrite: false });
@@ -773,7 +776,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const o = type === 'win' ? null : opt, win = type === 'win' ? opt : null; // a window's options are its size, not a separate wall's
       this._cl = lvl ?? 0;
       const len = Math.hypot(x2 - x1, z2 - z1) || 1, nx = -(z2 - z1) / len * 0.3, nz = (x2 - x1) / len * 0.3, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
-      const outer = !o && (!inside(mx + nx, mz + nz, lvl ?? 0) || !inside(mx - nx, mz - nz, lvl ?? 0));
+      const outer = !o && (!indoor(mx + nx, mz + nz, lvl ?? 0) || !indoor(mx - nx, mz - nz, lvl ?? 0));
       const t = o ? 0.1 : outer ? 0.22 : 0.12, over = o?.bent ? t * 0.6 : t;
       const low = this._low(lvl), sides = low < 0 && !o ? this._beside(x1, z1, x2, z2, lvl) : [];
       const ry = type === 'rail' || type === 'kerb' ? sides.filter(r => r?.outdoor && !r.noWalls).reduce((a, r) => Math.max(a, r.railElev), -Infinity) : 0, base = Number.isFinite(ry) ? ry : 0; // a railing stands on its own area
@@ -789,7 +792,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       }
       cut = cutaway && (!type || type === 'w' || type === 'win' || gw) ? [] : null;
       // the facade: a thin skin on the outside of an outer wall
-      const inP = facade && outer && inside(mx + nx, mz + nz, lvl ?? 0), skin = facade && outer && (!type || type === 'w' || type === 'win') && inP !== inside(mx - nx, mz - nz, lvl ?? 0)
+      const inP = facade && outer && indoor(mx + nx, mz + nz, lvl ?? 0), skin = facade && outer && (!type || type === 'w' || type === 'win') && inP !== indoor(mx - nx, mz - nz, lvl ?? 0)
         ? (y0, h) => { const s = (inP ? -1 : 1) * (t / 2 + 0.005) / 0.3; add(facade, x1 + nx * s, z1 + nz * s, x2 + nx * s, z2 + nz * s, y0, h, 0.02, false, type === 'win' ? 0 : t + 0.02); } : () => {};
       if (type === 'half') { // a low wall (kitchen bar, stair rail): `height`, else about two thirds of the wall
         const h = Math.min(WALL_H, o?.h ?? Math.max(0.5, WALL_H * 0.62));
@@ -845,7 +848,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (cut?.length) {
         const inN = inside(mx + nx, mz + nz, lvl ?? 0), n = gn || [inN ? -nx / 0.3 : nx / 0.3, inN ? -nz / 0.3 : nz / 0.3];
         const top = Math.max(...cut.filter(m => !m.userData.cap).map(m => m.userData.y0 + m.userData.h));
-        this.cutWalls.push({ meshes: cut, n, outer: outer || !!gn, top, f: 0 });
+        this.cutWalls.push({ meshes: cut, n, outer: outer || !!gn || !!MODEL.only, top, f: 0 });
       }
     }
     cur = null; cut = null; yard = null;
@@ -1942,7 +1945,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     el.addEventListener('pointerleave', () => { this.hover = null; this.hoverF = null; });
     el.addEventListener('wheel', e => { e.preventDefault(); this.goal.radius = clamp(this.goal.radius * (1 + Math.sign(e.deltaY) * 0.09), this._nearest(), SPAN * 4.5); this.lastInput = performance.now(); this.touched = true; }, { passive: false });
   }
-  _nearest() { return this.card?._pick ? Math.min(2, SPAN * 0.5) : SPAN * 0.5; } // how close the camera comes: closer to a picked room
+  _nearest() { return this.card?._pick || MODEL.only ? Math.min(2, SPAN * 0.5) : SPAN * 0.5; } // how close the camera comes: closer to a picked room
   zoomBy(k) { this.goal.radius = clamp(this.goal.radius * k, this._nearest(), SPAN * 4.5); this.lastInput = performance.now(); this.touched = true; this._dirty = true; this._wake?.(); }
   _pan(dx, dy) {
     const T = this.T; const k = this.orbit.radius * 0.0016;
@@ -1965,9 +1968,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   _focusR() { const id = this.card?._focus || this.card?._pick; return id && this.rooms[id] ? this.rooms[id] : null; }
   _goFocus(snap) {
     const R = this._focusR(); if (!R) return false;
-    if (!this.card._focus) { // a room picked in the bar (`floor_menu`): as large as the window allows, from the angle in use
+    if (!this.card._focus || MODEL.only) { // a room picked in the bar (`floor_menu`): as large as the window allows, from the angle in use
       if (this.vmode === 'top') Object.assign(this.goal, { phi: 0.08, theta: this._topTheta() });
-      const f = this._fit(this.goal.theta, this.goal.phi, false, R); this.goal.radius = f.radius; this.goal.target.copy(f.target); this._dirty = true; return true;
+      const f = this._fit(this.goal.theta, this.goal.phi, false, R); this.goal.radius = f.radius * (MODEL.only ? 1.1 : 1); this.goal.target.copy(f.target); if (snap) { Object.assign(this.orbit, { theta: this.goal.theta, phi: this.goal.phi, radius: this.goal.radius }); this.orbit.target.copy(this.goal.target); } this._dirty = true; return true;
     }
     const [x0, z0, x1, z1] = R.box, tv = Math.tan(this.cam.fov * Math.PI / 360), th = tv * this.cam.aspect;
     const hw = (x1 - x0) / 2 + 0.9, hd = (z1 - z0) / 2 + 0.9, top = this.vmode === 'top';

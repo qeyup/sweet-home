@@ -13,6 +13,7 @@ import MARCELLUS from './fonts/marcellus-latin-400-normal.woff2'; // Marcellus, 
 import { buildModel, cleanConfig, movePiece, tabLabels, tabBadge, ownCardIds, tabCards, cardsOff } from './model.js';
 import { t as tr, setLang, isRTL, uiLang } from './i18n.js';
 import { VERSION, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
+import { onlyRoom } from './oneroom.js';
 import { dashNames } from './names.js';
 import { HouseScene } from './scene.js';
 import { CSS } from './styles.js';
@@ -113,7 +114,16 @@ export class SweetHomeCard extends HTMLElement {
     if (was && !fold && ed?.isConnected && ed._step === 'rooms' && this._built && this._tab !== 'home') this._setTab('home'); // back to the rooms: the 3D house
     this._three?.hold?.(held || fold);
     this._takeFocus();
+    // another room picked in the editor (or the whole floor again): the house is drawn again with it
+    if (this._built && this._onlyNow() !== (this._only ?? null)) { this._softNext = false; clearTimeout(this._rbT); this._rbT = setTimeout(() => { this._rbT = null; this._softNext = null; if (this.isConnected) this._rebuild(false); }, 200); }
   }
+  // the editor's preview while its plan shows only the room being edited: that room (its place in the config), so the 3D
+  // view shows it alone too. null: the whole house (always so on the dashboard)
+  _onlyNow() {
+    const ed = window.__sweetHomeEditor;
+    return ed?.isConnected && this.isConnected && this._inDialog(ed) && this._inDialog(this) ? ed.onlyRoom ?? null : null;
+  }
+  _houseKey() { return `${this._houseJSON}|${this._only ?? ''}`; } // what its 3D view was built from
   // the card editor just changed a card on a tab (Tabs & panels): its preview opens that tab (after a build, or once the
   // new preview is in the popup)
   _takeFocus() {
@@ -161,11 +171,11 @@ export class SweetHomeCard extends HTMLElement {
   // a new config (card editor): throw the old house away and build again
   _rebuild(soft = false) {
     clearTimeout(this._rbT); this._rbT = null;
-    const T3 = this._three;
-    if (soft && T3 && this.$('viewport')) this._keep3d = { scene: T3, vp: this.$('viewport') }; // moved into the new page as it is
+    const T3 = this._three, was = this._only ?? null; this._only = this._onlyNow();
+    if (soft && T3 && was === this._only && this.$('viewport')) this._keep3d = { scene: T3, vp: this.$('viewport') }; // moved into the new page as it is
     else {
       // the house changed: a new 3D view, seen from where the old one was (angle, zoom, floor, view mode)
-      if (T3) this._view = { orbit: { ...T3.orbit, target: T3.orbit.target.clone() }, goal: { ...T3.goal, target: T3.goal.target.clone() }, vmode: T3.vmode, mode: T3.mode };
+      if (T3 && was === this._only) this._view = { orbit: { ...T3.orbit, target: T3.orbit.target.clone() }, goal: { ...T3.goal, target: T3.goal.target.clone() }, vmode: T3.vmode, mode: T3.mode };
       try { T3?.pause(); T3?.renderer?.dispose(); T3?.ro?.disconnect(); T3?.io?.disconnect(); } catch (e) { /* gone */ }
     }
     if (this._sel) this._reselect = this._sel; // the open room stays open
@@ -221,7 +231,7 @@ export class SweetHomeCard extends HTMLElement {
     this._kiosk(); // kiosk mode (an entity can turn it on or off; another user can sign in on this tablet)
     this._syncUserViews(h); // My view's copy in Home Assistant (this person's), read once
     setLang(this._config?.language || h?.locale?.language || h?.language);
-    if (!this._model) this._model = buildModel(this._config || {}, h);
+    if (!this._model) this._model = onlyRoom(buildModel(this._config || {}, h), this._only ??= this._onlyNow());
     useModel(this._model);
     if (!this._built) this._build();
     if (!this._eprefsReq) { this._eprefsReq = true; this._loadEPrefs(); }
@@ -689,6 +699,7 @@ export class SweetHomeCard extends HTMLElement {
   _ehSet(s, e) { if (!s || !e) return; if (s > e) [s, e] = [e, s]; this._eh = { ...this._eh, p: 'custom', cs: s, ce: e, bar: null }; this._rerender('ehist'); }
   // Sweet Home 3D `room`: the room it is zoomed on (its id, Home Assistant area or name)
   _focusId() {
+    if (MODEL.only) return MODEL.only; // the editor's preview of one room
     const v = this._solo ? String(this._config?.room ?? '').trim().toLowerCase() : ''; if (!v) return null;
     return (ROOMS.find(r => [r.id, r.area, r.name].some(x => x != null && String(x).toLowerCase() === v)) || {}).id || null;
   }
@@ -1578,6 +1589,7 @@ export class SweetHomeCard extends HTMLElement {
   _adoptShared() {
     const S = SHARED, vp = this.$('viewport'); if (!S || !vp || !this.shadowRoot.contains(vp)) return false;
     if (S.owner?.constructor !== this.constructor) return false; // the full card and Sweet Home 3D keep their room popup in different places
+    if ((S.scene._only ?? null) !== (this._only ?? null)) { dropShared(); return false; } // the editor's preview of one room, for a card that shows the house (or the other way round)
     clearTimeout(S.timer); setShared(null);
     this._moveViewport(vp, S.vp);
     const sc = this._three = S.scene; sc.card = this;
@@ -1592,7 +1604,7 @@ export class SweetHomeCard extends HTMLElement {
     sc._wake?.();
     this._noRoomsMsg();
     // the house itself changed: a new 3D view once the changes pause, seen from the same place
-    if (sc._key !== this._houseJSON) { clearTimeout(this._rbT); this._rbT = setTimeout(() => { this._rbT = null; if (this.isConnected && this._three === sc) this._rebuild(false); }, 600); }
+    if (sc._key !== this._houseKey()) { clearTimeout(this._rbT); this._rbT = setTimeout(() => { this._rbT = null; if (this.isConnected && this._three === sc) this._rebuild(false); }, 600); }
     return true;
   }
   // no rooms yet: say how to get them instead of an empty 3D view (a new view, or one handed over by the card this one replaces)
@@ -1603,20 +1615,21 @@ export class SweetHomeCard extends HTMLElement {
     L.innerHTML = `${ic('mdi:floor-plan')}<b>${tr('No rooms yet')}</b><span>${tr('Add areas in Home Assistant (Settings → Areas) and put your devices in them: each area becomes a room. Or draw your rooms yourself: edit the dashboard, then edit this card → Rooms.')}</span>`;
   }
   async _init3d() {
+    const n = this._initN = (this._initN || 0) + 1; // built again meanwhile (another room picked quickly): the older one stops
     await new Promise(r => setTimeout(r, 0)); // the card this one replaces is removed just after: its 3D view may be handed over
-    if (this._three || this._adoptShared()) return;
+    if (n !== this._initN || this._three || this._adoptShared()) return;
     let THREE;
     THREE = this._THREE || THREE_LIB; // tests swap in a renderer stub
     let scene;
-    try { scene = new HouseScene(THREE, this); scene.arrange = !!this._arrange; await scene.ready; }
+    try { scene = new HouseScene(THREE, this); scene.arrange = !!this._arrange; await scene.ready; if (n !== this._initN) { scene.pause(); scene.renderer?.dispose(); scene.ro?.disconnect(); scene.io?.disconnect(); return; } }
     catch (e) { console.warn('sweet-home: 3D view', e); setLiteGL(); /* the GPU may have crashed: light graphics next time */ this.$('loading').innerHTML = `<span>${tr("The 3D view needs WebGL, which this browser could not start. The other tabs work as usual.")} ${tr('Close and reopen the app (or reload the page) to try again.')}</span>`; return; }
-    this._three = scene; scene._key = this._houseJSON; // the house it shows
+    this._three = scene; scene._key = this._houseKey(); scene._only = this._only ?? null; // the house it shows
     scene.setXmas(xmasOn(this._config)); // Christmas decorations
     scene.setAccent(this._ha?.accent); // the Home Assistant theme's accent (`theme: home-assistant`)
     scene._focusWas = this._focus;
     const V = this._view; this._view = null;
     if (V) { for (const k of ['orbit', 'goal']) { Object.assign(scene[k], { theta: V[k].theta, phi: V[k].phi, radius: V[k].radius }); scene[k].target.copy(V[k].target); } scene.vmode = V.vmode; scene._dirty = true; }
-    if (V && this._focus) scene._goFocus(true); // zoomed on one room: framed again after the house changed
+    if (V && this._focus && !MODEL.only) scene._goFocus(true); // zoomed on one room: framed again after the house changed
     if (!this.isConnected) scene.pause();
     this._syncHold();
     this.$('loading').classList.add('gone');

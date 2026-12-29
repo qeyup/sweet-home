@@ -1,3 +1,4 @@
+import { onlyRoom, wallParts } from '../src/oneroom.js';
 import { facadeOf, BRICK } from '../src/facade.js';
 import { outerSide, lidParts } from '../src/floorsbelow.js';
 // Model tests: run with `node test/model.test.mjs` (part of `npm test`). No browser needed.
@@ -2306,4 +2307,16 @@ test('group: its parts turn and move with it', () => {
   assert.deepEqual(at({ ...g, facing: 'n' })[1], [5, 2, undefined, undefined]);
   movePiece(g, 1, -1); assert.deepEqual(at(g)[1], [6, 3, undefined, undefined]);
   assert.deepEqual(groupParts({ type: 'group' }), []);
+});
+
+test('one room alone: its walls are cut to it, the rest of the house is left out', () => {
+  const r = { rects: [[0, 0, 4, 3]] };
+  assert.deepEqual(wallParts(r, [0, 3, 9, 3]).map(w => w.map(n => +n.toFixed(2))), [[0, 3, 4, 3]]); // goes on past the room
+  assert.deepEqual(wallParts(r, [2, 3, 2, 6]), []); // the neighbour's
+  assert.deepEqual(wallParts(r, [2, 0.5, 2, 2]), [[2, 0.5, 2, 2]]); // inside it
+  const m = buildModel({ house: { rooms: [{ name: 'A', rects: [[0, 0, 4, 3]], furniture: [{ type: 'box', x: 1, z: 1 }] }, { name: 'B', rects: [[4, 0, 8, 3]], furniture: [{ type: 'box', x: 5, z: 1 }, { type: 'floorheat', pipes: [[2, 1], [6, 1], [6, 2], [2, 2]] }] }, { name: 'C', level: 1, rects: [[0, 0, 4, 3]] }] } }, hass);
+  const o = onlyRoom(m, 1); assert.equal(onlyRoom(m, null), m); assert.equal(onlyRoom(m, 9), m);
+  assert.deepEqual([o.rooms.map(q => q.id), o.furniture.map(f => f.idx), o.levels.length, o.plan], [['b'], [0, 1], 1, m.plan]);
+  assert.ok(o.walls.length && o.walls.every(w => w[0] >= 3.9 && w[2] >= 3.9 && w[5] === 0));
+  const P = o.furniture[1].pipes; assert.equal(P.length, 1); assert.ok(P[0].every(([x]) => x >= 3.85));
 });
