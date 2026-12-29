@@ -27,6 +27,7 @@ const browser = await chromium.launch();
 
 async function open(query, viewport = { width: 1500, height: 2200 }) {
   const p = await browser.newPage({ viewport });
+  await p.addInitScript(() => { try { localStorage.getItem('sweet-home-plan-all') ?? localStorage.setItem('sweet-home-plan-all', '1'); } catch (e) { /* blocked */ } }); // the plan with every room, except where the room alone is tested
   p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
   p.outside = []; p.on('request', r => { if (!/^(http:\/\/127\.0\.0\.1|data:|blob:)/.test(r.url())) p.outside.push(r.url()); });
   await p.goto(base + query); await p.waitForFunction(() => window.ready); await p.waitForFunction(() => window.card._three, null, { timeout: 15000 });
@@ -3651,6 +3652,17 @@ try {
 
   console.log('editor: areas by name');
   p = await open('?config=demo&editor=1');
+  { const r = await p.evaluate(async () => { // the plan: only the room being edited, the others behind a button
+    const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, svg = () => editor.querySelector('.sh-plan'), names = () => [...svg().querySelectorAll('text')].map(t => t.textContent), rooms = editor._config.house.rooms, k = rooms.findIndex(r => r.area === 'kitchen');
+    const all = () => editor.querySelector('[data-planall]'); editor._step = 'rooms'; editor._sel = k; editor._mode = 'furniture'; editor._render(); await wait(50);
+    const w0 = editor._B.maxX - editor._B.minX, n0 = names().length; all().click(); await wait(50);
+    out.alone = n0 > 1 && names().length === 1 && names()[0] === editor._roomName(rooms[k], k) && editor._B.maxX - editor._B.minX < w0; out.kept = localStorage.getItem('sweet-home-plan-all') === '0';
+    const o = rooms.findIndex((r, i) => i !== k && editor._onLv(r) && r.rects?.length), q = rooms[o].rects[0]; out.noOther = editor._roomAt([(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]) === null;
+    editor.querySelector(`[data-room="${o}"]`).click(); await wait(50); out.next = names().length === 1 && names()[0] === editor._roomName(rooms[o], o);
+    editor._mode = 'shape'; editor._stool = 'draw'; editor._render(); out.draw = names().length > 1; editor._stool = 'rect'; editor._mode = 'doors'; editor._render(); out.doors = names().length === 1;
+    all().click(); await wait(50); out.back = names().length === n0; editor._mode = 'shape'; editor._render();
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('editor: the plan shows only the room being edited; Whole floor brings the others back', r === true, r); }
   { const r = await p.evaluate(() => {
     const keep = editor._config, out = {}, rooms = keep.house.rooms, k = rooms.findIndex(r => r.area === 'kitchen'), l = rooms.findIndex(r => r.area === 'living_room'), b = rooms.findIndex(r => r.area === 'bedroom'), nm = a => editor._hass.areas[a].name;
     const probs = (ch, top = {}) => { const c = JSON.parse(JSON.stringify(keep)); for (const [i, a] of ch) if (a === undefined) delete c.house.rooms[i].area; else c.house.rooms[i].area = a; editor._config = { ...c, ...top }; const t = editor._problems().map(x => x[1]).join(' | '); editor._config = keep; return t; };

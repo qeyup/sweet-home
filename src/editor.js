@@ -323,6 +323,7 @@ class SweetHomeCardEditor extends HTMLElement {
     this._stool = 'rect'; this._psel = null; this._wsel = null;
     this._hist = []; this._fut = []; this._last = null; this._lastPush = 0;
     this._guideOff = store.get('sweet-home-guide-off') === '1';
+    this._planAll = store.get('sweet-home-plan-all') === '1'; // the plan: the whole floor, or only the room being edited
     this.addEventListener('keydown', e => this._keys(e));
   }
   // the cards on the dashboard behind the editor popup stop drawing their 3D view while it is open (see the card's _syncHold)
@@ -682,7 +683,8 @@ class SweetHomeCardEditor extends HTMLElement {
       <div class="sh-guide-slot"></div>
       <div class="sh-rtools"><div class="sh-floors"></div><span style="flex:1"></span>
         <button class="sh-btn ic" data-undo title="${t('Undo')} (Ctrl+Z)" aria-label="${t('Undo')}"><ha-icon icon="mdi:undo"></ha-icon></button><button class="sh-btn ic" data-redo title="${t('Redo')} (Ctrl+Shift+Z)" aria-label="${t('Redo')}"><ha-icon icon="mdi:redo"></ha-icon></button>
-        ${rooms.length ? `<button class="sh-btn" data-grid title="${t('Snap size')}">${t('Grid')} ${this._grid} m</button>` : ''}</div>
+        ${rooms.length ? `<button class="sh-btn" data-grid title="${t('Snap size')}">${t('Grid')} ${this._grid} m</button>` : ''}
+        ${rooms.length > 1 && r && (this._mode !== 'entities' || this._lpick) ? `<button class="sh-btn" data-planall><ha-icon icon="${this._planAll ? 'mdi:crop-free' : 'mdi:floor-plan'}"></ha-icon>${t(this._planAll ? 'Only this room' : 'Whole floor')}</button>` : ''}</div>
       <div class="sh-lvname-slot"></div>
       <div class="sh-rcards">${here.map(([x, i]) => { const [st, warn] = this._roomStatus(x, i, probs); return `<button data-room="${i}" class="sh-rc${i === this._sel ? ' on' : ''}" aria-pressed="${i === this._sel}"><b><i style="background:${COLORS[i % COLORS.length]}"></i><span>${esc(this._roomName(x, i))}</span></b><small class="${warn ? 'warn' : ''}">${esc(st)}</small></button>`; }).join('')}
         <div class="sh-rc add"><button data-add><ha-icon icon="mdi:plus"></ha-icon>${t('Add room')}</button><small>${free && !this._wiz ? `<button class="lnk" data-wiz>${t('Room by room')}</button>` : ''}${free ? `${free && !this._wiz ? ' · ' : ''}<button class="lnk" data-import>${rooms.length ? t('Other areas ({0})', free) : t('All my areas ({0})', free)}</button>` : `<span>${t('Draw it on the plan')}</span>`} · <button class="lnk" data-addgarage>${t('Add a garage')}</button> · <button class="lnk" data-addgarden>${t('Add a garden')}</button></small></div></div>
@@ -700,6 +702,7 @@ class SweetHomeCardEditor extends HTMLElement {
     body.querySelector('[data-undo]').addEventListener('click', () => this._undo());
     body.querySelector('[data-redo]').addEventListener('click', () => this._undo(true));
     this._syncUndo();
+    body.querySelector('[data-planall]')?.addEventListener('click', () => { this._planAll = !this._planAll; store.set('sweet-home-plan-all', this._planAll ? '1' : '0'); this._render(); });
     body.querySelector('[data-grid]')?.addEventListener('click', () => { this._grid = this._grid === 0.5 ? 0.25 : this._grid === 0.25 ? 1 : 0.5; this._render(); });
     body.querySelector('[data-add]').addEventListener('click', () => {
       const nr = { name: `Room ${rooms.length + 1}`, rects: [] }; this._setLv(nr, this._lvl); rooms.push(nr); this._sel = rooms.length - 1; this._mode = 'shape'; this._rsel = null; this._emit(); this._render();
@@ -942,6 +945,19 @@ class SweetHomeCardEditor extends HTMLElement {
   }
 
   /* ---------------- the floor plan ---------------- */
+  // is a line (a door, an opening…) in a room or on its outline, and not just touching its corner? `any`: also when only a part of it is (a long wall)
+  _inRoom(r, q, any) {
+    const { poly, rects } = shapeOf(r), edges = (poly ? [poly] : rects.map(([a, b, c, d]) => [[a, b], [c, b], [c, d], [a, d]])).flatMap(P => P.map((p, i) => [...p.slice(0, 2), ...P[(i + 1) % P.length].slice(0, 2)]));
+    return [0.1, 0.25, 0.5, 0.75, 0.9].filter(t => { const p = [q[0] + (q[2] - q[0]) * t, q[1] + (q[3] - q[1]) * t]; return (poly ? inPoly(p[0], p[1], poly) : rects.some(b => inBox(p, b))) || edges.some(e => segDist(p, e) <= 0.3); }).length >= (any ? 1 : 3);
+  }
+  // the room the plan shows alone: the one being edited. null: the whole floor (asked for, a new room to draw, the walls of one being drawn, or a door or wall picked elsewhere)
+  _onlyRoom() {
+    const r = this._rooms[this._sel], H = this._H; if (this._planAll || this._wiz || !r || this._rooms.length < 2 || !this._onLv(r) || !roomBox(r)) return null;
+    if (this._mode === 'shape' && this._stool === 'draw') return null;
+    const w = this._mode === 'shape' && this._stool === 'wall' ? arr(H.extra_walls)[this._wsel] : null; if (w && !extraWalls([w]).some(q => this._inRoom(r, q, true))) return null;
+    const d = this._mode === 'doors' && this._dsel, o = d && arr({ door: H.doors, opening: H.openings, window: H.windows, badge: H.lock_badges }[d.k])[d.i];
+    const q = o && (Array.isArray(o) ? o : o.from && o.to ? [...o.from, ...o.to] : o.x != null ? [o.x, o.z, o.x, o.z] : null); return q && !this._inRoom(r, q) ? null : r;
+  }
   _bounds() {
     const H = this._H, xs = [0, 12], zs = [0, 9];
     for (const r of this._rooms) {
@@ -952,6 +968,11 @@ class SweetHomeCardEditor extends HTMLElement {
     for (const w of extraWalls(H.extra_walls)) { xs.push(w[0], w[2]); zs.push(w[1], w[3]); }
     if (this._wiz) { const [x0, z0] = this._wizSpot(this._lvl), [ww, wd] = this._wizDims(); xs.push(x0, x0 + ww); zs.push(z0, z0 + wd + 1); } // the next room's preview fits too
     this._B = { minX: Math.min(...xs) - 1, minZ: Math.min(...zs) - 1, maxX: Math.max(...xs) + 2, maxZ: Math.max(...zs) + 2, S: 40 };
+    const one = this._only = this._onlyRoom();
+    if (one) { // only this room, as large as the plan is wide, with a metre around it to pull it bigger; never much taller than wide
+      const bs = [roomBox(one), ...arr(one.furniture).map(f => fpBox(footprint(f)))], b = [0, 1, 2, 3].map(k => Math[k < 2 ? 'min' : 'max'](...bs.map(x => x[k])) + (k < 2 ? -1 : 1));
+      const more = Math.max(0, ((b[3] - b[1]) / 1.3 - (b[2] - b[0])) / 2); this._B = { minX: b[0] - more, minZ: b[1], maxX: b[2] + more, maxZ: b[3], S: Math.max(40, Math.min(90, 560 / (b[2] - b[0] + 2 * more))) };
+    }
     // placing a room's lights: the plan shows that room (and a little around it), so a spot can be put precisely
     const lr = this._mode === 'entities' && this._lpick && roomBox(this._rooms[this._sel] || {});
     if (lr) this._B = { minX: lr[0] - 0.6, minZ: lr[1] - 0.6, maxX: lr[2] + 0.6, maxZ: lr[3] + 0.6, S: 60 };
@@ -964,21 +985,27 @@ class SweetHomeCardEditor extends HTMLElement {
     const x0 = Math.ceil(B.minX / g) * g, z0 = Math.ceil(B.minZ / g) * g;
     for (let x = x0; x <= B.maxX + 1e-6; x += g) h += `<line x1="${X(x)}" y1="0" x2="${X(x)}" y2="${Z(B.maxZ)}" stroke="var(--divider-color)" stroke-width="${Math.abs(x - Math.round(x)) < 1e-6 ? 1.2 : 0.4}"/>`;
     for (let z = z0; z <= B.maxZ + 1e-6; z += g) h += `<line x1="0" y1="${Z(z)}" x2="${X(B.maxX)}" y2="${Z(z)}" stroke="var(--divider-color)" stroke-width="${Math.abs(z - Math.round(z)) < 1e-6 ? 1.2 : 0.4}"/>`;
-    const shape = this._mode === 'shape';
+    const shape = this._mode === 'shape', only = this._only, mine = r => !only || r === only, by = seg => !only || this._inRoom(only, seg);
     const pathOf = poly => 'M ' + poly.map(([x, z]) => `${X(x)} ${Z(z)}`).join(' L ') + ' Z';
     rooms.forEach((r, i) => { // rooms drawn as outlines
-      const poly = roomOutline(r); if (!poly) return;
+      const poly = roomOutline(r); if (!poly || !mine(r)) return;
       const c = COLORS[i % COLORS.length], on = i === this._sel;
       if (!this._onLv(r)) { h += `<path d="${pathOf(poly)}" fill="none" stroke="var(--secondary-text-color)" stroke-opacity=".45" stroke-dasharray="4 5" pointer-events="none"/>`; return; }
       h += `<path d="${pathOf(poly)}" fill="${c}" fill-opacity="${on ? (shape ? 0.42 : 0.28) : 0.14}" stroke="${c}" stroke-width="${on ? 2.5 : 1.2}" stroke-linejoin="round"/>`;
     });
-    rooms.forEach((r, i) => (roomOutline(r) ? [] : r.rects || []).forEach(([x1, z1, x2, z2], k) => {
+    rooms.forEach((r, i) => (roomOutline(r) || !mine(r) ? [] : r.rects || []).forEach(([x1, z1, x2, z2], k) => {
       const c = COLORS[i % COLORS.length], on = i === this._sel;
       if (!this._onLv(r)) { h += `<rect x="${X(Math.min(x1, x2))}" y="${Z(Math.min(z1, z2))}" width="${Math.abs(x2 - x1) * S}" height="${Math.abs(z2 - z1) * S}" fill="none" stroke="var(--secondary-text-color)" stroke-opacity=".45" stroke-dasharray="4 5" pointer-events="none"/>`; return; }
       h += `<rect x="${X(Math.min(x1, x2))}" y="${Z(Math.min(z1, z2))}" width="${Math.abs(x2 - x1) * S}" height="${Math.abs(z2 - z1) * S}" fill="${c}" fill-opacity="${on ? (shape ? 0.42 : 0.28) : 0.14}" stroke="${c}" stroke-width="${on && shape && k === this._rsel ? 4 : on ? 2.5 : 1.2}"/>`;
     }));
     // walls as the card will draw them (dark), windows (blue), railings (dashed)
     const wl = this._walls();
+    // one room alone: of what is on the walls, only its own stretch
+    if (only) {
+      const { poly, rects } = shapeOf(only), at = `fill="#fff" stroke="#fff" stroke-width="${S * 0.3}" stroke-linejoin="round"`;
+      h += `<mask id="shone" maskUnits="userSpaceOnUse" x="0" y="0" width="${(B.maxX - B.minX) * S}" height="${(B.maxZ - B.minZ) * S}">${poly ? `<path d="${pathOf(poly)}" ${at}/>` : rects.map(([a, b2, c, d]) => `<rect x="${X(Math.min(a, c))}" y="${Z(Math.min(b2, d))}" width="${Math.abs(c - a) * S}" height="${Math.abs(d - b2) * S}" ${at}/>`).join('')}</mask>`;
+    }
+    const own = html => (only && html ? `<g mask="url(#shone)">${html}</g>` : html), before = h; h = '';
     // separate walls: full (dark), half (dashed), glass (light blue); the selected one is highlighted
     const ew = arr(H.extra_walls);
     ew.forEach((w, i) => {
@@ -987,9 +1014,10 @@ class SweetHomeCardEditor extends HTMLElement {
       for (const [x1, z1, x2, z2] of pieces) h += `<line x1="${X(x1)}" y1="${Z(z1)}" x2="${X(x2)}" y2="${Z(z2)}" stroke="${on ? 'var(--primary-color)' : ty === 'glass' ? '#7dd3fc' : ty === 'fence' ? '#a16207' : 'var(--primary-text-color)'}" stroke-opacity="${on ? 1 : 0.75}" stroke-width="${on ? 8 : ty === 'half' || ty === 'fence' ? 4 : 6}" ${ty === 'half' ? 'stroke-dasharray="7 5"' : ty === 'fence' ? 'stroke-dasharray="2 4"' : ''} stroke-linecap="round" pointer-events="none"/>`;
     });
     for (const [x1, z1, x2, z2, t] of wl) h += `<line x1="${X(x1)}" y1="${Z(z1)}" x2="${X(x2)}" y2="${Z(z2)}" stroke="${t === 'win' ? '#38bdf8' : 'var(--primary-text-color)'}" stroke-opacity="${t === 'win' ? 0.9 : 0.55}" stroke-width="${t === 'win' ? 5 : 4}" ${t === 'rail' || t === 'kerb' ? 'stroke-dasharray="6 6"' : ''} stroke-linecap="round" pointer-events="none"/>`;
+    h = before + own(h);
     // furniture
     const fur = this._mode === 'furniture' || this._mode === 'doors';
-    rooms.forEach((r, i) => this._onLv(r) && arr(r.furniture).forEach((f, k) => {
+    rooms.forEach((r, i) => this._onLv(r) && mine(r) && arr(r.furniture).forEach((f, k) => {
       const fp = footprint(f), on = i === this._sel && k === this._fsel && this._mode === 'furniture', linked = furnEntities(f).length;
       const st = `fill="${linked ? 'var(--primary-color)' : 'var(--primary-text-color)'}" fill-opacity="${on ? 0.5 : fur ? (linked ? 0.32 : 0.16) : 0.08}" stroke="${on ? 'var(--primary-color)' : 'var(--primary-text-color)'}" stroke-opacity="${fur ? 0.7 : 0.25}" stroke-width="${on ? 3 : 1}" ${f.type === 'fan' ? 'stroke-dasharray="5 4"' : ''}`;
       if (f.type === 'sprinkler') h += `<circle cx="${X(fp.circle[0])}" cy="${Z(fp.circle[1])}" r="${N(f.radius, 2) * S}" fill="#38bdf8" fill-opacity=".08" stroke="#38bdf8" stroke-opacity=".5" stroke-dasharray="4 4" pointer-events="none"/>`;
@@ -1014,22 +1042,22 @@ class SweetHomeCardEditor extends HTMLElement {
       }
     }));
     // house-level furniture (YAML only): faint
-    for (const f of arr(H.furniture)) { const b = fpBox(footprint(f)); h += `<rect x="${X(b[0])}" y="${Z(b[1])}" width="${(b[2] - b[0]) * S}" height="${(b[3] - b[1]) * S}" fill="none" stroke="var(--secondary-text-color)" stroke-dasharray="3 3" pointer-events="none"/>`; }
+    if (!only) for (const f of arr(H.furniture)) { const b = fpBox(footprint(f)); h += `<rect x="${X(b[0])}" y="${Z(b[1])}" width="${(b[2] - b[0]) * S}" height="${(b[3] - b[1]) * S}" fill="none" stroke="var(--secondary-text-color)" stroke-dasharray="3 3" pointer-events="none"/>`; }
     // doors, openings, badges
     const dsel = this._dsel, dOn = (k, i) => this._mode === 'doors' && dsel && dsel.k === k && dsel.i === i;
-    arr(H.openings).forEach((o, i) => { if (this._onLv(o)) h += `<line x1="${X(o[0])}" y1="${Z(o[1])}" x2="${X(o[2])}" y2="${Z(o[3])}" stroke="#a3e635" stroke-width="${dOn('opening', i) ? 9 : 6}" stroke-dasharray="4 4" stroke-linecap="round"/>`; });
-    if (Array.isArray(H.windows)) H.windows.forEach((w, i) => { if (dOn('window', i) && this._onLv(w)) h += `<line x1="${X(w[0])}" y1="${Z(w[1])}" x2="${X(w[2])}" y2="${Z(w[3])}" stroke="#38bdf8" stroke-width="10" stroke-opacity=".5" stroke-linecap="round"/>`; });
+    arr(H.openings).forEach((o, i) => { if (this._onLv(o) && by(o)) h += `<line x1="${X(o[0])}" y1="${Z(o[1])}" x2="${X(o[2])}" y2="${Z(o[3])}" stroke="#a3e635" stroke-width="${dOn('opening', i) ? 9 : 6}" stroke-dasharray="4 4" stroke-linecap="round"/>`; });
+    if (Array.isArray(H.windows)) H.windows.forEach((w, i) => { if (dOn('window', i) && this._onLv(w) && by(w)) h += `<line x1="${X(w[0])}" y1="${Z(w[1])}" x2="${X(w[2])}" y2="${Z(w[3])}" stroke="#38bdf8" stroke-width="10" stroke-opacity=".5" stroke-linecap="round"/>`; });
     arr(H.doors).forEach((d, i) => {
-      if (!d.from || !d.to || !this._onLv(d)) return; const on = dOn('door', i);
+      if (!d.from || !d.to || !this._onLv(d) || !by([...d.from, ...d.to])) return; const on = dOn('door', i);
       const dc = d.gate ? '#ca8a04' : d.garage ? '#94a3b8' : d.style ? '#38bdf8' : '#fb923c'; // a gate: amber; a garage door: grey; a glass door: light blue
       h += `<line x1="${X(d.from[0])}" y1="${Z(d.from[1])}" x2="${X(d.to[0])}" y2="${Z(d.to[1])}" stroke="${dc}" stroke-width="${on ? 9 : 6}" stroke-linecap="round" ${d.entity ? '' : 'stroke-dasharray="10 4"'}/>`;
       if (d.garage || d.style === 'sliding') return; // a garage door rolls up, a sliding door slides: no swing to draw
       const L = Math.hypot(d.to[0] - d.from[0], d.to[1] - d.from[1]) * S, sw = (d.side ?? 1) > 0 ? 1 : 0;
       h += `<path d="M ${X(d.to[0])} ${Z(d.to[1])} A ${L} ${L} 0 0 ${sw} ${X(d.from[0]) + (Z(d.to[1]) - Z(d.from[1])) * (sw ? -1 : 1)} ${Z(d.from[1]) + (X(d.to[0]) - X(d.from[0])) * (sw ? 1 : -1)}" fill="none" stroke="${dc}" stroke-opacity=".5" stroke-dasharray="4 4" pointer-events="none"/>`;
     });
-    arr(H.lock_badges).forEach((b, i) => { if (this._onLv(b)) h += `<circle cx="${X(N(b.x, 0))}" cy="${Z(N(b.z, 0))}" r="${dOn('badge', i) ? 10 : 7}" fill="#34d399" stroke="var(--card-background-color)" stroke-width="2"/>`; });
+    arr(H.lock_badges).forEach((b, i) => { if (this._onLv(b) && by([N(b.x, 0), N(b.z, 0), N(b.x, 0), N(b.z, 0)])) h += `<circle cx="${X(N(b.x, 0))}" cy="${Z(N(b.z, 0))}" r="${dOn('badge', i) ? 10 : 7}" fill="#34d399" stroke="var(--card-background-color)" stroke-width="2"/>`; });
     // room names
-    rooms.forEach((r, i) => { const q = shapeOf(r).rects[0]; if (q && this._onLv(r)) h += `<text x="${X((q[0] + q[2]) / 2)}" y="${Z((q[1] + q[3]) / 2)}" text-anchor="middle" dominant-baseline="middle" font-size="${S * 0.38}" font-weight="${i === this._sel ? 700 : 400}" fill="var(--primary-text-color)" pointer-events="none" paint-order="stroke" stroke="var(--secondary-background-color)" stroke-width="4">${esc(this._roomName(r, i))}</text>`; });
+    rooms.forEach((r, i) => { const q = shapeOf(r).rects[0]; if (q && this._onLv(r) && mine(r)) h += `<text x="${X((q[0] + q[2]) / 2)}" y="${Z((q[1] + q[3]) / 2)}" text-anchor="middle" dominant-baseline="middle" font-size="${S * 0.38}" font-weight="${i === this._sel ? 700 : 400}" fill="var(--primary-text-color)" pointer-events="none" paint-order="stroke" stroke="var(--secondary-background-color)" stroke-width="4">${esc(this._roomName(r, i))}</text>`; });
     if (this._mode === 'entities' && this._lpick) h += this._lightMarks(X, Z);
     // handles: corners of the selected rectangle (Shape) or piece (Furniture)
     for (const [x, z] of this._handles()) h += `<circle cx="${X(x)}" cy="${Z(z)}" r="8" fill="var(--card-background-color)" stroke="var(--primary-color)" stroke-width="3"/>`;
@@ -1123,6 +1151,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const rooms = this._rooms;
     const hit = r => { const { poly, rects } = shapeOf(r); return poly ? inPoly(p[0], p[1], poly) : rects.some(q => inBox(p, q)); };
     if (rooms[this._sel] && this._onLv(rooms[this._sel]) && hit(rooms[this._sel])) return this._sel;
+    if (this._only) return null; // the others are not on the plan
     const i = rooms.findIndex(r => this._onLv(r) && hit(r)); return i < 0 ? null : i;
   }
   _startOp(p, tol, snap) {
@@ -1322,7 +1351,7 @@ class SweetHomeCardEditor extends HTMLElement {
     if (sel) for (const k of ['from', 'to']) if (Math.hypot(p[0] - sel[k][0], p[1] - sel[k][1]) <= tol) {
       return { move: m => { sel[k] = [snap(m[0]), snap(m[1])]; }, end: moved => moved };
     }
-    const hit = list.findIndex(w => { if (!this._onLv(Array.isArray(w) ? w : w || {})) return false; return extraWalls([w]).some(q => segDist(p, q.slice(0, 4)) <= tol * 0.7); });
+    const hit = list.findIndex(w => { if (!this._onLv(Array.isArray(w) ? w : w || {})) return false; return extraWalls([w]).some(q => (!this._only || this._inRoom(this._only, q, true)) && segDist(p, q.slice(0, 4)) <= tol * 0.7); });
     if (hit >= 0) {
       const o = asObj(hit), f0 = o.from.slice(), t0 = o.to.slice();
       return { move: m => { this._wsel = hit; const dx = snap(m[0] - p[0]), dz = snap(m[1] - p[1]); o.from = [r2(f0[0] + dx), r2(f0[1] + dz)]; o.to = [r2(t0[0] + dx), r2(t0[1] + dz)]; }, end: moved => { this._wsel = hit; return moved; } };
@@ -1338,7 +1367,7 @@ class SweetHomeCardEditor extends HTMLElement {
     };
   }
   _pieceAt(p, pad) {
-    const rooms = this._rooms, order = [this._sel, ...rooms.keys()].filter((v, i, a) => a.indexOf(v) === i && rooms[v] && this._onLv(rooms[v]));
+    const rooms = this._rooms, order = [this._sel, ...(this._only ? [] : rooms.keys())].filter((v, i, a) => a.indexOf(v) === i && rooms[v] && this._onLv(rooms[v]));
     for (const ri of order) {
       const list = arr(rooms[ri]?.furniture);
       for (let fi = list.length - 1; fi >= 0; fi--) {
@@ -1352,11 +1381,11 @@ class SweetHomeCardEditor extends HTMLElement {
     return null;
   }
   _doorItemAt(p, tol) {
-    const H = this._H;
+    const H = this._H, by = q => !this._only || this._inRoom(this._only, q);
     for (const [i, b] of arr(H.lock_badges).entries()) if (this._onLv(b) && Math.hypot(p[0] - N(b.x, 0), p[1] - N(b.z, 0)) <= tol) return { k: 'badge', i };
-    for (const [i, d] of arr(H.doors).entries()) if (d.from && d.to && this._onLv(d) && segDist(p, [...d.from, ...d.to]) <= tol * 0.7) return { k: 'door', i };
-    for (const [i, o] of arr(H.openings).entries()) if (this._onLv(o) && segDist(p, o) <= tol * 0.7) return { k: 'opening', i };
-    if (Array.isArray(H.windows)) for (const [i, w] of H.windows.entries()) if (this._onLv(w) && segDist(p, w) <= tol * 0.7) return { k: 'window', i };
+    for (const [i, d] of arr(H.doors).entries()) if (d.from && d.to && this._onLv(d) && by([...d.from, ...d.to]) && segDist(p, [...d.from, ...d.to]) <= tol * 0.7) return { k: 'door', i };
+    for (const [i, o] of arr(H.openings).entries()) if (this._onLv(o) && by(o) && segDist(p, o) <= tol * 0.7) return { k: 'opening', i };
+    if (Array.isArray(H.windows)) for (const [i, w] of H.windows.entries()) if (this._onLv(w) && by(w) && segDist(p, w) <= tol * 0.7) return { k: 'window', i };
     return null;
   }
 
