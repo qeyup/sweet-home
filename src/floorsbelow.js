@@ -57,7 +57,7 @@ function baked(T, list) {
 // Returns { shells: {level: group}, skirts: {level: group}, height }. A shell stands from its floor up to the next one;
 // a skirt closes the gap under an upper floor that sticks out over the one below.
 export function buildBelow(S, { rooms, walls, doors, furn, height, leans = [] }) {
-  const T = S.T, levels = [...new Set(rooms.map(r => r.level ?? 0))].sort((a, b) => a - b), shells = {}, skirts = {}, SLAB = 0.3;
+  const T = S.T, levels = [...new Set(rooms.map(r => r.level ?? 0))].sort((a, b) => a - b), shells = {}, skirts = {}, SLAB = 0.3, brim = S.ghostOp != null ? -0.02 : 0; // under walls that turn clear its top shows: just below the floor's
   const wall = S.facade || new T.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.9 }), roof = new T.MeshStandardMaterial({ color: 0x9a948b, roughness: 0.95, side: T.DoubleSide });
   const pane = new T.MeshPhysicalMaterial({ color: 0x9ad7ff, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.12, depthWrite: false }), frame = S.winMat, plaster = new T.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.9 });
   const wells = l => furn.filter(f => f.type === 'stairs' && f.well && (rooms.find(r => r.id === f.room)?.level ?? 0) === l).map(f => f.well);
@@ -76,7 +76,7 @@ export function buildBelow(S, { rooms, walls, doors, furn, height, leans = [] })
     const gates = doors.filter(d => (d.level ?? 0) === l && !d.gate).map(d => [d, [d.x, d.z, d.x + d.vx * d.w, d.z + d.vz * d.w]]).map(([d, s]) => [d, s, outerSide(here, ...s)]).filter(q => q[2]);
     const joins = wallMeets(outside.map(([q]) => ({ q, t: 0.22 }))), at0 = [0, 0]; // where they meet, their ends are cut to fit
     if (i) { // under an upper floor: its slab, seen from outside
-      const g = skirts[l] = new T.Group(); outside.forEach(([q], k) => box(g, wall, q, -SLAB, 0, 0.22, 0.22, at0, joins[k])); for (const [, s] of gates) box(g, wall, s, -SLAB, 0, 0.22);
+      const g = skirts[l] = new T.Group(); outside.forEach(([q], k) => box(g, wall, q, -SLAB, brim, 0.22, 0.22, at0, joins[k])); for (const [, s] of gates) box(g, wall, s, -SLAB, brim, 0.22);
       lid(g, l, -SLAB, wells(l));
     }
     if (i === levels.length - 1) return;

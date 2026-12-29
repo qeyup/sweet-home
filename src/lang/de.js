@@ -2015,6 +2015,7 @@ export default {
   'Walls (they follow the view as you turn it; seen from above every wall stands)': 'Wände (sie folgen der Ansicht beim Drehen; von oben gesehen stehen alle Wände)',
   'Off: every wall as it is': 'Aus: alle Wände unverändert',
   'See-through: the outer walls turned towards you fade': 'Durchsichtig: Die dir zugewandten Außenwände werden durchsichtig',
+  'Almost clear: the walls in front of the rooms keep their height and turn see-through': 'Fast durchsichtig: Die Wände vor den Räumen behalten ihre Höhe und werden durchscheinend',
   'Cutaway: the walls in front of the rooms drop low, the back walls stay up': 'Schnittansicht: Die Wände vor den Räumen werden niedrig, die hinteren bleiben stehen',
   'Buttons (switches turn on / off; buttons, scripts and scenes run)': 'Tasten (Schalter schalten ein / aus; Tasten, Skripte und Szenen werden ausgeführt)',
   'Icon (empty: the entity’s icon)': 'Symbol (leer: das Symbol der Entität)',

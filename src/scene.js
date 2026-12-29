@@ -771,9 +771,11 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (cut) { m.userData.y0 = y0; m.userData.h = h; m.userData.cap = mat === capMat || mat === kerbMat; cut.push(m); }
       return m;
     };
+    // `wall_fade: ghost`: the same walls keep their height and turn almost clear instead (`wall_opacity`, 0.1)
+    const wo = Number(this.card?._config?.wall_opacity ?? 0.1); this.ghostOp = this.card?._config?.wall_fade === 'ghost' ? Math.min(0.9, Math.max(0, Number.isFinite(wo) ? wo : 0.1)) : null;
     // `wall_fade: cutaway`: walls in front of the rooms are cut down low, the back walls stay up (a dollhouse
     // walls-down look; doors stay as they are); the cut walls keep their dark cap on top
-    const cutaway = this.card?._config?.wall_fade === 'cutaway'; let cut = null, yard = null; this.cutWalls = [];
+    const WF = this.card?._config?.wall_fade, cutaway = WF === 'cutaway' || WF === 'ghost'; let cut = null, yard = null; this.cutWalls = [];
     // `wall_fade`: the outer walls whose outside faces the camera turn see-through (a cut-away view that follows the camera)
     const fade = this.card?._config?.wall_fade === true; let cur = null; this.fadeWalls = [];
     // an outer wall has no room on one of its sides: it is drawn thicker
@@ -799,7 +801,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const low = this._low(lvl), sides = low < 0 && !o ? this._beside(x1, z1, x2, z2, lvl) : [];
       const ry = type === 'rail' || type === 'kerb' ? sides.filter(r => r?.outdoor && !r.noWalls).reduce((a, r) => Math.max(a, r.railElev), -Infinity) : 0, base = Number.isFinite(ry) ? ry : 0; // a railing stands on its own area
       cur = cut = null; yard = ['rail', 'kerb', 'fence'].includes(type) ? ((this.yard ||= {})[lvl ?? 0] ||= []) : null;
-      if (low < 0 && !o && (!type || type === 'w' || type === 'win') && sides.some(r => !r || r.outdoor)) add(facade || wallMat, x1, z1, x2, z2, low, -low, t, true, over); // the house's foot, down to the ground
+      if (low < 0 && !o && (!type || type === 'w' || type === 'win') && sides.some(r => !r || r.outdoor)) add(facade || wallMat, x1, z1, x2, z2, low, -low - (this.ghostOp != null ? 0.02 : 0), t, true, over); // the house's foot, down to the ground
       cur = fade && outer ? [] : null;
       // `garden_walls`: a solid wall instead of an outdoor area's railing, on the sides it names
       let gw = null, gn = null;
@@ -863,6 +865,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         for (const m of cur) { m.material = m.material.clone(); m.userData.op0 = m.material.opacity; m.userData.cast0 = m.castShadow; }
         this.fadeWalls.push({ meshes: cur, out, op: 1 });
       }
+      if (cut?.length && this.ghostOp != null) { // its own materials, so it can turn clear alone
+        const own = new Map(); for (const m of cut) { if (!own.has(m.material)) own.set(m.material, m.material.clone()); m.material = own.get(m.material); m.userData.op0 = m.material.opacity; m.userData.cast0 = m.castShadow; }
+      }
       if (cut?.length) {
         const inN = inside(mx + nx, mz + nz, lvl ?? 0), n = gn || [inN ? -nx / 0.3 : nx / 0.3, inN ? -nz / 0.3 : nz / 0.3];
         const top = Math.max(...cut.filter(m => !m.userData.cap).map(m => m.userData.y0 + m.userData.h));
@@ -913,6 +918,14 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const goal = this._base() !== this.level ? 0 : face > 0.45 ? 1 : face > 0.2 ? (face - 0.2) / 0.25 : 0;
       const d = goal - W.f; if (Math.abs(d) < 0.003) continue;
       W.f += d * k; mv += Math.abs(d);
+      if (this.ghostOp != null) {
+        const op = 1 + (this.ghostOp - 1) * W.f, solid = op > 0.6;
+        for (const m of W.meshes) {
+          const mat = m.material, o = m.userData.op0 * op, see = o < 0.999; mat.opacity = o; if (mat.transparent !== see) { mat.transparent = see; mat.needsUpdate = true; } mat.depthWrite = solid && m.userData.op0 === 1;
+          const cast = m.userData.cast0 && solid; if (m.castShadow !== cast) { m.castShadow = cast; this.renderer.shadowMap.needsUpdate = true; }
+        }
+        continue;
+      }
       const C = W.top + (low - W.top) * W.f;
       for (const m of W.meshes) {
         const { y0, h, cap } = m.userData;

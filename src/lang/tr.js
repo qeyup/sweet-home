@@ -2015,6 +2015,7 @@ export default {
   'Walls (they follow the view as you turn it; seen from above every wall stands)': 'Duvarlar (görünümü çevirdikçe onu izler; üstten bakınca tüm duvarlar ayaktadır)',
   'Off: every wall as it is': 'Kapalı: tüm duvarlar olduğu gibi',
   'See-through: the outer walls turned towards you fade': 'Saydam: size dönük dış duvarlar soluklaşır',
+  'Almost clear: the walls in front of the rooms keep their height and turn see-through': 'Neredeyse saydam: odaların önündeki duvarlar yüksekliğini korur ve saydamlaşır',
   'Cutaway: the walls in front of the rooms drop low, the back walls stay up': 'Kesit: odaların önündeki duvarlar alçalır, arka duvarlar ayakta kalır',
   'Buttons (switches turn on / off; buttons, scripts and scenes run)': 'Düğmeler (anahtarlar açılır / kapanır; düğmeler, betikler ve sahneler çalışır)',
   'Icon (empty: the entity’s icon)': 'Simge (boş: varlığın simgesi)',

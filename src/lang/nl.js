@@ -2015,6 +2015,7 @@ export default {
   'Walls (they follow the view as you turn it; seen from above every wall stands)': 'Muren (ze volgen de weergave als je draait; van boven gezien staan alle muren)',
   'Off: every wall as it is': 'Uit: elke muur zoals hij is',
   'See-through: the outer walls turned towards you fade': 'Doorzichtig: de buitenmuren aan jouw kant vervagen',
+  'Almost clear: the walls in front of the rooms keep their height and turn see-through': 'Bijna doorzichtig: de muren vóór de kamers houden hun hoogte en worden doorschijnend',
   'Cutaway: the walls in front of the rooms drop low, the back walls stay up': 'Doorsnede: de muren vóór de kamers zakken, de achterste blijven staan',
   'Buttons (switches turn on / off; buttons, scripts and scenes run)': 'Knoppen (schakelaars gaan aan / uit; knoppen, scripts en scènes worden uitgevoerd)',
   'Icon (empty: the entity’s icon)': 'Pictogram (leeg: het pictogram van de entiteit)',

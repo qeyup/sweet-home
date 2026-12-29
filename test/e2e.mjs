@@ -2444,16 +2444,16 @@ try {
     i().checked = false; i().dispatchEvent(new Event('change')); const off = editor._config.door_flash;
     i().checked = true; i().dispatchEvent(new Event('change')); return (def === true && off === false && !('door_flash' in editor._config)) || JSON.stringify({ def, off });
   }) === true);
-  check('Look: Walls is Off / See-through / Cutaway (true / cutaway saved, Off removes it); changing it redraws the 3D house', await p.evaluate(async () => {
+  check('Look: Walls is Off / See-through / Cutaway / Almost clear (true / cutaway / ghost saved, Off removes it); changing it redraws the 3D house', await p.evaluate(async () => {
     const s = () => editor.querySelector('ha-form select[name=wall_fade]'); if (!s()) return 'no field'; const sc0 = card._three;
     const opts = [...s().options].map(o => o.value).join(','), def = s().value, set = v => { s().value = v; s().dispatchEvent(new Event('change')); return editor._config.wall_fade; };
-    const cut = set('cutaway'), fade = set('fade'), off = set('off');
+    const ghost = set('ghost'), cut = set('cutaway'), fade = set('fade'), off = set('off');
     const c2 = new (customElements.get('t-card'))(); c2.setConfig({ ...card._config, wall_fade: undefined }); const k0 = c2._houseJSON; // a card off the page: the live one is not rebuilt
     c2.setConfig({ ...card._config, wall_fade: 'cutaway' }); const redraw = c2._houseJSON !== k0;
     // the live card redraws its house for the walls picked above: wait for that, so the next tests start on a settled card
     for (let i = 0; i < 100 && !(card._three && card._three !== sc0); i++) await new Promise(r => setTimeout(r, 150));
     await card._three?.ready; await settle();
-    return (opts === 'off,fade,cutaway' && def === 'off' && cut === 'cutaway' && fade === true && off === undefined && !('wall_fade' in editor._config) && redraw) || JSON.stringify({ opts, def, cut, fade, off, redraw });
+    return (opts === 'off,fade,cutaway,ghost' && ghost === 'ghost' && def === 'off' && cut === 'cutaway' && fade === true && off === undefined && !('wall_fade' in editor._config) && redraw) || JSON.stringify({ opts, def, cut, fade, off, redraw });
   }) === true);
   check('Look → Start on: My view saved for this computer only shows as My view (Only this computer); another choice forgets it', await p.evaluate(async () => {
     const key = `sweet-home:${location.pathname.split('/')[1] || 'lovelace'}:myview`, wait = ms => new Promise(r => setTimeout(r, ms));
@@ -3755,7 +3755,7 @@ try {
     return Object.values(out).every(v => v === true) || JSON.stringify(out);
   }); check('Sweet Home 3D: the energy strip says what the sun gives, what the home uses and which way the grid goes', r === true, r); }
   { const r = await p.evaluate(async () => { // the floors under the shown one: clear windows with the rooms behind them, and a roof on a floor of its own
-    const cfg = card._config, wait = ms => new Promise(r => setTimeout(r, ms)), room = (id, level, furniture) => ({ id, name: id, level, points: [[0, 0], [6, 0], [6, 5], [0, 5]], furniture });
+    const lv0 = card._level, cfg = card._config, wait = ms => new Promise(r => setTimeout(r, ms)), room = (id, level, furniture) => ({ id, name: id, level, points: [[0, 0], [6, 0], [6, 5], [0, 5]], furniture });
     card.setConfig({ ...cfg, room: undefined, floors_below: true, house: { rooms: [room('low', 0, [{ type: 'table', x: 3, z: 2 }]), room('up', 1, [{ type: 'solar', x: 3, z: 4 }])], windows: [[1, 5, 4, 5]], roofs: [{ from: [0, 0], to: [6, 5], own_floor: true }] } });
     for (let i = 0; i < 80 && !(card._three?.rooms?.low && card._three.below); i++) await wait(150);
     const S = card._three, out = { built: !!S?.below }; if (S?.below) {
@@ -3763,9 +3763,14 @@ try {
       const own = new Set(); for (const o of S.fmov.flat ? S.fmov.flat() : Object.values(S.fmov).flat()) o.traverse(m => { if (m.material) own.add(m.material); }); out.furnished = mats.some(m => own.has(m));
       card._setLevel(1); out.attic = S.lv[1].visible && !S.lv[2].visible; card._setLevel(2); out.roof = S.lv[1].visible && S.lv[2].visible && S.roofs3[0].level === 2;
     }
-    card.setConfig(cfg); for (let i = 0; i < 80 && (card._three === S || !Object.keys(card._three?.rooms || {}).length); i++) await wait(150); await wait(500);
+    if (S?.below) { // `wall_fade: ghost`: the walls keep their height and turn almost clear
+      card.setConfig({ ...card._config, wall_fade: 'ghost', wall_opacity: 0.2 }); for (let i = 0; i < 80 && (card._three === S || !card._three?.rooms?.low); i++) await wait(150);
+      card._setLevel(1); const G = card._three, o = G.orbit; o.phi = G.goal.phi = 1; o.theta = G.goal.theta = 0; for (let i = 0; i < 400; i++) G._cutWalls(0.5);
+      const op = G.cutWalls.flatMap(W => W.meshes.map(m => m.material.opacity / m.userData.op0)); out.ghost = op.some(v => Math.abs(v - 0.2) < 0.02) && op.some(v => v > 0.98) && G.cutWalls.every(W => W.meshes.every(m => m.scale.y === 1));
+    }
+    const S2 = card._three; card.setConfig(cfg); for (let i = 0; i < 80 && (card._three === S2 || !Object.keys(card._three?.rooms || {}).length); i++) await wait(150); card._setLevel(lv0); await wait(500);
     return Object.values(out).every(v => v === true) || JSON.stringify(out);
-  }); check('Sweet Home 3D: the rooms of the floors below show through clear windows, and a roof can be a floor of its own', r === true, r); }
+  }); check('Sweet Home 3D: the rooms of the floors below show through clear windows, a roof can be a floor of its own, and the walls in front can turn clear', r === true, r); }
   { const r = await p.evaluate(async () => { // a card that fills the window: its buttons and lists in one row where they fit, else in as many as it takes
     const R = card.shadowRoot, cfg = card._config, was = card.style.cssText, out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
     card.setConfig({ ...cfg, fill_screen: true, show_title: false }); await wait(300);
