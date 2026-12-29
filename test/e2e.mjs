@@ -3769,7 +3769,7 @@ try {
       const op = G.cutWalls.flatMap(W => W.meshes.map(m => m.material.opacity / m.userData.op0)); out.ghost = op.some(v => Math.abs(v - 0.2) < 0.02) && op.some(v => v > 0.98) && G.cutWalls.every(W => W.meshes.every(m => m.scale.y === 1));
       out.linked = G.ways.filter(W => !W.D).length === 1; // the fridge has a sensor: always solid
       const t = G.ways.find(W => !W.D && W.lvl === 0), ops = () => t.mats.map(m => m.opacity); out.solid = !!t && t.mats.length > 0 && ops().every(v => v === 1); // furniture: solid, see-through only in the way
-      card._setLevel(0); G._inTheWay(); t.hides = 1; for (let i = 0; i < 60; i++) G._fadeWays(0.5); out.clears = ops().every(v => Math.abs(v - 0.25) < 0.01); t.hides = 0; for (let i = 0; i < 60; i++) G._fadeWays(0.5); out.back = ops().every(v => v === 1);
+      card._setLevel(0); G._inTheWay(); t.hides = 1; for (let i = 0; i < 60; i++) G._fadeWays(0.5); out.clears = ops().every(v => Math.abs(v - 0.25) < 0.01); t.hides = 0; for (let i = 0; i < 60; i++) G._fadeWays(0.5); out.back = ops().every(v => v === 1); t.hides = 1; card._solid = true; for (let i = 0; i < 60; i++) G._fadeWays(0.5); out.button = ops().every(v => v === 1); card._solid = false; t.hides = 0; // the bar's button: always solid
     }
     const S2 = card._three; card.setConfig(cfg); for (let i = 0; i < 80 && (card._three === S2 || !Object.keys(card._three?.rooms || {}).length); i++) await wait(150); card._setLevel(lv0); await wait(500);
     return Object.values(out).every(v => v === true) || JSON.stringify(out);

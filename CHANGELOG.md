@@ -6,7 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
-- With `wall_fade: ghost`, furniture (`furniture_opacity`) and doors are solid too, and turn see-through only while they hide a linked piece or a good part of a room. What is linked to an entity stays solid.
+- With `wall_fade: ghost`, furniture (`furniture_opacity`) and doors are solid too, and turn see-through only while they hide another piece. A button beside the floor lists turns this off. What is linked to an entity stays solid.
 - `wall_fade: ghost`: the walls in front of the rooms keep their height and turn almost clear, instead of dropping low (`wall_opacity`). Only walls that hide a room, or a linked piece outside, from where you look. A tap reaches a linked piece behind a wall or a see-through piece.
 - Sloped roofs with `floors_below`: the corners under the eaves are closed where the floor below sticks out further than the attic.
 - `floors_below`: the windows of the floors under the shown one are clear glass, with their rooms, furniture and lights behind them.

@@ -83,22 +83,24 @@ export function wallHides([x1, z1, x2, z2], top, [cx, cy, cz], inside, spots = [
   return Math.min(1, Math.max(0, (hid - 0.2) / 0.2));
 }
 
-// The same for a piece of furniture, a box { x0, z0, x1, z1, y0, y1 }: 1 when it hides one of `spots`, or a good stretch of
-// floor behind it (1.25 m deep or more, by a piece at least half a metre wide), else 0.
-export function pieceHides(b, [cx, cy, cz], inside, spots = []) {
-  const e = 0.02;
-  for (const p of spots) {
-    if (p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1 && p.y > b.y0 && p.y < b.y1) continue; // it stands inside it
-    let u0 = 0, u1 = 1; for (const [c, q, lo, hi] of [[cx, p.x, b.x0 + e, b.x1 - e], [cy, p.y, b.y0, b.y1 - e], [cz, p.z, b.z0 + e, b.z1 - e]]) {
-      const d = q - c; if (Math.abs(d) < 1e-6) { if (c < lo || c > hi) u1 = -1; continue; }
-      const s = (lo - c) / d, t = (hi - c) / d; u0 = Math.max(u0, Math.min(s, t)); u1 = Math.min(u1, Math.max(s, t));
-    }
-    if (u1 > u0) return 1;
+// Whether a piece of furniture (a box { x0, z0, x1, z1, y0, y1 }) or a door (a list of { seg, top }) hides at least half of
+// one of `things` (boxes too) from a camera at `C`. A thing that stands in it, on it or around it does not count.
+export function pieceHides(b, C, things) {
+  const doors = Array.isArray(b) ? b : null;
+  return things.some(t => {
+    if (!doors && t.x0 < b.x1 - 0.02 && t.x1 > b.x0 + 0.02 && t.z0 < b.z1 - 0.02 && t.z1 > b.z0 + 0.02) return false;
+    const mx = (t.x0 + t.x1) / 2, mz = (t.z0 + t.z1) / 2, hw = (t.x1 - t.x0) * 0.35, hd = (t.z1 - t.z0) * 0.35, top = t.y1 - 0.01, P = [[mx, (t.y0 + t.y1) / 2, mz], [mx, top, mz], ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [mx + i * hw, top, mz + j * hd])];
+    return P.filter(p => (doors ? doors.some(d => segBlocks(d, C, p)) : boxBlocks(b, C, p))).length >= P.length / 2;
+  });
+}
+function boxBlocks(b, [cx, cy, cz], [px, py, pz]) {
+  let u0 = 0, u1 = 1; for (const [c, q, lo, hi] of [[cx, px, b.x0, b.x1], [cy, py, b.y0, b.y1], [cz, pz, b.z0, b.z1]]) {
+    const d = q - c; if (Math.abs(d) < 1e-6) { if (c < lo || c > hi) return false; continue; }
+    const s = (lo - c) / d, t = (hi - c) / d; u0 = Math.max(u0, Math.min(s, t)); u1 = Math.min(u1, Math.max(s, t));
   }
-  const mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2, hw = (b.x1 - b.x0) / 2, hd = (b.z1 - b.z0) / 2, D = Math.hypot(mx - cx, mz - cz); if (D < 0.05) return 0;
-  const dx = (mx - cx) / D, dz = (mz - cz) / D, half = Math.min(Math.abs(dx) > 1e-6 ? hw / Math.abs(dx) : 1e9, Math.abs(dz) > 1e-6 ? hd / Math.abs(dz) : 1e9);
-  if (2 * (Math.abs(dz) * hw + Math.abs(dx) * hd) < 0.5) return 0;
-  const deep = cy > b.y1 + 0.05 ? Math.min(3, (D + half) * b.y1 / (cy - b.y1)) : 3; let n = 0;
-  for (let d = 0.25; d <= deep; d += 0.25) if (inside(mx + dx * (half + d), mz + dz * (half + d))) n++;
-  return n >= 5 ? 1 : 0;
+  return u1 > u0;
+}
+function segBlocks({ seg: [x1, z1, x2, z2], top }, [cx, cy, cz], [px, py, pz]) {
+  const len = Math.hypot(x2 - x1, z2 - z1) || 1, nx = -(z2 - z1) / len, nz = (x2 - x1) / len, a = (cx - x1) * nx + (cz - z1) * nz, b = (px - x1) * nx + (pz - z1) * nz; if (a * b >= 0) return false;
+  const u = a / (a - b), x = cx + (px - cx) * u, z = cz + (pz - cz) * u, w = ((x - x1) * (x2 - x1) + (z - z1) * (z2 - z1)) / len; return w > 0 && w < len && cy + (py - cy) * u < top;
 }

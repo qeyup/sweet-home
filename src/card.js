@@ -58,7 +58,7 @@ export class SweetHomeCard extends HTMLElement {
   static get THREE() { return THREE_LIB; }
   static TYPE = 'sweet-home-card';
   constructor() {
-    super();
+    super(); try { this._solid = localStorage.getItem('sweet-home:solid') === '1'; } catch (e) { /* private window */ }
     this.attachShadow({ mode: 'open' });
     this._sections = [];
     this._prev = new Map();
@@ -1189,6 +1189,7 @@ export class SweetHomeCard extends HTMLElement {
         if (this._pick) this._picked('level', to); else this._setLevel(to); break;
       }
       case 'level': this._setLevel(Number(t.dataset.level)); break;
+      case 'seethru': this.haptic('light'); this._solid = !this._solid; try { if (this._solid) localStorage.setItem('sweet-home:solid', '1'); else localStorage.removeItem('sweet-home:solid'); } catch (err) { /* private window */ } this._renderLevels(); if (this._three) { this._three._dirty = true; this._three._wake?.(); } break;
       case 'arrange': {
         if (!this._editing && !this._arrange) break;
         const on = this._arrange = !this._arrange; if (this._three) this._three.arrange = on; t.classList.toggle('on', on);
@@ -1446,6 +1447,9 @@ export class SweetHomeCard extends HTMLElement {
     el.hidden = !!this._focus; // a card zoomed on one room (`room`) has nothing to pick
     el.innerHTML = (L.length > 1 ? `<label>${ic('mdi:layers-outline')}<select data-pick="level" aria-label="${tr('Floor')}">${[...L].reverse().map(l => opt(l.level, label(l), l.level === this._level)).join('')}</select></label>` : '')
       + `<label>${ic('mdi:door-open')}<select data-pick="room" aria-label="${tr('Room')}">${opt('', tr('Whole floor'), !this._pick)}${rooms.map(r => opt(r.id, r.name, r.id === this._pick)).join('')}</select></label>`;
+    if (this._config?.wall_fade === 'ghost' && Number(this._config.furniture_opacity ?? 1) < 1) { // furniture and doors in the way: see-through, or always solid
+      const on = !this._solid, n = tr('See-through objects'); el.insertAdjacentHTML('beforeend', `<button class="seeb${on ? ' on' : ''}" data-act="seethru" aria-pressed="${on}" title="${n}" aria-label="${n}">${ic(on ? 'mdi:circle-opacity' : 'mdi:circle')}</button>`);
+    }
     for (const s of el.querySelectorAll('select')) s.title = s.selectedOptions[0]?.textContent || ''; // read on hover while only the icon shows
     this._fitBar?.();
   }

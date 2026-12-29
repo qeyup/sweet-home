@@ -776,6 +776,7 @@ export default {
   'Expand all': 'Alle ausklappen',
   'No device': 'Ohne Gerät',
   'Home Assistant has no area called “{0}”, so its devices can’t be listed here.': 'Home Assistant hat keinen Bereich namens „{0}“, daher können seine Geräte hier nicht aufgelistet werden.',
+  'See-through objects': 'Durchsichtige Objekte',
   'Whole floor': 'Ganze Etage',
   'Whole house': 'Ganzes Haus',
   'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)': 'Auf einen Raum zoomen (seine Etagen-Schaltflächen sind ausgeblendet; beim Schließen seines Pop-ups kehrt die Ansicht zu ihm zurück)',

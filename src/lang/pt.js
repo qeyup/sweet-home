@@ -776,6 +776,7 @@ export default {
   'Expand all': 'Expandir tudo',
   'No device': 'Sem dispositivo',
   'Home Assistant has no area called “{0}”, so its devices can’t be listed here.': 'O Home Assistant não tem uma área chamada “{0}”, por isso os dispositivos dela não podem aparecer aqui.',
+  'See-through objects': 'Objetos translúcidos',
   'Whole floor': 'Andar inteiro',
   'Whole house': 'Casa inteira',
   'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)': 'Zoom em um cômodo (os botões de andar ficam ocultos; ao fechar o pop-up, a visão volta para ele)',

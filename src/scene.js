@@ -919,13 +919,13 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const at = (R, x, z) => R.some(r => (r.poly ? inPoly(x - ox, z - oz, r.poly) : r.rects.some(([a, b, c, d]) => x - ox > a && x - ox < c && z - oz > b && z - oz < d)));
     const out = (this.fpieces || []).filter(P => (P.f.level ?? 0) === base && ROOM[P.f.room]?.outdoor);
     for (const W of this.cutWalls) if (W.lvl === base) W.hides = wallHides(W.seg, W.top, C, (x, z) => at(W.yard ? here : inn, x, z), out);
-    const spots = (this.waySpots || []).filter(q => q.lvl === base), v = new this.T.Vector3();
+    const things = (this.wayThings || []).filter(q => q.lvl === base), v = new this.T.Vector3(), H = WALL_H - 0.08;
     for (const W of this.ways || []) {
       if (W.lvl !== base) continue;
-      if (W.box) { W.hides = pieceHides(W.box, C, (x, z) => at(inn, x, z), spots.filter(q => q.idx !== W.idx)); continue; }
-      if (!W.D) continue; // a door: where its frame stands, and its leaf while it is open
-      const d = W.D.d, ins = (x, z) => at(d.gate ? here : inn, x, z), H = WALL_H - 0.08; W.hides = wallHides([...this.w(d.x, d.z), ...this.w(d.x + d.vx * d.w, d.z + d.vz * d.w)], H, C, ins, spots);
-      if (W.D.a > 0.3 && W.D.ang) { W.D.pivot.getWorldPosition(v); const a = -W.D.ang * W.D.a, c = Math.cos(a), n = Math.sin(a); W.hides = Math.max(W.hides, wallHides([v.x, v.z, v.x + (d.vx * c - d.vz * n) * d.w, v.z + (d.vx * n + d.vz * c) * d.w], H, C, ins, spots)); }
+      if (!W.D) { W.hides = W.box && pieceHides(W.box, C, things.filter(q => q.idx !== W.idx)) ? 1 : 0; continue; }
+      const d = W.D.d, D = [{ seg: [...this.w(d.x, d.z), ...this.w(d.x + d.vx * d.w, d.z + d.vz * d.w)], top: H }]; // a door: its frame, and its leaf while it is open
+      if (W.D.a > 0.3 && W.D.ang) { W.D.pivot.getWorldPosition(v); const a = -W.D.ang * W.D.a, c = Math.cos(a), n = Math.sin(a); D.push({ seg: [v.x, v.z, v.x + (d.vx * c - d.vz * n) * d.w, v.z + (d.vx * n + d.vz * c) * d.w], top: H }); }
+      W.hides = pieceHides(D, C, things) ? 1 : 0;
     }
   }
   // the doors too; and what each of them is made of, once everything stands
@@ -944,10 +944,12 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       W.mats = [...mats.keys()];
       if (!W.D) { const b = new T.Box3(); for (const o of W.objs) { o.updateWorldMatrix(true, true); each({ objs: [o] }, m => b.expandByObject(m)); } W.box = b.isEmpty() ? null : { x0: b.min.x, x1: b.max.x, y0: b.min.y, y1: b.max.y, z0: b.min.z, z1: b.max.z }; }
     }
-    this.waySpots = this.fpieces.filter(P => P.f.type !== 'floorheat' && P.meshes.length).map(P => { const b = new T.Box3(); for (const m of P.meshes) b.expandByObject(m); const c = b.getCenter(new T.Vector3()); return { idx: P.idx, lvl: P.f.level ?? 0, x: c.x, y: c.y, z: c.z }; });
+    // what can be hidden: every piece but what lies flat on the floor, and the rooms' balls
+    const boxOf = os => { const b = new T.Box3(); for (const o of os) { o.updateWorldMatrix(true, true); o.traverse(m => { if (m.isMesh && m.visible) b.expandByObject(m); }); } return b.isEmpty() ? null : { x0: b.min.x, x1: b.max.x, y0: b.min.y, y1: b.max.y, z0: b.min.z, z1: b.max.z }; };
+    this.wayThings = [...FURN.filter(f => !['floorheat', 'rug', 'stairs', 'solar'].includes(f.type)).map(f => ({ ...boxOf(this.fmov[f.idx] || []), idx: f.idx, lvl: f.level ?? 0 })), ...Object.values(this.rooms).filter(R => R.lamp?.visible).map(R => ({ ...boxOf([R.lamp]), lvl: R.r.level ?? 0 }))].filter(t => t.x0 != null && t.y1 > 0.08);
   }
   _fadeWays(k) {
-    let mv = 0; const base = this._base(), roof = base !== this.level;
+    let mv = 0; const base = this._base(), roof = base !== this.level || !!this.card?._solid; // `_solid`: turned off with the bar's button
     for (const W of this.ways || []) {
       const goal = !roof && W.lvl === base ? W.hides || 0 : 0, d = goal - W.f; if (!d) continue;
       if (Math.abs(d) < 0.003 || W.lvl !== base) W.f = goal; else { W.f += d * k; mv += Math.abs(d); }
