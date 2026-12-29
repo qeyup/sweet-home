@@ -1284,7 +1284,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
           }
           case 'thermometer': { // a wall thermometer or thermostat with its reading on it (sensorart.js)
             const fc = f.facing || 's', ew = fc === 'e' || fc === 'w', [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), S = buildThermo(T, N(ew ? f.d : f.w, 0.42), N(f.h, 0.27), N(f.y, 1));
-            S.g.position.set(gx, 0, gz); S.g.rotation.y = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[fc] ?? 0; this._at().add(S.g);
+            S.g.position.set(gx, 0, gz); S.g.rotation.y = turnOf(fc) ?? 0; this._at().add(S.g);
             for (const m of S.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
             S.ents = f.entities; S.rl = f.level ?? 0; this.sens.push(S); break;
           }
