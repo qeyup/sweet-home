@@ -45,12 +45,12 @@ function baked(T, list) {
     if (!m.isMesh || m.isInstancedMesh || Array.isArray(m.material) || m.material.visible === false || !m.geometry.attributes.normal) return;
     if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); m.updateWorldMatrix(true, false);
     if (m.geometry.boundingSphere.radius * m.matrixWorld.getMaxScaleOnAxis() < 0.03) return;
-    let B = by.get(m.material); if (!B) by.set(m.material, B = { pos: [], nor: [], uv: [] });
+    const key = m.material.userData.key || m.material; let B = by.get(key); if (!B) by.set(key, B = { mat: m.material, pos: [], nor: [], uv: [] });
     const { position: P, normal: N, uv: U } = m.geometry.attributes, I = m.geometry.index, n = I ? I.count : P.count; nm.copy(m.matrixWorld).invert().transpose();
     for (let i = 0; i < n; i++) { const k = I ? I.getX(i) : i; v.fromBufferAttribute(P, k).applyMatrix4(m.matrixWorld); B.pos.push(v.x, v.y, v.z); v.fromBufferAttribute(N, k).transformDirection(nm); B.nor.push(v.x, v.y, v.z); B.uv.push(U ? U.getX(k) : 0, U ? U.getY(k) : 0); }
   };
   list.forEach(add);
-  for (const [mat, B] of by) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(B.pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(B.nor, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(B.uv, 2)); out.push(new T.Mesh(g, mat)); }
+  for (const { mat, ...B } of by.values()) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(B.pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(B.nor, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(B.uv, 2)); out.push(new T.Mesh(g, mat)); }
   return out;
 }
 

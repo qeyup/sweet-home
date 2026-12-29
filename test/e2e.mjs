@@ -3764,9 +3764,11 @@ try {
       card._setLevel(1); out.attic = S.lv[1].visible && !S.lv[2].visible; card._setLevel(2); out.roof = S.lv[1].visible && S.lv[2].visible && S.roofs3[0].level === 2;
     }
     if (S?.below) { // `wall_fade: ghost`: the walls keep their height and turn almost clear
-      card.setConfig({ ...card._config, wall_fade: 'ghost', wall_opacity: 0.2 }); for (let i = 0; i < 80 && (card._three === S || !card._three?.rooms?.low); i++) await wait(150);
+      card.setConfig({ ...card._config, wall_fade: 'ghost', wall_opacity: 0.2, furniture_opacity: 0.5 }); for (let i = 0; i < 80 && (card._three === S || !card._three?.rooms?.low); i++) await wait(150);
       card._setLevel(1); const G = card._three, o = G.orbit; o.phi = G.goal.phi = 1; o.theta = G.goal.theta = 0; for (let i = 0; i < 400; i++) G._cutWalls(0.5);
       const op = G.cutWalls.flatMap(W => W.meshes.map(m => m.material.opacity / m.userData.op0)); out.ghost = op.some(v => Math.abs(v - 0.2) < 0.02) && op.some(v => v > 0.98) && G.cutWalls.every(W => W.meshes.every(m => m.scale.y === 1));
+      const t = G.ways.find(W => !W.D && W.lvl === 0), ops = () => t.mats.map(m => m.opacity); out.solid = !!t && t.mats.length > 0 && ops().every(v => v === 1); // furniture: solid, see-through only in the way
+      card._setLevel(0); G._inTheWay(); t.hides = 1; for (let i = 0; i < 60; i++) G._fadeWays(0.5); out.clears = ops().every(v => Math.abs(v - 0.25) < 0.01); t.hides = 0; for (let i = 0; i < 60; i++) G._fadeWays(0.5); out.back = ops().every(v => v === 1);
     }
     const S2 = card._three; card.setConfig(cfg); for (let i = 0; i < 80 && (card._three === S2 || !Object.keys(card._three?.rooms || {}).length); i++) await wait(150); card._setLevel(lv0); await wait(500);
     return Object.values(out).every(v => v === true) || JSON.stringify(out);

@@ -1,6 +1,6 @@
 import { pcOn, netState, wetOf, powerOf, powerText, inverterOf, onRoof, panelsOnRoof, gridOf, flowOf } from '../src/netart.js';
 import { placeAppliances } from '../src/appliances.js';
-import { wallHides, wallMeets, wallOutline } from '../src/walljoin.js';
+import { pieceHides, wallHides, wallMeets, wallOutline } from '../src/walljoin.js';
 import { onlyRoom, wallParts } from '../src/oneroom.js';
 import { facadeOf, BRICK } from '../src/facade.js';
 import { outerSide, lidParts } from '../src/floorsbelow.js';
@@ -2274,6 +2274,12 @@ test('a wall is in the way when it hides a room, or a piece behind it, from the 
   assert.equal(h(S, [2, 6, 10]), 1, 'in front of the room'); assert.equal(h(N, [2, 6, 10]), 0, 'at its back: hides only what is outside'); assert.equal(h(N, [2, 6, 10], [{ x: 2, y: 0.5, z: -1 }]), 1, 'with a piece behind it');
   assert.equal(h(N, [2, 6, 10], [{ x: 2, y: 0.5, z: -6 }]), 0, 'a piece seen over it'); assert.equal(h(S, [2, 12, 4.4]), 0, 'from above it hides next to nothing'); assert.equal(h(S, [2, 1, 10]), 1, 'from as low as the wall');
   assert.equal(wallHides([2, 0, 2, 4], 1.35, [8, 6, 2], room), 1, 'between two rooms'); assert.equal(wallHides([2, 0, 2, 4], 1.35, [2, 6, 10], room), 0, 'seen end on');
+});
+test('a piece of furniture is in the way when it hides a linked piece or a good stretch of floor', () => {
+  const room = (x, z) => x > 0 && x < 6 && z > 0 && z < 6, box = (x0, z0, x1, z1, y1, y0 = 0) => ({ x0, z0, x1, z1, y0, y1 }), h = (b, C, s) => pieceHides(b, C, room, s);
+  assert.equal(h(box(2, 4, 4, 4.6, 1.3), [3, 5, 11]), 1, 'a wardrobe in front of the room'); assert.equal(h(box(2, 0, 4, 0.6, 1.3), [3, 5, 11]), 0, 'against the far wall'); assert.equal(h(box(2, 4, 4, 5, 0.4), [3, 5, 11]), 0, 'a low one');
+  assert.equal(h(box(2.9, 4, 3.1, 4.2, 1.3), [3, 5, 11]), 0, 'a thin one'); assert.equal(h(box(2, 4, 4, 5, 0.4), [3, 5, 11], [{ x: 3, y: 0.1, z: 3.8 }]), 1, 'a linked piece right behind it');
+  assert.equal(h(box(2, 0, 4, 0.6, 1.3), [3, 5, 11], [{ x: 3, y: 0.5, z: 0.3 }]), 0, 'a piece inside it'); assert.equal(h(box(2, 4, 4, 5, 0.4), [3, 5, 11], [{ x: 5.5, y: 0.1, z: 3 }]), 0, 'one beside it');
 });
 test('where the floor below reaches out under the eaves', () => {
   const near = (a, b) => assert.ok(a.length === b.length && a.every((v, i) => Math.abs(v[0] - b[i][0]) < 0.02 && Math.abs(v[1] - b[i][1]) < 0.02), JSON.stringify(a));

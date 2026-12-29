@@ -9,7 +9,7 @@ import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN
 import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildFloorHeat, buildRadiator, tendHeat, heatOfAll } from './heatart.js';
 import { facadeMaterial, metreUV } from './facade.js';
-import { wallHides, wallMeets, wallOutline, wallSolid } from './walljoin.js';
+import { pieceHides, wallHides, wallMeets, wallOutline, wallSolid } from './walljoin.js';
 import { buildDoor } from './doorart.js';
 import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
 import { NET_SIZE, buildPc, buildRouter, buildIrrigation, buildInverter, buildMeter, buildSolar, onRoof, panelsOnRoof } from './netart.js';
@@ -60,7 +60,7 @@ export class HouseScene {
   async _build() {
     const T = this.T;
     const breathe = () => new Promise(res => setTimeout(res, 0));
-    const steps = MODEL.gltf ? ['_lights', '_ground', '_buildRooms', '_buildGltf', '_buildDoors', '_buildACs', '_labels', '_input'] : ['_lights', '_ground', '_buildRooms', '_buildWalls', '_buildFurniture', '_buildDoors', '_buildBelow', '_buildACs', '_labels', '_input'];
+    const steps = MODEL.gltf ? ['_lights', '_ground', '_buildRooms', '_buildGltf', '_buildDoors', '_buildACs', '_labels', '_input'] : ['_lights', '_ground', '_buildRooms', '_buildWalls', '_buildFurniture', '_buildDoors', '_waysInit', '_buildBelow', '_buildACs', '_labels', '_input'];
     for (const step of steps) { await this[step](); await breathe(); }
     this._rlInit();
     this.ro = new ResizeObserver(() => this._resize()); this.ro.observe(this.vp);
@@ -914,16 +914,53 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   // a piece with entities outside. Worked out again only when the camera moved.
   _inTheWay() {
     const o = this.orbit, sp = Math.sin(o.phi), t = o.target, C = [t.x + o.radius * sp * Math.sin(o.theta), t.y + o.radius * Math.cos(o.phi), t.z + o.radius * sp * Math.cos(o.theta)], base = this._base();
-    const key = [...C, base].map(v => v.toFixed(2)).join(); if (key === this._wayKey) return; this._wayKey = key;
+    const key = [...C, base, ...this.doors.map(D => D.a)].map(v => v.toFixed(2)).join(); if (key === this._wayKey) return; this._wayKey = key;
     const [ox, oz] = this.w(0, 0), here = ROOMS.filter(r => (r.level ?? 0) === base), inn = here.filter(r => !r.outdoor);
     const at = (R, x, z) => R.some(r => (r.poly ? inPoly(x - ox, z - oz, r.poly) : r.rects.some(([a, b, c, d]) => x - ox > a && x - ox < c && z - oz > b && z - oz < d)));
     const out = (this.fpieces || []).filter(P => (P.f.level ?? 0) === base && ROOM[P.f.room]?.outdoor);
     for (const W of this.cutWalls) if (W.lvl === base) W.hides = wallHides(W.seg, W.top, C, (x, z) => at(W.yard ? here : inn, x, z), out);
+    const spots = (this.waySpots || []).filter(q => q.lvl === base), v = new this.T.Vector3();
+    for (const W of this.ways || []) {
+      if (W.lvl !== base) continue;
+      if (W.box) { W.hides = pieceHides(W.box, C, (x, z) => at(inn, x, z), spots.filter(q => q.idx !== W.idx)); continue; }
+      if (!W.D) continue; // a door: where its frame stands, and its leaf while it is open
+      const d = W.D.d, ins = (x, z) => at(d.gate ? here : inn, x, z), H = WALL_H - 0.08; W.hides = wallHides([...this.w(d.x, d.z), ...this.w(d.x + d.vx * d.w, d.z + d.vz * d.w)], H, C, ins, spots);
+      if (W.D.a > 0.3 && W.D.ang) { W.D.pivot.getWorldPosition(v); const a = -W.D.ang * W.D.a, c = Math.cos(a), n = Math.sin(a); W.hides = Math.max(W.hides, wallHides([v.x, v.z, v.x + (d.vx * c - d.vz * n) * d.w, v.z + (d.vx * n + d.vz * c) * d.w], H, C, ins, spots)); }
+    }
+  }
+  // the doors too; and what each of them is made of, once everything stands
+  _waysInit() {
+    if (this.ghostOp == null) return; const T = this.T, used = new Map(), all = this.ways ||= [];
+    for (const D of this.doors) all.push({ objs: [D.pivot.parent === this.lv[D.d.level ?? 0] ? D.pivot : D.pivot.parent], lvl: D.d.level ?? 0, D, f: 0 });
+    const each = (W, fn) => { for (const o of W.objs) o.traverse(m => { if (m.isMesh && !Array.isArray(m.material)) fn(m); }); }, own = new Map(all.map(W => [W, new Set()]));
+    this.scene.traverse(m => { if (m.isMesh && !Array.isArray(m.material)) used.set(m.material, (used.get(m.material) || 0) + 1); });
+    for (const W of all) {
+      const n = new Map(); each(W, m => n.set(m.material, (n.get(m.material) || 0) + 1)); const copy = new Map(), mats = new Map(); W.meshes = [];
+      each(W, m => {
+        if (m.material.transparent) return; const was = m.material;
+        if (used.get(was) > n.get(was)) { if (!copy.has(was)) { const c = was.clone(); c.userData.key = was.userData.key || was.uuid; copy.set(was, c); } m.material = copy.get(was); } // shared with other pieces
+        mats.set(m.material, true); W.meshes.push([m, m.castShadow]);
+      });
+      W.mats = [...mats.keys()];
+      if (!W.D) { const b = new T.Box3(); for (const o of W.objs) { o.updateWorldMatrix(true, true); each({ objs: [o] }, m => b.expandByObject(m)); } W.box = b.isEmpty() ? null : { x0: b.min.x, x1: b.max.x, y0: b.min.y, y1: b.max.y, z0: b.min.z, z1: b.max.z }; }
+    }
+    this.waySpots = this.fpieces.filter(P => P.f.type !== 'floorheat' && P.meshes.length).map(P => { const b = new T.Box3(); for (const m of P.meshes) b.expandByObject(m); const c = b.getCenter(new T.Vector3()); return { idx: P.idx, lvl: P.f.level ?? 0, x: c.x, y: c.y, z: c.z }; });
+  }
+  _fadeWays(k) {
+    let mv = 0; const base = this._base(), roof = base !== this.level;
+    for (const W of this.ways || []) {
+      const goal = !roof && W.lvl === base ? W.hides || 0 : 0, d = goal - W.f; if (!d) continue;
+      if (Math.abs(d) < 0.003 || W.lvl !== base) W.f = goal; else { W.f += d * k; mv += Math.abs(d); }
+      const op = 1 + ((W.D ? this.ghostOp + 0.08 : this.wayOp) - 1) * W.f, see = op < 0.999, solid = op > 0.6;
+      for (const m of W.mats) { m.opacity = op; if (m.transparent !== see) { m.transparent = see; m.needsUpdate = true; } m.depthWrite = solid; }
+      for (const [m, cast] of W.meshes) if (m.castShadow !== (cast && solid)) { m.castShadow = cast && solid; this.renderer.shadowMap.needsUpdate = true; }
+    }
+    return mv;
   }
   _cutWalls(k) {
     const o = this.orbit, sp = Math.sin(o.phi), vx = sp * Math.sin(o.theta), vz = sp * Math.cos(o.theta);
     const flat = Math.hypot(vx, vz), low = Math.max(0.2, WALL_H * 0.26); let mv = 0;
-    if (this.ghostOp != null) this._inTheWay();
+    if (this.ghostOp != null) { this._inTheWay(); mv += this._fadeWays(k); }
     for (const W of this.cutWalls) {
       const d0 = flat < 0.25 ? -1 : (W.n[0] * vx + W.n[1] * vz) / flat, face = W.outer ? d0 : Math.abs(d0);
       const goal = this._base() !== this.level ? 0 : this.ghostOp != null ? W.hides || 0 : face > 0.45 ? 1 : face > 0.2 ? (face - 0.2) / 0.25 : 0;
@@ -955,7 +992,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const mats = {};
     // `furniture_opacity`: the pieces inside the house let the floor show through; what shows a state on a wall, the stairs, the yard and a piece with its own `opacity` stay as they are
     const see = Math.min(1, Math.max(0.05, Number(this.card?._config?.furniture_opacity ?? 1) || 1)), SOLID = ['stairs', 'floorheat', 'tv', 'thermometer', 'camera', 'car', 'vacuum', 'pc', 'router', 'irrigation', 'inverter', 'solar', 'meter']; let ghost = '';
-    const M = (c, o = {}) => (mats[ghost + c + JSON.stringify(o)] ||= new T.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.75, metalness: o.m ?? 0, emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 0, transparent: !!o.op, opacity: o.op ?? 1 }));
+    // with `wall_fade: ghost` they are solid too, and only the ones in the way turn see-through (`_inTheWay`): each has its own materials
+    const way = this.ghostOp != null && see < 1, keyed = (m, k) => { m.userData.key = k; return m; }; this.wayOp = see / 2;
+    const M = (c, o = {}) => (mats[ghost + c + JSON.stringify(o)] ||= keyed(new T.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.75, metalness: o.m ?? 0, emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 0, transparent: !!o.op, opacity: o.op ?? 1 }), c + JSON.stringify(o)));
     let cur = null; // the piece being built, when it has entities: its meshes can be tapped
     let curIdx = null; // the piece being built (any piece): arrange mode drags it
     const tag = m => { if (curIdx != null) m.userData.fi = curIdx; if (cur) { m.userData.furn = cur.idx; cur.meshes.push(m); } return m; };
@@ -966,7 +1005,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     };
     // axis-aligned box by center
     const box = (room, x, z, w, d, h, color, y = 0, o) => add(room, new T.BoxGeometry(w, h, d), M(color, o), x, y + h / 2, z);
-    const made = (f, m, col, o) => { const map = this._grainOf(m[0]); return (mats[`${ghost}${m[0]}|${col}|${f.roughness}|${f.metalness}|${JSON.stringify(o)}`] ||= new T.MeshStandardMaterial({ color: col, roughness: N(f.roughness, m[3]), metalness: N(f.metalness, m[4]), emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 0, transparent: !!o.op, opacity: o.op ?? 1, ...(map ? { map } : {}) })); };
+    const made = (f, m, col, o) => { const map = this._grainOf(m[0]); return (mats[`${ghost}${m[0]}|${col}|${f.roughness}|${f.metalness}|${JSON.stringify(o)}`] ||= keyed(new T.MeshStandardMaterial({ color: col, roughness: N(f.roughness, m[3]), metalness: N(f.metalness, m[4]), emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 0, transparent: !!o.op, opacity: o.op ?? 1, ...(map ? { map } : {}) }), `${m[0]}|${col}|${f.roughness}|${f.metalness}|${JSON.stringify(o)}`)); };
     // a box in a material (`m`, of PIECE_MATERIALS): its shine, and its grain at its real size running `along`; none: a plain box
     const slab = (room, x, z, w, d, h, y, f, along, m, col, o = opt(f)) => {
       if (!m) return box(room, x, z, w, d, h, col, y, o);
@@ -1118,7 +1157,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     for (const f of FURN) {
       const rm = f.room || null;
       cur = f.entities?.length ? { idx: f.idx, f, meshes: [] } : null;
-      this._cl = f.level ?? 0; curIdx = f.idx; ghost = see < 1 && f.opacity == null && !SOLID.includes(f.type) && !ROOM[f.room]?.outdoor ? 'see|' : '';
+      this._cl = f.level ?? 0; curIdx = f.idx; ghost = see < 1 && f.opacity == null && !SOLID.includes(f.type) && !ROOM[f.room]?.outdoor ? (way ? `#${f.idx}|` : 'see|') : '';
       const before = this._at().children.length;
       try {
         switch (f.type) {
@@ -1592,7 +1631,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         }
       } catch (err) { console.warn('sweet-home: furniture', f, err); }
       this.fmov[f.idx] = this._at().children.slice(before); curIdx = null;
-      if (ghost) for (const o of this.fmov[f.idx]) o.traverse(m => {
+      if (ghost && way) (this.ways ||= []).push({ objs: this.fmov[f.idx], lvl: f.level ?? 0, idx: f.idx, f: 0 });
+      else if (ghost) for (const o of this.fmov[f.idx]) o.traverse(m => {
         for (const mt of m.isMesh ? [m.material].flat() : []) if (!mt.transparent) { mt.transparent = true; mt.opacity = see; mt.depthWrite = false; mt.userData.see = true; }
         if (m.isMesh && [m.material].flat().some(mt => mt.userData.see)) m.castShadow = false; // a full shadow under a see-through piece looks heavier than the piece
       });

@@ -82,3 +82,23 @@ export function wallHides([x1, z1, x2, z2], top, [cx, cy, cz], inside, spots = [
   }
   return Math.min(1, Math.max(0, (hid - 0.2) / 0.2));
 }
+
+// The same for a piece of furniture, a box { x0, z0, x1, z1, y0, y1 }: 1 when it hides one of `spots`, or a good stretch of
+// floor behind it (1.25 m deep or more, by a piece at least half a metre wide), else 0.
+export function pieceHides(b, [cx, cy, cz], inside, spots = []) {
+  const e = 0.02;
+  for (const p of spots) {
+    if (p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1 && p.y > b.y0 && p.y < b.y1) continue; // it stands inside it
+    let u0 = 0, u1 = 1; for (const [c, q, lo, hi] of [[cx, p.x, b.x0 + e, b.x1 - e], [cy, p.y, b.y0, b.y1 - e], [cz, p.z, b.z0 + e, b.z1 - e]]) {
+      const d = q - c; if (Math.abs(d) < 1e-6) { if (c < lo || c > hi) u1 = -1; continue; }
+      const s = (lo - c) / d, t = (hi - c) / d; u0 = Math.max(u0, Math.min(s, t)); u1 = Math.min(u1, Math.max(s, t));
+    }
+    if (u1 > u0) return 1;
+  }
+  const mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2, hw = (b.x1 - b.x0) / 2, hd = (b.z1 - b.z0) / 2, D = Math.hypot(mx - cx, mz - cz); if (D < 0.05) return 0;
+  const dx = (mx - cx) / D, dz = (mz - cz) / D, half = Math.min(Math.abs(dx) > 1e-6 ? hw / Math.abs(dx) : 1e9, Math.abs(dz) > 1e-6 ? hd / Math.abs(dz) : 1e9);
+  if (2 * (Math.abs(dz) * hw + Math.abs(dx) * hd) < 0.5) return 0;
+  const deep = cy > b.y1 + 0.05 ? Math.min(3, (D + half) * b.y1 / (cy - b.y1)) : 3; let n = 0;
+  for (let d = 0.25; d <= deep; d += 0.25) if (inside(mx + dx * (half + d), mz + dz * (half + d))) n++;
+  return n >= 5 ? 1 : 0;
+}
