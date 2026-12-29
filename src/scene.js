@@ -948,7 +948,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     this.wayThings = [...FURN.filter(f => !['floorheat', 'rug', 'stairs', 'solar'].includes(f.type)).map(f => ({ ...boxOf(this.fmov[f.idx] || []), idx: f.idx, lvl: f.level ?? 0 })), ...Object.values(this.rooms).filter(R => R.lamp?.visible).map(R => ({ ...boxOf([R.lamp]), lvl: R.r.level ?? 0 }))].filter(t => t.x0 != null && t.y1 > 0.08);
   }
   _fadeWays(k) {
-    let mv = 0; const base = this._base(), roof = base !== this.level || !!this.card?._solid; // `_solid`: turned off with the bar's button
+    let mv = 0; const base = this._base(), roof = base !== this.level || !!this.card?._solid; // `_solid`: turned off with the bar's button, for the walls too
     for (const W of this.ways || []) {
       const goal = !roof && W.lvl === base ? W.hides || 0 : 0, d = goal - W.f; if (!d) continue;
       if (Math.abs(d) < 0.003 || W.lvl !== base) W.f = goal; else { W.f += d * k; mv += Math.abs(d); }
@@ -964,9 +964,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     if (this.ghostOp != null) { this._inTheWay(); mv += this._fadeWays(k); }
     for (const W of this.cutWalls) {
       const d0 = flat < 0.25 ? -1 : (W.n[0] * vx + W.n[1] * vz) / flat, face = W.outer ? d0 : Math.abs(d0);
-      const goal = this._base() !== this.level ? 0 : this.ghostOp != null ? W.hides || 0 : face > 0.45 ? 1 : face > 0.2 ? (face - 0.2) / 0.25 : 0;
-      const d = goal - W.f; if (Math.abs(d) < 0.003) continue;
-      W.f += d * k; mv += Math.abs(d);
+      const goal = this._base() !== this.level ? 0 : this.ghostOp != null ? (this.card?._solid ? 0 : W.hides || 0) : face > 0.45 ? 1 : face > 0.2 ? (face - 0.2) / 0.25 : 0;
+      const d = goal - W.f; if (!d) continue;
+      if (Math.abs(d) < 0.003) W.f = goal; else { W.f += d * k; mv += Math.abs(d); } // it ends exactly there: a solid wall is truly solid
       if (this.ghostOp != null) {
         const op = 1 + (this.ghostOp - 1) * W.f, solid = op > 0.6;
         for (const m of W.meshes) {

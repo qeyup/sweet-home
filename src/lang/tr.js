@@ -776,7 +776,7 @@ export default {
   'Expand all': 'Tümünü genişlet',
   'No device': 'Cihazsız',
   'Home Assistant has no area called “{0}”, so its devices can’t be listed here.': 'Home Assistant’ta “{0}” adlı bir alan yok, bu yüzden cihazları burada listelenemiyor.',
-  'See-through objects': 'Saydam nesneler',
+  'See-through walls and objects': 'Saydam duvarlar ve nesneler',
   'Whole floor': 'Tüm kat',
   'Whole house': 'Tüm ev',
   'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)': 'Tek odaya yakınlaş (kat düğmeleri gizlenir; açılır penceresi kapanınca ona geri döner)',
