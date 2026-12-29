@@ -3698,6 +3698,8 @@ try {
       const S = card._three, q = k => R.querySelector(`#pickrow [data-pick=${k}]`), seen = e => getComputedStyle(e).display !== 'none', pick = (k, v) => { q(k).value = v; q(k).dispatchEvent(new Event('change', { bubbles: true })); };
       card._setLevel(0); out.row = seen(R.getElementById('pickrow')) && !seen(R.getElementById('lvls')) && !R.getElementById('flBtn');
       pick('level', '1'); out.picked = card._level === 1 && S.level === 1 && q('level').value === '1' && q('room').value === '' && [...q('room').options].some(o => o.value === 'office') && ![...q('room').options].some(o => o.value === 'kitchen');
+      { const z = R.querySelector('.zoomb'), v = R.getElementById('viewport').getBoundingClientRect(), b = z.getBoundingClientRect(), r0 = S.goal.radius; // zoom: in the corner of the 3D view, and not in the bar
+        z.querySelector('[data-nav=in]').click(); const r1 = S.goal.radius; z.querySelector('[data-nav=out]').click(); out.zoomCorner = r1 < r0 && Math.abs(S.goal.radius - r0) < 0.01 && v.right - b.right < 20 && v.bottom - b.bottom < 20 && !seen(R.querySelector('#navb [data-nav=in]')); }
       const whole = S.goal.radius; pick('room', 'office'); const fr = S.goal.radius, [x0, z0, x1, z1] = S.rooms.office.box, c = S.cam.clone(), g = S.goal, sp = Math.sin(g.phi);
       c.position.set(g.target.x + g.radius * sp * Math.sin(g.theta), g.target.y + g.radius * Math.cos(g.phi), g.target.z + g.radius * sp * Math.cos(g.theta)); c.lookAt(g.target); c.updateMatrixWorld();
       const P = [x0, x1].flatMap(x => [z0, z1].map(z => g.target.clone().set(x, 0, z).project(c)));

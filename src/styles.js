@@ -1126,6 +1126,9 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([solo][bare]) .stage-top .tools{order:-1}
 :host([solo][bare]) #modeSeg{margin-inline-start:auto}
 :host([solo][flmenu]) .lvls,:host([solo]:not([flmenu])) .pickrow,.pickrow[hidden]{display:none!important} /* the floors are in the second row */
+:host([solo][flmenu]) .navb [data-nav=in],:host([solo][flmenu]) .navb [data-nav=out],:host([solo]:not([flmenu])) .zoomb,.viewport:has(.drawer.open) .zoomb{display:none!important} /* zoom: in the 3D view's corner, where the floor buttons were */
+.zoomb{position:absolute;inset-inline-end:12px;bottom:12px;display:flex;flex-direction:column;gap:4px;padding:4px;border-radius:14px;background:rgba(var(--s1),.72);border:1px solid rgba(var(--ink),.1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:1}
+.zoomb button{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;color:var(--tx);touch-action:manipulation}.zoomb button:active{background:rgba(var(--ink),.12)}.zoomb ha-icon{--mdc-icon-size:22px}
 .pickrow{display:flex;gap:8px;margin-bottom:8px}
 .pickrow label{position:relative;flex:1 1 0;min-width:0;max-width:280px;display:flex;align-items:center}
 .pickrow label>ha-icon{position:absolute;inset-inline-start:12px;--mdc-icon-size:18px;color:var(--mu);pointer-events:none}
@@ -1139,7 +1142,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
   :host([solo][bare]) .pickrow{gap:5px;margin-bottom:6px}.pickrow label{max-width:none}
   :host([solo][bare]) .stage-top .tools{flex:4 1 0;min-width:0;gap:3px}
   :host([solo][bare]) .stage-top .seg{flex:3 1 0;min-width:0;padding:2px;border-radius:12px;margin:0}
-  :host([solo][bare]) .stage-top .navb{flex-grow:4}
+  :host([solo][bare]) .stage-top .navb{flex-grow:4}:host([solo][bare][flmenu]) .stage-top .navb{flex-grow:2.4}
   :host([solo][bare]) .stage-top .seg button,:host([solo][bare]) .stage-top .tools .ibtn{flex:1 1 0;width:auto;min-width:0;height:36px;padding:0;justify-content:center}
   :host([solo][bare]) .stage-top .tools .ibtn{height:42px}
   :host([solo][bare]) .stage-top ha-icon{--mdc-icon-size:20px}

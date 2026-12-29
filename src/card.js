@@ -447,6 +447,7 @@ export class SweetHomeCard extends HTMLElement {
             <div class="legend" id="legend"></div>
             <div class="hint" id="hint" role="note"></div>
             <div class="lvls" id="lvls" role="tablist" aria-label="${tr('Floors')}"></div>
+            ${this._solo && this._config?.move_buttons !== false ? `<div class="zoomb"><button data-act="nav" data-nav="in" title="${tr('Zoom in')}" aria-label="${tr('Zoom in')}">${ic('mdi:plus')}</button><button data-act="nav" data-nav="out" title="${tr('Zoom out')}" aria-label="${tr('Zoom out')}">${ic('mdi:minus')}</button></div>` : ''}
             <div class="loading" id="loading"><div class="spinner"></div><span>${tr('Building your home…')}</span></div>
             ${!this._solo && this._config?.room_backdrop !== false ? '<div class="rback" id="rback" data-act="roomclose"></div>' : ''}
             ${this._solo ? '' : '<aside class="drawer" id="drawer"></aside>'}
