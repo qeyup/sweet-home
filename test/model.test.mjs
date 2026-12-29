@@ -1,6 +1,6 @@
 import { pcOn, netState, wetOf, powerOf, powerText, inverterOf, onRoof, panelsOnRoof, gridOf, flowOf } from '../src/netart.js';
 import { placeAppliances } from '../src/appliances.js';
-import { wallMeets, wallOutline } from '../src/walljoin.js';
+import { wallHides, wallMeets, wallOutline } from '../src/walljoin.js';
 import { onlyRoom, wallParts } from '../src/oneroom.js';
 import { facadeOf, BRICK } from '../src/facade.js';
 import { outerSide, lidParts } from '../src/floorsbelow.js';
@@ -2268,6 +2268,12 @@ test('outdoor areas at their own height, with their railing on it unless it says
 });
 test('skylights: a side `n` that YAML turned into false is still the north side', () => {
   const W = side => roofOf({ from: [0, 0], to: [9, 5], windows: [{ side, from: 1, to: 2 }] }).windows; assert.deepEqual(W(false), W('n')); assert.equal(W('n').length, 1); assert.equal(W('x').length, 0);
+});
+test('a wall is in the way when it hides a room, or a piece behind it, from the camera', () => {
+  const room = (x, z) => x > 0 && x < 4 && z > 0 && z < 4, S = [0, 4, 4, 4], N = [0, 0, 4, 0], h = (seg, C, spots) => wallHides(seg, 1.35, C, room, spots);
+  assert.equal(h(S, [2, 6, 10]), 1, 'in front of the room'); assert.equal(h(N, [2, 6, 10]), 0, 'at its back: hides only what is outside'); assert.equal(h(N, [2, 6, 10], [{ x: 2, y: 0.5, z: -1 }]), 1, 'with a piece behind it');
+  assert.equal(h(N, [2, 6, 10], [{ x: 2, y: 0.5, z: -6 }]), 0, 'a piece seen over it'); assert.equal(h(S, [2, 12, 4.4]), 0, 'from above it hides next to nothing'); assert.equal(h(S, [2, 1, 10]), 1, 'from as low as the wall');
+  assert.equal(wallHides([2, 0, 2, 4], 1.35, [8, 6, 2], room), 1, 'between two rooms'); assert.equal(wallHides([2, 0, 2, 4], 1.35, [2, 6, 10], room), 0, 'seen end on');
 });
 test('where the floor below reaches out under the eaves', () => {
   const near = (a, b) => assert.ok(a.length === b.length && a.every((v, i) => Math.abs(v[0] - b[i][0]) < 0.02 && Math.abs(v[1] - b[i][1]) < 0.02), JSON.stringify(a));

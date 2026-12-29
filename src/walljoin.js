@@ -65,3 +65,20 @@ export function wallSolid(T, P, h) {
   g.setAttribute('uv', new T.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2));
   return g;
 }
+
+// How much a wall (`seg` [x1, z1, x2, z2], `top` high) stands in the way of a camera at `C` [x, y, z]: 0 not at all … 1. It
+// does when a strip of floor behind it, as `inside(x, z)` tells, is hidden from there, or one of `spots` ({ x, y, z }).
+export function wallHides([x1, z1, x2, z2], top, [cx, cy, cz], inside, spots = []) {
+  const len = Math.hypot(x2 - x1, z2 - z1); if (len < 0.01) return 0;
+  const nx = -(z2 - z1) / len, nz = (x2 - x1) / len, far = Math.abs((cx - x1) * nx + (cz - z1) * nz); let hid = 0;
+  const deep = cy > top + 0.05 ? Math.min(3, far * top / (cy - top)) : 3; // how far behind it the floor is hidden
+  if (far > 0.05) for (const s of [0.08, 0.3, 0.5, 0.7, 0.92]) {
+    const px = x1 + (x2 - x1) * s, pz = z1 + (z2 - z1) * s;
+    for (const d of [0.2, 0.6, 1.2, 2]) if (d < deep && inside(px + (px - cx) * d / far, pz + (pz - cz) * d / far)) { hid = Math.max(hid, deep - d + 0.2); break; }
+  }
+  for (const p of spots) { // the sight line to it crosses the wall below its top
+    const a = (cx - x1) * nx + (cz - z1) * nz, b = (p.x - x1) * nx + (p.z - z1) * nz; if (a * b >= 0) continue;
+    const u = a / (a - b), x = cx + (p.x - cx) * u, z = cz + (p.z - cz) * u, w = ((x - x1) * (x2 - x1) + (z - z1) * (z2 - z1)) / len; if (w > -0.05 && w < len + 0.05 && cy + (p.y - cy) * u < top) return 1;
+  }
+  return Math.min(1, Math.max(0, (hid - 0.2) / 0.2));
+}

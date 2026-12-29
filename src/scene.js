@@ -9,7 +9,7 @@ import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN
 import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildFloorHeat, buildRadiator, tendHeat, heatOfAll } from './heatart.js';
 import { facadeMaterial, metreUV } from './facade.js';
-import { wallMeets, wallOutline, wallSolid } from './walljoin.js';
+import { wallHides, wallMeets, wallOutline, wallSolid } from './walljoin.js';
 import { buildDoor } from './doorart.js';
 import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
 import { NET_SIZE, buildPc, buildRouter, buildIrrigation, buildInverter, buildMeter, buildSolar, onRoof, panelsOnRoof } from './netart.js';
@@ -871,7 +871,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (cut?.length) {
         const inN = inside(mx + nx, mz + nz, lvl ?? 0), n = gn || [inN ? -nx / 0.3 : nx / 0.3, inN ? -nz / 0.3 : nz / 0.3];
         const top = Math.max(...cut.filter(m => !m.userData.cap).map(m => m.userData.y0 + m.userData.h));
-        this.cutWalls.push({ meshes: cut, n, outer: outer || !!gn || !!MODEL.only, top, f: 0 });
+        this.cutWalls.push({ meshes: cut, n, outer: outer || !!gn || !!MODEL.only, top, f: 0, lvl: lvl ?? 0, seg: [...this.w(x1, z1), ...this.w(x2, z2)], yard: !!gw });
       }
     }
     cur = null; cut = null; yard = null;
@@ -910,12 +910,23 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     return [...(this.roofs3 || []), ...(this.gables3 || [])].reduce((a, R) => a + (R.level === this.level ? tendRoof(R, v, k) : 0), 0);
   }
 
+  // `wall_fade: ghost`: `hides` (0 … 1) of each wall of the shown floor: whether it stands between the camera and a room, or
+  // a piece with entities outside. Worked out again only when the camera moved.
+  _inTheWay() {
+    const o = this.orbit, sp = Math.sin(o.phi), t = o.target, C = [t.x + o.radius * sp * Math.sin(o.theta), t.y + o.radius * Math.cos(o.phi), t.z + o.radius * sp * Math.cos(o.theta)], base = this._base();
+    const key = [...C, base].map(v => v.toFixed(2)).join(); if (key === this._wayKey) return; this._wayKey = key;
+    const [ox, oz] = this.w(0, 0), here = ROOMS.filter(r => (r.level ?? 0) === base), inn = here.filter(r => !r.outdoor);
+    const at = (R, x, z) => R.some(r => (r.poly ? inPoly(x - ox, z - oz, r.poly) : r.rects.some(([a, b, c, d]) => x - ox > a && x - ox < c && z - oz > b && z - oz < d)));
+    const out = (this.fpieces || []).filter(P => (P.f.level ?? 0) === base && ROOM[P.f.room]?.outdoor);
+    for (const W of this.cutWalls) if (W.lvl === base) W.hides = wallHides(W.seg, W.top, C, (x, z) => at(W.yard ? here : inn, x, z), out);
+  }
   _cutWalls(k) {
     const o = this.orbit, sp = Math.sin(o.phi), vx = sp * Math.sin(o.theta), vz = sp * Math.cos(o.theta);
     const flat = Math.hypot(vx, vz), low = Math.max(0.2, WALL_H * 0.26); let mv = 0;
+    if (this.ghostOp != null) this._inTheWay();
     for (const W of this.cutWalls) {
       const d0 = flat < 0.25 ? -1 : (W.n[0] * vx + W.n[1] * vz) / flat, face = W.outer ? d0 : Math.abs(d0);
-      const goal = this._base() !== this.level ? 0 : face > 0.45 ? 1 : face > 0.2 ? (face - 0.2) / 0.25 : 0;
+      const goal = this._base() !== this.level ? 0 : this.ghostOp != null ? W.hides || 0 : face > 0.45 ? 1 : face > 0.2 ? (face - 0.2) / 0.25 : 0;
       const d = goal - W.f; if (Math.abs(d) < 0.003) continue;
       W.f += d * k; mv += Math.abs(d);
       if (this.ghostOp != null) {
@@ -1909,9 +1920,11 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     };
     this.hasBall = id => { const R = this.rooms[id]; return !!R && [R.lamp, ...(R.cl || []).map(L => L.lamp)].some(m => m?.visible); };
     // a furniture piece with entities under the pointer (its index), or null
+    // also one behind a see-through piece that has none (`furniture_opacity`), and behind any wall: walls take no taps
     const furnAt = (cx, cy) => {
-      const b = el.getBoundingClientRect(); v2.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1);
-      ray.setFromCamera(v2, this.cam); const u = ray.intersectObjects(this.pick, false).find(h => this._hit(h.object))?.object.userData; return u && u.furn != null ? u.furn : null;
+      const b = el.getBoundingClientRect(); v2.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1); ray.setFromCamera(v2, this.cam);
+      for (const { object: m } of ray.intersectObjects(this.pick, false)) if (this._hit(m)) { if (m.userData.furn != null) return m.userData.furn; if (![m.material].flat().every(q => q.transparent && q.opacity < 0.9)) return null; }
+      return null;
     };
     // arrange mode: a piece under the finger is dragged across the floor instead of turning the view
     const fiAt = (cx, cy) => {
