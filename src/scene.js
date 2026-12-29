@@ -931,7 +931,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   // the doors too; and what each of them is made of, once everything stands
   _waysInit() {
     if (this.ghostOp == null) return; const T = this.T, used = new Map(), all = this.ways ||= [];
-    for (const D of this.doors) all.push({ objs: [D.pivot.parent === this.lv[D.d.level ?? 0] ? D.pivot : D.pivot.parent], lvl: D.d.level ?? 0, D, f: 0 });
+    for (const D of this.doors) if (!D.d.id) all.push({ objs: [D.pivot.parent === this.lv[D.d.level ?? 0] ? D.pivot : D.pivot.parent], lvl: D.d.level ?? 0, D, f: 0 });
     const each = (W, fn) => { for (const o of W.objs) o.traverse(m => { if (m.isMesh && !Array.isArray(m.material)) fn(m); }); }, own = new Map(all.map(W => [W, new Set()]));
     this.scene.traverse(m => { if (m.isMesh && !Array.isArray(m.material)) used.set(m.material, (used.get(m.material) || 0) + 1); });
     for (const W of all) {
@@ -1631,7 +1631,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         }
       } catch (err) { console.warn('sweet-home: furniture', f, err); }
       this.fmov[f.idx] = this._at().children.slice(before); curIdx = null;
-      if (ghost && way) (this.ways ||= []).push({ objs: this.fmov[f.idx], lvl: f.level ?? 0, idx: f.idx, f: 0 });
+      if (ghost && way && f.entities.length) { /* what is linked shows its state: never see-through */ }
+      else if (ghost && way) (this.ways ||= []).push({ objs: this.fmov[f.idx], lvl: f.level ?? 0, idx: f.idx, f: 0 });
       else if (ghost) for (const o of this.fmov[f.idx]) o.traverse(m => {
         for (const mt of m.isMesh ? [m.material].flat() : []) if (!mt.transparent) { mt.transparent = true; mt.opacity = see; mt.depthWrite = false; mt.userData.see = true; }
         if (m.isMesh && [m.material].flat().some(mt => mt.userData.see)) m.castShadow = false; // a full shadow under a see-through piece looks heavier than the piece

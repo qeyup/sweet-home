@@ -3756,7 +3756,7 @@ try {
   }); check('Sweet Home 3D: the energy strip says what the sun gives, what the home uses and which way the grid goes', r === true, r); }
   { const r = await p.evaluate(async () => { // the floors under the shown one: clear windows with the rooms behind them, and a roof on a floor of its own
     const lv0 = card._level, cfg = card._config, wait = ms => new Promise(r => setTimeout(r, ms)), room = (id, level, furniture) => ({ id, name: id, level, points: [[0, 0], [6, 0], [6, 5], [0, 5]], furniture });
-    card.setConfig({ ...cfg, room: undefined, floors_below: true, house: { rooms: [room('low', 0, [{ type: 'table', x: 3, z: 2 }]), room('up', 1, [{ type: 'solar', x: 3, z: 4 }])], windows: [[1, 5, 4, 5]], roofs: [{ from: [0, 0], to: [6, 5], own_floor: true }] } });
+    card.setConfig({ ...cfg, room: undefined, floors_below: true, house: { rooms: [room('low', 0, [{ type: 'table', x: 3, z: 2 }, { type: 'fridge', x: 1, z: 1, entity: 'sensor.zz_sun' }]), room('up', 1, [{ type: 'solar', x: 3, z: 4 }])], windows: [[1, 5, 4, 5]], roofs: [{ from: [0, 0], to: [6, 5], own_floor: true }] } });
     for (let i = 0; i < 80 && !(card._three?.rooms?.low && card._three.below); i++) await wait(150);
     const S = card._three, out = { built: !!S?.below }; if (S?.below) {
       const mats = []; S.below.shells[0].traverse(m => { if (m.material) mats.push(m.material); }); out.clear = mats.some(m => m.transparent && m.opacity < 0.5);
@@ -3767,6 +3767,7 @@ try {
       card.setConfig({ ...card._config, wall_fade: 'ghost', wall_opacity: 0.2, furniture_opacity: 0.5 }); for (let i = 0; i < 80 && (card._three === S || !card._three?.rooms?.low); i++) await wait(150);
       card._setLevel(1); const G = card._three, o = G.orbit; o.phi = G.goal.phi = 1; o.theta = G.goal.theta = 0; for (let i = 0; i < 400; i++) G._cutWalls(0.5);
       const op = G.cutWalls.flatMap(W => W.meshes.map(m => m.material.opacity / m.userData.op0)); out.ghost = op.some(v => Math.abs(v - 0.2) < 0.02) && op.some(v => v > 0.98) && G.cutWalls.every(W => W.meshes.every(m => m.scale.y === 1));
+      out.linked = G.ways.filter(W => !W.D).length === 1; // the fridge has a sensor: always solid
       const t = G.ways.find(W => !W.D && W.lvl === 0), ops = () => t.mats.map(m => m.opacity); out.solid = !!t && t.mats.length > 0 && ops().every(v => v === 1); // furniture: solid, see-through only in the way
       card._setLevel(0); G._inTheWay(); t.hides = 1; for (let i = 0; i < 60; i++) G._fadeWays(0.5); out.clears = ops().every(v => Math.abs(v - 0.25) < 0.01); t.hides = 0; for (let i = 0; i < 60; i++) G._fadeWays(0.5); out.back = ops().every(v => v === 1);
     }
