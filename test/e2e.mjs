@@ -3754,6 +3754,18 @@ try {
     put(0, -700); await wait(1500); out.imp = on() === 'use:700 W,imp:700 W' || on(); card.setConfig({ ...cfg, energy_flow: false }); await wait(300); out.hidden = el().hidden; card.setConfig(cfg); card.hass = h; await wait(300);
     return Object.values(out).every(v => v === true) || JSON.stringify(out);
   }); check('Sweet Home 3D: the energy strip says what the sun gives, what the home uses and which way the grid goes', r === true, r); }
+  { const r = await p.evaluate(async () => { // the floors under the shown one: clear windows with the rooms behind them, and a roof on a floor of its own
+    const cfg = card._config, wait = ms => new Promise(r => setTimeout(r, ms)), room = (id, level, furniture) => ({ id, name: id, level, points: [[0, 0], [6, 0], [6, 5], [0, 5]], furniture });
+    card.setConfig({ ...cfg, room: undefined, floors_below: true, house: { rooms: [room('low', 0, [{ type: 'table', x: 3, z: 2 }]), room('up', 1, [{ type: 'solar', x: 3, z: 4 }])], windows: [[1, 5, 4, 5]], roofs: [{ from: [0, 0], to: [6, 5], own_floor: true }] } });
+    for (let i = 0; i < 80 && !(card._three?.rooms?.low && card._three.below); i++) await wait(150);
+    const S = card._three, out = { built: !!S?.below }; if (S?.below) {
+      const mats = []; S.below.shells[0].traverse(m => { if (m.material) mats.push(m.material); }); out.clear = mats.some(m => m.transparent && m.opacity < 0.5);
+      const own = new Set(); for (const o of S.fmov.flat ? S.fmov.flat() : Object.values(S.fmov).flat()) o.traverse(m => { if (m.material) own.add(m.material); }); out.furnished = mats.some(m => own.has(m));
+      card._setLevel(1); out.attic = S.lv[1].visible && !S.lv[2].visible; card._setLevel(2); out.roof = S.lv[1].visible && S.lv[2].visible && S.roofs3[0].level === 2;
+    }
+    card.setConfig(cfg); for (let i = 0; i < 80 && (card._three === S || !Object.keys(card._three?.rooms || {}).length); i++) await wait(150); await wait(500);
+    return Object.values(out).every(v => v === true) || JSON.stringify(out);
+  }); check('Sweet Home 3D: the rooms of the floors below show through clear windows, and a roof can be a floor of its own', r === true, r); }
   { const r = await p.evaluate(async () => { // a card that fills the window: its buttons and lists in one row where they fit, else in as many as it takes
     const R = card.shadowRoot, cfg = card._config, was = card.style.cssText, out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
     card.setConfig({ ...cfg, fill_screen: true, show_title: false }); await wait(300);

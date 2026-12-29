@@ -259,7 +259,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             .replace('#include <lights_fragment_end>', `#if defined( RE_Direct )
   for ( int i = 0; i < rlN; i ++ ) {
     vec4 rC = rlAt( 4 * i + 2 ), rX = rlAt( 4 * i + 3 ); // where its regions are / the box around them
-    if ( vRlPos.x < rX.x || vRlPos.x > rX.z || vRlPos.z < rX.y || vRlPos.z > rX.w ) continue;
+    if ( vRlPos.x < rX.x || vRlPos.x > rX.z || vRlPos.z < rX.y || vRlPos.z > rX.w || vRlPos.y < rC.z || vRlPos.y > rC.w ) continue;
     vec4 rA = rlAt( 4 * i ), rB = rlAt( 4 * i + 1 );
     vec3 rlL = ( viewMatrix * vec4( rA.xyz, 1.0 ) ).xyz - geometryPosition;
     float rlD = length( rlL );
@@ -293,7 +293,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   _rlUpdate() {
     const U = this.rlU; if (!U) return;
     if (((this._rlTick = (this._rlTick || 0) + 1) % 90) === 0) this._rlPatch();
-    const on = (this.rls || []).filter(l => l.intensity > 1e-3 && this.rlReg[l.room] && this._shown(l));
+    // with the floors under it drawn (`floors_below`), theirs too, each one within its own floor: they show through the windows
+    const B = this.below, sees = B && this._belowOn(), at0 = sees ? B.levels.indexOf(this._base()) : 0, up = l => (sees ? B.levels.indexOf(ROOM[l.room]?.level ?? 0) - at0 : 0);
+    const on = (this.rls || []).filter(l => l.intensity > 1e-3 && this.rlReg[l.room] && (up(l) < 0 || this._shown(l)));
     const rooms = [...new Set(on.map(l => l.room))];
     const n = on.length * 4 + rooms.reduce((a, id) => a + this.rlReg[id].length * 3, 0);
     if (n > this.rlCap) this._rlData(n);
@@ -309,7 +311,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     }
     on.forEach((l, i) => {
       l.updateWorldMatrix(true, false); v.setFromMatrixPosition(l.matrixWorld);
-      d.set([v.x, v.y, v.z, l.distance, l.color.r * l.intensity, l.color.g * l.intensity, l.color.b * l.intensity, l.decay, at[l.room], this.rlReg[l.room].length, 0, 0, ...box[l.room]], i * 16);
+      const n = up(l), y = n * (B?.height || 0); // how far under the shown floor it is
+      d.set([v.x, v.y + y, v.z, l.distance, l.color.r * l.intensity, l.color.g * l.intensity, l.color.b * l.intensity, l.decay, at[l.room], this.rlReg[l.room].length, sees ? y - (n || !at0 ? 1 : 0.3) : -1e4, n < 0 ? y + B.height - 0.04 : 1e4, ...box[l.room]], i * 16);
     });
     U.rlN.value = on.length; if (n || this._rlWas) tex.needsUpdate = true; this._rlWas = n;
   }
