@@ -3649,6 +3649,19 @@ try {
   check('no page errors (room by room)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 
+  console.log('editor: areas by name');
+  p = await open('?config=demo&editor=1');
+  { const r = await p.evaluate(() => {
+    const keep = editor._config, out = {}, rooms = keep.house.rooms, k = rooms.findIndex(r => r.area === 'kitchen'), l = rooms.findIndex(r => r.area === 'living_room'), b = rooms.findIndex(r => r.area === 'bedroom'), nm = a => editor._hass.areas[a].name;
+    const probs = (ch, top = {}) => { const c = JSON.parse(JSON.stringify(keep)); for (const [i, a] of ch) if (a === undefined) delete c.house.rooms[i].area; else c.house.rooms[i].area = a; editor._config = { ...c, ...top }; const t = editor._problems().map(x => x[1]).join(' | '); editor._config = keep; return t; };
+    out.named = !/no longer exists/.test(probs([[k, nm('kitchen').toUpperCase()], [l, ['Nowhere', nm('living_room')]]]));
+    out.missing = /no longer exists \(Nowhere \/ Neither\)/.test(probs([[k, ['Nowhere', 'Neither']]], { area_devices: true }));
+    out.shared = /both linked/.test(probs([[b, nm('kitchen')]])) && !/both linked/.test(probs([[b, nm('kitchen')]], { area_devices: true }));
+    const c = { ...keep.house.rooms[k] }; delete c.area; c.name = nm('kitchen'); out.none = editor._areaOf(c) === undefined; editor._config = { ...keep, area_devices: true }; out.byName = editor._areaOf(c) === 'kitchen' && editor._areaOf({ ...c, area: false }) === undefined; editor._config = keep;
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('editor: a room\'s area can be a name or a list of them; only an area that is not there is reported', r === true, r); }
+  await p.close();
+
   console.log('sweet home 3d');
   p = await open('?config=demo&card=3d&editor=1', { width: 1280, height: 900 });
   { const r = await p.evaluate(async () => {

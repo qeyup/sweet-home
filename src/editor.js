@@ -32,7 +32,7 @@ import { FUELS, fuelOf } from './fireart.js';
 import { DEV_KINDS, PIECE_KINDS, devName, rootOf } from './devcard.js';
 import { PIECE_GROUPS, groupPieces, groupsOnce, groupFor, findPieces } from './palette.js';
 import { DOOR_MATERIALS, PIECE_MATERIALS, doorColor, doorMaterial, pieceColor, pieceMaterial, topColor, TOPPED, wallTable } from './doormat.js';
-import { movePiece, buildModel, registry, roomWords, roomIcon, discoverRoom, roomAppliances, roleOf, SINGLE_ROLES, roomIdOf, garageOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, GARDEN_FX, SURFACES, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, tabCards, ownTab, cardsOff, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
+import { movePiece, buildModel, registry, roomWords, roomIcon, findArea, discoverRoom, roomAppliances, roleOf, SINGLE_ROLES, roomIdOf, garageOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, GARDEN_FX, SURFACES, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, tabCards, ownTab, cardsOff, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
 
 // the full card's themes (`theme`), and what each looks like (the Theme dropdown's help)
 const THEMES = [['classic', 'Classic'], ['terracotta', 'Terracotta'], ['winter', 'Winter'], ['frieren', 'Frieren'], ['carbon', 'Carbon'], ['home-assistant', 'Home Assistant']];
@@ -385,7 +385,14 @@ class SweetHomeCardEditor extends HTMLElement {
 
   get _H() { return (this._config.house ||= {}); }
   get _rooms() { const H = this._H; H.rooms = H.rooms || []; return H.rooms; }
-  _roomName(r, i) { return r.name || this._hass.areas?.[r.area]?.name || 'Room ' + (i + 1); }
+  // the ID of the area a room belongs to, as the card reads it: `area` can be an ID, a name or a list of them, and with `area_devices`
+  // a room with none belongs to the area with its name. An area that isn't there: what the config says, as text
+  _areaOf(r) {
+    if (r.area && !Array.isArray(r.area) && this._hass.areas?.[r.area]) return r.area;
+    if (r.area) return findArea(this._reg, r.area) || arr(r.area).join(' / ');
+    return (this._config?.area_devices === true && r.area !== false && r.label !== false && r.name && findArea(this._reg, r.name)) || undefined;
+  }
+  _roomName(r, i) { return r.name || this._hass.areas?.[this._areaOf(r)]?.name || 'Room ' + (i + 1); }
 
   /* ---------------- floors ---------------- */
   // rooms, doors, badges carry `level`; window / opening segments carry it as a 5th item. No level = ground floor (0).
@@ -735,7 +742,7 @@ class SweetHomeCardEditor extends HTMLElement {
     if (!hasShape(r)) return [t('No shape yet'), true];
     const n = probs.filter(([j]) => j === i).length;
     if (n) return [t(n > 1 ? '{0} things to check' : '{0} thing to check', n), true];
-    const R = this._reg, found = r.area ? discoverRoom(R, r.area) : {}, ids = new Set();
+    const R = this._reg, area = this._areaOf(r), found = area ? discoverRoom(R, area) : {}, ids = new Set();
     for (const [key, , fkey] of ROLES) for (const id of this._roleList(r, key, fkey, found)[0]) ids.add(id);
     for (const a of this._roomAps(r, found).shown) ids.add(a.device); // an appliance counts once
     const f = arr(r.furniture).length;
@@ -745,7 +752,7 @@ class SweetHomeCardEditor extends HTMLElement {
 
   // areas that are not linked to a room yet
   _freeAreas() {
-    const used = new Set(this._rooms.map(r => r.area).filter(Boolean));
+    const used = new Set(this._rooms.map(r => this._areaOf(r)).filter(Boolean));
     const floorLevel = a => this._hass.floors?.[this._hass.areas[a]?.floor_id]?.level ?? 0;
     return Object.values(this._hass.areas || {}).filter(a => !used.has(a.area_id))
       .sort((a, b) => floorLevel(a.area_id) - floorLevel(b.area_id) || String(a.name).localeCompare(b.name));
@@ -899,19 +906,20 @@ class SweetHomeCardEditor extends HTMLElement {
   _problems() {
     const R = this._reg, rooms = this._rooms, H = this._H, out = [];
     const has = id => !!this._hass.states[id];
-    const areaRoom = {}; rooms.forEach((r, i) => { if (r.area) areaRoom[r.area] = i; });
+    const areas = rooms.map(r => this._areaOf(r)), areaRoom = {}; areas.forEach((a, i) => { if (a) areaRoom[a] = i; });
+    const whole = this._config?.area_devices === true; // rooms show their whole area on purpose: two can share one, and a room can add a device of another
     rooms.forEach((r, i) => {
-      const nm = this._roomName(r, i);
+      const nm = this._roomName(r, i), area = areas[i];
       if (!hasShape(r)) out.push([i, `${nm} has no shape yet: draw it in Shape mode, or it won't show.`]);
-      if (r.area && !this._hass.areas?.[r.area]) out.push([i, `${nm} is linked to an area that no longer exists (${r.area}).`]);
-      const first = r.area ? rooms.findIndex(x => x.area === r.area) : -1;
-      if (first >= 0 && first < i) out.push([i, `${nm} and ${this._roomName(rooms[first], first)} are both linked to the area ${this._hass.areas?.[r.area]?.name || r.area}: its devices show in both. Link one of them to another area, or to none.`]);
+      if (area && !this._hass.areas?.[area]) out.push([i, `${nm} is linked to an area that no longer exists (${area}).`]);
+      const first = area && !whole ? areas.indexOf(area) : -1;
+      if (first >= 0 && first < i) out.push([i, `${nm} and ${this._roomName(rooms[first], first)} are both linked to the area ${this._hass.areas?.[area]?.name || area}: its devices show in both. Link one of them to another area, or to none.`]);
       for (const [key] of ROLES) {
         if (r[key] === undefined || r[key] === null) continue;
         for (const e of arr(r[key])) {
           const id = entityId(e); if (!id) continue;
           if (!has(id)) { out.push([i, `${nm}: ${id} was not found.`]); continue; }
-          const a = R.areaOf(id); if (a && r.area && a !== r.area && areaRoom[a] != null) out.push([i, `${nm}: ${R.name(id)} is in the area of ${this._roomName(rooms[areaRoom[a]], areaRoom[a])}.`]);
+          const a = R.areaOf(id); if (a && area && !whole && a !== area && areaRoom[a] != null) out.push([i, `${nm}: ${R.name(id)} is in the area of ${this._roomName(rooms[areaRoom[a]], areaRoom[a])}.`]);
         }
       }
       for (const f of arr(r.furniture)) for (const id of furnEntities(f)) if (!has(id)) out.push([i, `${nm}: the ${String(FURN_TYPES[f.type]?.[0] || f.type).toLowerCase()} is linked to ${id}, which was not found.`]);
@@ -1352,7 +1360,7 @@ class SweetHomeCardEditor extends HTMLElement {
   _mShape(box, r) {
     const L = this._levels(), i = this._sel, nm = this._roomName(r, i), bb = roomBox(r);
     const lv = L.find(l => l.level === this._lvOf(r)), lvName = lv ? (lv.given ? lv.name : lv.name.startsWith('Floor ') ? t('Floor {0}', lv.level) : t(lv.name)) : '';
-    const sub = [r.area ? t('Area: {0}', this._hass.areas?.[r.area]?.name || r.area) : t('No area'), lvName, bb ? `${r2(bb[2] - bb[0])} × ${r2(bb[3] - bb[1])} m` : ''].filter(Boolean).map(esc).join(' · ');
+    const area = this._areaOf(r), sub = [area ? t('Area: {0}', this._hass.areas?.[area]?.name || area) : t('No area'), lvName, bb ? `${r2(bb[2] - bb[0])} × ${r2(bb[3] - bb[1])} m` : ''].filter(Boolean).map(esc).join(' · ');
     const seg = (attr, cur, opts) => `<div class="sh-seg" role="radiogroup">${opts.map(([v, n]) => `<button ${attr}="${v}" role="radio" aria-checked="${cur === v}" class="${cur === v ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
     const srow = (label, help, ctl, wide) => `<div class="sh-segrow${wide ? ' wide' : ''}"><span class="l">${t(label)}${help ? `<small>${help}</small>` : ''}</span>${ctl}</div>`;
     // the selected room in one panel: its name and where it is, Duplicate and Delete (Delete asks first, in a small popup)
@@ -1411,9 +1419,9 @@ class SweetHomeCardEditor extends HTMLElement {
     // the room's settings: area, name and icon, floor surface, outdoor, stairs and its floor
     const areaRow = document.createElement('div'); areaRow.className = 'sh-segrow wide';
     areaRow.innerHTML = `<span class="l">${t('Home Assistant area')}<small>${t('Its devices are found on their own')}</small></span>`;
-    areaRow.appendChild(this._form([{ name: 'area', selector: { area: {} } }], { area: r.area || '' }, v => {
-      if ((v.area || '') === (r.area || '')) return;
-      if (v.area) r.area = v.area; else delete r.area; this._emit(); this._render();
+    areaRow.appendChild(this._form([{ name: 'area', selector: { area: {} } }], { area: this._areaOf(r) || '' }, v => {
+      if ((v.area || '') === (this._areaOf(r) || '')) return;
+      if (v.area) r.area = v.area; else { delete r.area; if (this._areaOf(r)) r.area = false; } /* none, not the area with its name */ this._emit(); this._render();
     }, { area: 'Area' }));
     box.appendChild(areaRow);
     const nameRow = document.createElement('div'); nameRow.className = 'sh-segrow wide';
@@ -1597,13 +1605,13 @@ class SweetHomeCardEditor extends HTMLElement {
     this._emit(); this._render();
   }
   _mEntities(box, r) {
-    const R = this._reg, found = r.area ? discoverRoom(R, r.area) : {};
+    const R = this._reg, area = this._areaOf(r), found = area ? discoverRoom(R, area) : {};
     const lists = Object.fromEntries(ROLES.map(([key, , fkey]) => [key, this._roleList(r, key, fkey, found)]));
     const assigned = new Set(Object.values(lists).flatMap(([l]) => l));
     this._places = this._roomPlaces(r, lists.lights[0]); // where each light goes
     const nm = id => esc(R.name(id));
     const html = [];
-    if (!r.area) html.push(`<div class="sh-hint">This room isn't linked to an area, so nothing is found on its own. Link one in Shape mode, or add entities here.</div>`);
+    if (!area) html.push(`<div class="sh-hint">This room isn't linked to an area, so nothing is found on its own. Link one in Shape mode, or add entities here.</div>`);
     for (const [key, title, , icon] of ROLES) {
       const [ids, own] = lists[key];
       if (!ids.length && !own) continue;
@@ -1616,7 +1624,7 @@ class SweetHomeCardEditor extends HTMLElement {
       ${aps.map(a => `<div class="sh-ent"><ha-icon icon="${DEV_KINDS[a.kind][1]}"></ha-icon><span class="nm">${apName(a)}<small>${t(DEV_KINDS[a.kind][0])}${linked.has(a.device) ? ` · ${t('linked to a piece in Furniture')}` : ''}</small></span>${linked.has(a.device) ? '' : `
         <button class="sh-x" data-rmap="${esc(a.device)}" title="${t('Remove')}" aria-label="${t('Remove')}: ${apName(a)}"><ha-icon icon="mdi:close"></ha-icon></button>`}</div>`).join('') || `<div class="sh-hint">${t('None.')}</div>`}
       ${aps.length ? `<div class="sh-hint" style="margin-top:6px">${t('Each has a row in the room’s panel that opens its own card: what it is doing, its temperatures, programs and options.')}</div>` : ''}</div>`);
-    const sugg = (R.byArea[r.area] || []).filter(id => !assigned.has(id) && !inAp.has(id));
+    const sugg = (R.byArea[area] || []).filter(id => !assigned.has(id) && !inAp.has(id));
     html.push(`<div class="sh-role"><h4><ha-icon icon="mdi:plus-circle-outline"></ha-icon>${t('Add')}</h4>
       ${sugg.length || apsOff.length ? `<div class="sh-hint" style="margin-bottom:6px">${t('Also in this area:')}</div><div class="sh-sugg">${apsOff.map(a => `<button class="sh-chip" data-addap="${esc(a.device)}"><ha-icon icon="mdi:plus"></ha-icon>${apName(a)}</button>`).join('')}${sugg.slice(0, 30).map(id => `<button class="sh-chip" data-addent="${id}"><ha-icon icon="mdi:plus"></ha-icon>${nm(id)}</button>`).join('')}</div>` : ''}
       <div class="sh-anyslot" style="margin:12px 0 16px"></div></div>`);
@@ -1718,7 +1726,7 @@ class SweetHomeCardEditor extends HTMLElement {
   // the room's outline or rectangles, as the plan draws them
   _shape(r) { const poly = roomOutline(r); return { poly, rects: poly ? polyRects(poly) : arr(r.rects || (r.rect ? [r.rect] : [])).map(q => q.map(Number)) }; }
   _roomPlaces(r, ids) {
-    if (!ids) { const found = r.area ? discoverRoom(this._reg, r.area) : {}; [ids] = this._roleList(r, 'lights', 'lights', found); }
+    if (!ids) { const area = this._areaOf(r), found = area ? discoverRoom(this._reg, area) : {}; [ids] = this._roleList(r, 'lights', 'lights', found); }
     const sh = this._shape(r); return lightPlaces(ids, r.light_fx, r.light_place, sh.rects, sh.poly, tableSpots(r.furniture));
   }
   _lkind(r, id) { const k = (r.light_fx || {})[id] || 'center'; return GARDEN_FX.includes(k) ? 'center' : k; } // garden lights are placed like ceiling lights
@@ -2747,7 +2755,7 @@ class SweetHomeCardEditor extends HTMLElement {
   // useful entities that no room shows: not in a linked area, not in any room's lists or furniture
   _unassigned() {
     const R = this._reg, rooms = this._rooms, H = this._H;
-    const areas = new Set(rooms.map(r => r.area).filter(Boolean)), used = new Set();
+    const areas = new Set(rooms.map(r => this._areaOf(r)).filter(Boolean)), used = new Set();
     for (const r of rooms) {
       for (const [key] of ROLES) for (const e of arr(r[key])) used.add(entityId(e));
       for (const f of arr(r.furniture)) furnEntities(f).forEach(e => used.add(e));
@@ -2852,10 +2860,10 @@ class SweetHomeCardEditor extends HTMLElement {
   }
   // an appliance piece with nothing linked: says which device of the room it follows by itself (as the model does)
   _pieceFollows(slot, r, f, list) {
-    const kinds = f.type !== 'vacuum' && PIECE_KINDS[f.type]; if (!kinds || !r.area || furnEntities(f).length || f.lit === true || this._config?.device_cards === false) return;
+    const kinds = f.type !== 'vacuum' && PIECE_KINDS[f.type]; const area = this._areaOf(r); if (!kinds || !area || furnEntities(f).length || f.lit === true || this._config?.device_cards === false) return;
     if (list.filter(p => p.type === f.type && !furnEntities(p).length && p.lit !== true).length !== 1) return;
     const R = this._reg, taken = this._linkedDevs();
-    const found = roomAppliances(R, r, discoverRoom(R, r.area).appliances).filter(a => kinds.includes(a.kind) && !taken.has(a.device)); if (found.length !== 1) return;
+    const found = roomAppliances(R, { ...r, area }, discoverRoom(R, area).appliances).filter(a => kinds.includes(a.kind) && !taken.has(a.device)); if (found.length !== 1) return;
     const h = document.createElement('div'); h.className = 'sh-hint'; h.dataset.follows = '1'; slot.appendChild(h);
     h.textContent = t('Nothing linked: it follows {0}, the only one found in this area. A tap on it in 3D opens its card.', devName(R.devs[found[0].device]) || t(DEV_KINDS[found[0].kind][0]));
   }
@@ -3723,7 +3731,7 @@ class SweetHomeCardEditor extends HTMLElement {
       { name: 'christmas', seg: [['season', 'In season'], ['on', 'Always'], ['off', 'Off']], help: 'In season: 1 December to 6 January. Lights on the cards and the house, a tree, snow.' },
       // Sweet Home 3D: the height of its 3D view (in a sections view, the size picked there wins); the full card: its first tab
       ...(this.solo ? [{ name: 'height', selector: { number: { min: 0, max: 1200, step: 10, unit_of_measurement: 'px', mode: 'box' } } },
-        { name: 'room', selector: { select: { mode: 'dropdown', options: [{ value: '', label: t('Whole house') }, ...this._rooms.map((r, i) => ({ value: String(r.area || r.name || ''), label: this._roomName(r, i) })).filter(o => o.value)] } } }]
+        { name: 'room', selector: { select: { mode: 'dropdown', options: [{ value: '', label: t('Whole house') }, ...this._rooms.map((r, i) => ({ value: String(this._areaOf(r) || r.name || ''), label: this._roomName(r, i) })).filter(o => o.value)] } } }]
         : [// the theme: a dropdown (six of them don't fit a row of buttons on a phone), its help saying what the picked one looks like
           { name: 'theme', selector: { select: { mode: 'dropdown', options: THEMES.map(([value, label]) => ({ value, label })) } }, help: THEME_HELP[data.theme] || THEME_HELP.classic },
           // the Home Assistant theme is light or dark as Home Assistant's theme is: no Appearance to pick

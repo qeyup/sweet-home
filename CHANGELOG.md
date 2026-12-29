@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Editor: a room linked to its area by name (or a list of names) is read as the card reads it, not reported as linked to an area that no longer exists. With `area_devices`, two rooms sharing an area is no warning.
 - Sweet Home 3D with `floor_menu`: no legend on the 3D view (`legend: true` shows it).
 - Sweet Home 3D with `floor_menu`: arrows in the 3D view's top corner go one floor up or down.
 - Sweet Home 3D: only a room's ball opens its pop-up (`room_tap: room` for the whole room, as before).
