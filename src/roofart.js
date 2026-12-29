@@ -79,8 +79,18 @@ export function buildLean(T, L, w, color, wallMat, frames) {
   return g;
 }
 
+// `below(a, b)`: whether the floor under this one reaches out to a point (along, across the ridge): there the eaves close down to it.
+// where `on(a)` holds between `lo` and `hi`: [from, to] each, to the centimetre
+export function reaches(on, lo, hi) {
+  const out = [], n = Math.ceil((hi - lo) / 0.1), at = i => Math.min(hi - 0.02, Math.max(lo + 0.02, lo + (hi - lo) * i / n)); let from = null;
+  const edge = (a, b) => { const up = on(b); while (b - a > 0.005) { const m = (a + b) / 2; if (on(m) === up) b = m; else a = m; } return (a + b) / 2; };
+  for (let i = 0; i <= n; i++) {
+    const now = on(at(i)); if (now && from == null) from = i ? edge(at(i - 1), at(i)) : lo; else if (!now && from != null) { out.push([from, edge(at(i - 1), at(i))]); from = null; }
+  }
+  if (from != null) out.push([from, hi]); return out;
+}
 // Returns { g, parts }: each part has its outward direction `n` (scene x, y, z) and its meshes, for tendRoof.
-export function buildRoof(T, R, w, color, facade = null, frames = 0x334155) {
+export function buildRoof(T, R, w, color, facade = null, frames = 0x334155, below = null) {
   const g = new T.Group(), th = R.pitch * Math.PI / 180, cos = Math.cos(th), sin = Math.sin(th), parts = [];
   const at = (a, b) => (R.ridge === 'x' ? w(a, b) : w(b, a));
   const flat = (a, b) => (R.ridge === 'x' ? [a, b] : [b, a]);
@@ -128,7 +138,14 @@ export function buildRoof(T, R, w, color, facade = null, frames = 0x334155) {
   for (const e of [-1, 1]) { // the gables, above the walls (which end at the eaves)
     const S = new T.Shape(); S.moveTo(-R.half - 0.11, R.eave); S.lineTo(R.half + 0.11, R.eave); S.lineTo(0, R.y0 + 0.11 * R.tan); S.lineTo(-R.half - 0.11, R.eave);
     const [nx, nz] = flat(e, 0), P = part([nx, 0, nz]), a0 = e < 0 ? R.lo : R.hi;
-    const layer = (o, depth, mat) => { // `o`: from the middle of the wall outwards
+    // the corners under the eaves, at each end of what sticks out below
+    const low = -0.06, foot = R.half + 0.11, hang = Math.min((R.y0 - low) / R.tan, R.half + R.overhang * cos), y = b => R.y0 + 0.03 - b * R.tan;
+    const ears = below && hang > foot + 0.05 ? [-1, 1].flatMap(q => reaches(a => below(a, R.mid + q * (R.half + 0.3)), R.lo, R.hi).map(I => {
+      const C = new T.Shape(), p = [[foot - 0.24, low], [hang, low], [hang, Math.max(low + 0.001, y(hang))], [foot - 0.24, y(foot - 0.24)]]; if (q < 0) p.reverse();
+      p.forEach(([b, h], i) => (i ? C.lineTo(q * b, h) : C.moveTo(q * b, h))); C.closePath(); return [C, I[e < 0 ? 0 : 1]];
+    })) : [];
+    const layer = (o, depth, mat) => { for (const [C, a] of [[S, a0], ...ears]) wall(C, a, o, depth, mat); };
+    const wall = (S, a0, o, depth, mat) => { // `o`: from the middle of the wall outwards
       const geo = new T.ExtrudeGeometry(S, { depth, bevelEnabled: false }), p = geo.attributes.position;
       for (let i = 0; i < p.count; i++) { const [x, z] = at(a0 + e * (o + p.getZ(i)), R.mid + p.getX(i)); p.setXYZ(i, x, p.getY(i), z); }
       geo.computeVertexNormals(); mesh(P, geo, mat, 0.07);

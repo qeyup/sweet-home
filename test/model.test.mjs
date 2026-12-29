@@ -5,7 +5,7 @@ import { onlyRoom, wallParts } from '../src/oneroom.js';
 import { facadeOf, BRICK } from '../src/facade.js';
 import { outerSide, lidParts } from '../src/floorsbelow.js';
 // Model tests: run with `node test/model.test.mjs` (part of `npm test`). No browser needed.
-import { roofEdge, leanOf, roofOf } from '../src/roofart.js';
+import { roofEdge, leanOf, roofOf, reaches } from '../src/roofart.js';
 import assert from 'node:assert/strict';
 import { DOOR_MATERIALS, PIECE_MATERIALS, pieceColor, pieceMaterial, topColor, doorMaterial, doorColor, grain, grainUV } from '../src/doormat.js';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
@@ -2268,6 +2268,10 @@ test('outdoor areas at their own height, with their railing on it unless it says
 });
 test('skylights: a side `n` that YAML turned into false is still the north side', () => {
   const W = side => roofOf({ from: [0, 0], to: [9, 5], windows: [{ side, from: 1, to: 2 }] }).windows; assert.deepEqual(W(false), W('n')); assert.equal(W('n').length, 1); assert.equal(W('x').length, 0);
+});
+test('where the floor below reaches out under the eaves', () => {
+  const near = (a, b) => assert.ok(a.length === b.length && a.every((v, i) => Math.abs(v[0] - b[i][0]) < 0.02 && Math.abs(v[1] - b[i][1]) < 0.02), JSON.stringify(a));
+  near(reaches(() => true, 0, 9), [[0, 9]]); near(reaches(() => false, 0, 9), []); near(reaches(a => (a > 0.37 && a < 4.2) || a > 6.05, 0, 9), [[0.37, 4.2], [6.05, 9]]);
 });
 test('a lean-to roof rises from its eave to the side it leans on', () => {
   const L = leanOf({ from: [3, 7], to: [0, 0], high: 'e', eave: 2.5, pitch: 45 }); assert.deepEqual(L.box, [0, 0, 3, 7]); assert.equal(L.run, 3); assert.equal(Math.round(L.top * 100), 550); assert.equal(leanOf({ from: [1, 1] }), null);

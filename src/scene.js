@@ -870,8 +870,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       }
     }
     cur = null; cut = null; yard = null;
+    // the floor under a roof's own, where it is drawn (`floors_below`): does it reach out to this point?
+    const under = R => { const l = this.card?._config?.floors_below === true ? Math.max(...ROOMS.map(r => r.level ?? 0).filter(q => q < R.level)) : -Infinity; return (a, b) => { const [x, z] = R.ridge === 'x' ? [a, b] : [b, a]; return ROOMS.some(r => (r.level ?? 0) === l && !r.outdoor && (r.poly ? inPoly(x, z, r.poly) : r.rects.some(([p, q, c, d]) => x > p && x < c && z > q && z < d))); }; };
     this.roofs3 = (MODEL.roofs || []).map(R => { // sloped roofs (roofart.js)
-      this._cl = R.own ?? R.level; const A = buildRoof(T, R, (x, z) => this.w(x, z), toColor(R.color, 0x9a5540), facade, toColor(MODEL.frames, 0x334155)); this._at().add(A.g); return A;
+      this._cl = R.own ?? R.level; const A = buildRoof(T, R, (x, z) => this.w(x, z), toColor(R.color, 0x9a5540), facade, toColor(MODEL.frames, 0x334155), under(R)); this._at().add(A.g); return A;
     });
     // a roof on a floor of its own: the attic keeps its end walls, as high as any wall and cut along the slopes
     this.gables3 = (MODEL.roofs || []).filter(R => R.own != null && WALL_H > R.eave + 0.05).map(R => { this._cl = R.level; const A = buildGables(T, R, (x, z) => this.w(x, z), WALL_H, facade, capMat); this._at().add(A.g); return A; });
