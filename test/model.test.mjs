@@ -1,4 +1,4 @@
-import { pcOn, netState, wetOf, powerOf, powerText, inverterOf, onRoof, panelsOnRoof } from '../src/netart.js';
+import { pcOn, netState, wetOf, powerOf, powerText, inverterOf, onRoof, panelsOnRoof, gridOf, flowOf } from '../src/netart.js';
 import { placeAppliances } from '../src/appliances.js';
 import { wallMeets, wallOutline } from '../src/walljoin.js';
 import { onlyRoom, wallParts } from '../src/oneroom.js';
@@ -2050,7 +2050,14 @@ test('solar panels and inverter: power, faults, and where they lie on a roof', (
   assert.equal(inverterOf(['sensor.p', 'sensor.s'], S({ 'sensor.p': T('0', k), 'sensor.s': T('Fault') })).t, -1); assert.equal(inverterOf(['sensor.s'], S({ 'sensor.s': T('No error') })).t, 0);
   const R = roofOf({ from: [0, 0], to: [9, 6], pitch: 45, eave: 0.7, overhang: 1 }), q = onRoof(R, { x: 4, z: 1.5, w: 2, d: 1.2 }); assert.equal(q.s, -1); near(q.a, 4); near(q.v, 1.5 * Math.SQRT2); near(q.run, 1.2 * Math.SQRT2);
   assert.equal(onRoof(R, { x: 4, z: 4.5, w: 2, d: 1.2 }).s, 1); assert.equal(onRoof(R, { x: 12, z: 1, w: 2, d: 1 }), null); assert.equal(onRoof(R, { x: 4, z: -3, w: 2, d: 1 }), null);
-  const P = panelsOnRoof(R, { x: 4, z: 1.5, panels: [[0, 0], [2, 0, 'h'], [0, 3]] }); assert.equal(P.list.length, 2, 'the one past the ridge is left out'); near(Math.abs(P.list[1].x), 2); near(P.list[1].w, 1.7); near(P.list[1].h, 1);
+  const P = panelsOnRoof(R, { x: 4, z: 1.5, panels: [[0, 0], [2, 0, 'h'], [0, 3]] }); assert.equal(P.list.length, 2, 'the one past the ridge is left out'); near(Math.abs(P.list[1].x), 2); near(P.list[1].w, 1.7); near(P.list[1].h, 1); const Q = panelsOnRoof(R, { x: 4, z: 1.5, panels: [[0, 0]], panel_size: [0.7, 1.2] }); near(Q.list[0].w, 0.7); near(Q.list[0].h, 1.2);
+});
+
+test('energy flow: sun, use and grid, whichever way the meter counts', () => {
+  const W = (v, u = 'W') => ({ state: String(v), attributes: { unit_of_measurement: u } }), S = o => id => o[id], s = S({ a: W(2, 'kW'), b: W(500), g: W(-1.5, 'kW'), h: W(1000), e: W(9, 'kWh'), x: W('unavailable') });
+  assert.equal(gridOf(['e', 'g'], s), -1500); assert.equal(gridOf(['g'], s, true), 1500); assert.equal(gridOf(['x'], s), null);
+  assert.deepEqual(flowOf({ solar: ['a', 'b'], home: ['h'], grid: ['g'] }, s), { solar: 2500, home: 1000, grid: -1500 });
+  assert.equal(flowOf({ solar: ['a', 'b'], home: [], grid: ['g'] }, s).home, 1000); assert.equal(flowOf({ solar: [], home: [], grid: ['x'] }, s).home, null); assert.equal(flowOf({ solar: [], home: ['x'], grid: ['h'] }, s).home, null);
 });
 
 test('furniture list: every piece is in a group, once under All; a room starts on its own group', () => {

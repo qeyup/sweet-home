@@ -2169,8 +2169,8 @@ try {
     set('side'); const a = f().w; f().w = 1.1; editor._render(); set('top'); const b = f().w; editor._config.house.rooms[2].furniture.pop(); editor._fsel = null; editor._palQ = ''; editor._emit(); editor._render(); return (a === 0.9 && b === 1.1) || [a, b].join();
   }) === true);
   check('Lights & devices has a computer, a router, an irrigation controller, panels and an inverter; placed by a wall they face the room; a router can hang on it', await p.evaluate(() => {
-    editor.querySelector('[data-palg="devices"]').click(); const has = ['pc', 'router', 'irrigation', 'solar', 'inverter'].every(k => editor.querySelector(`[data-pal="${k}"]`)), out = [];
-    for (const k of ['pc', 'router', 'irrigation', 'inverter']) { editor._addPiece(editor._sel, k, 3, 5.2); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1); editor._render(); out.push(f.type === k && f.facing === 's' && !!editor.querySelector('.sh-piece ha-form')); r.furniture.pop(); }
+    editor.querySelector('[data-palg="devices"]').click(); const has = ['pc', 'router', 'irrigation', 'solar', 'inverter', 'meter'].every(k => editor.querySelector(`[data-pal="${k}"]`)), out = [];
+    for (const k of ['pc', 'router', 'irrigation', 'inverter', 'meter']) { editor._addPiece(editor._sel, k, 3, 5.2); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1); editor._render(); out.push(f.type === k && f.facing === 's' && !!editor.querySelector('.sh-piece ha-form')); r.furniture.pop(); }
     { editor._addPiece(editor._sel, 'router', 3, 5.2); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1); editor._render(); const s = editor.querySelector('.sh-piece ha-form select[name=style]'), set = v => { const e = editor.querySelector('.sh-piece ha-form select[name=style]'); e.value = v; e.dispatchEvent(new Event('change')); };
       set('wall'); out.push(!!s && f.style === 'wall' && f.d === 0.06 && f.facing === 's' && Math.abs(f.z - 0.03 - 5.06) < 0.011); set('table'); out.push(!f.style && f.d === 0.2); r.furniture.pop(); }
     editor._fsel = null; editor._palQ = ''; editor._palGroup = ''; editor._emit(); editor._render(); return (has && out.every(Boolean)) || JSON.stringify([has, out]);
@@ -3746,6 +3746,14 @@ try {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); out.escape = card._sel === null && !$('rpop').classList.contains('open');
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Sweet Home 3D: only the 3D view (420 px), a room opens as a pop-up that closes beside it or with Escape', r === true, r); }
+  { const r = await p.evaluate(async () => { // the energy strip over the 3D view
+    const cfg = card._config, h = card._hass._raw || card._hass, el = () => card.shadowRoot.getElementById('eflow'), wait = ms => new Promise(r => setTimeout(r, ms)), out = { off: el().hidden };
+    const st = (id, v) => ({ entity_id: id, state: String(v), attributes: { unit_of_measurement: 'W', device_class: 'power' }, last_changed: '', last_updated: '' }), put = (s, g) => { card.hass = { ...h, states: { ...h.states, 'sensor.zz_sun': st('sensor.zz_sun', s), 'sensor.zz_net': st('sensor.zz_net', g) } }; };
+    card.setConfig({ ...cfg, energy_flow: { solar: 'sensor.zz_sun', grid: 'sensor.zz_net', export_positive: true } }); put(3000, 2000); await wait(1500);
+    const on = () => [...el().querySelectorAll('.ef.on')].map(x => x.className.replace(/^ef | on$/g, '') + ':' + x.querySelector('b').textContent).join(); out.exp = on() === 'sun:3.00 kW,use:1.00 kW,exp:2.00 kW' || on();
+    put(0, -700); await wait(1500); out.imp = on() === 'use:700 W,imp:700 W' || on(); card.setConfig({ ...cfg, energy_flow: false }); await wait(300); out.hidden = el().hidden; card.setConfig(cfg); card.hass = h; await wait(300);
+    return Object.values(out).every(v => v === true) || JSON.stringify(out);
+  }); check('Sweet Home 3D: the energy strip says what the sun gives, what the home uses and which way the grid goes', r === true, r); }
   { const r = await p.evaluate(async () => { // a card that fills the window: its buttons and lists in one row where they fit, else in as many as it takes
     const R = card.shadowRoot, cfg = card._config, was = card.style.cssText, out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
     card.setConfig({ ...cfg, fill_screen: true, show_title: false }); await wait(300);

@@ -12,7 +12,7 @@ import { facadeMaterial, metreUV } from './facade.js';
 import { wallMeets, wallOutline, wallSolid } from './walljoin.js';
 import { buildDoor } from './doorart.js';
 import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
-import { NET_SIZE, buildPc, buildRouter, buildIrrigation, buildInverter, buildSolar, onRoof, panelsOnRoof } from './netart.js';
+import { NET_SIZE, buildPc, buildRouter, buildIrrigation, buildInverter, buildMeter, buildSolar, onRoof, panelsOnRoof } from './netart.js';
 import { turnOf, buildCamera, buildThermo, buildCarLive, buildCable, syncSensor, sensorSig, tendSensor, follow } from './sensorart.js';
 import { buildRoof, roofEdge, tendRoof } from './roofart.js';
 import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
@@ -918,7 +918,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const T = this.T;
     const mats = {};
     // `furniture_opacity`: the pieces inside the house let the floor show through; what shows a state on a wall, the stairs, the yard and a piece with its own `opacity` stay as they are
-    const see = Math.min(1, Math.max(0.05, Number(this.card?._config?.furniture_opacity ?? 1) || 1)), SOLID = ['stairs', 'floorheat', 'tv', 'thermometer', 'camera', 'car', 'vacuum', 'pc', 'router', 'irrigation', 'inverter', 'solar']; let ghost = '';
+    const see = Math.min(1, Math.max(0.05, Number(this.card?._config?.furniture_opacity ?? 1) || 1)), SOLID = ['stairs', 'floorheat', 'tv', 'thermometer', 'camera', 'car', 'vacuum', 'pc', 'router', 'irrigation', 'inverter', 'solar', 'meter']; let ghost = '';
     const M = (c, o = {}) => (mats[ghost + c + JSON.stringify(o)] ||= new T.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.75, metalness: o.m ?? 0, emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 0, transparent: !!o.op, opacity: o.op ?? 1 }));
     let cur = null; // the piece being built, when it has entities: its meshes can be tapped
     let curIdx = null; // the piece being built (any piece): arrange mode drags it
@@ -1327,17 +1327,17 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             for (const m of S.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
             S.ents = f.entities; S.rl = f.level ?? 0; this.sens.push(S); break;
           }
-          case 'pc': case 'router': case 'irrigation': case 'inverter': { // a computer, a router, an irrigation controller, an inverter (netart.js)
+          case 'pc': case 'router': case 'irrigation': case 'inverter': case 'meter': { // a computer, a router, an irrigation controller, an inverter (netart.js)
             const fc = f.facing || 's', ew = fc === 'e' || fc === 'w', [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), L = (NET_SIZE[`${f.type}.${f.style}`] || NET_SIZE[f.type])[0], k = Math.max(0.2, N(ew ? f.d : f.w, L) / L);
-            const S = f.type === 'pc' ? buildPc(T, k, C(f.color, 0x1f2937), f.style === 'tower') : f.type === 'router' ? buildRouter(T, k, C(f.color, 0xf1f5f9), f.style === 'wall' ? N(f.y, 0.85) : null) : f.type === 'inverter' ? buildInverter(T, k, N(f.y, 0.6), C(f.color, 0xf1f5f9)) : buildIrrigation(T, k, N(f.y, 0.75), C(f.color, 0xe2e8f0));
-            S.g.userData.ents = f.entities; S.g.position.set(gx, ['irrigation', 'inverter'].includes(f.type) || f.style === 'wall' ? 0 : N(f.y, 0), gz); S.g.rotation.y = turnOf(fc) ?? 0; if (f.type === 'irrigation') S.g.translateZ(-0.02); this._at().add(S.g);
+            const S = f.type === 'pc' ? buildPc(T, k, C(f.color, 0x1f2937), f.style === 'tower') : f.type === 'router' ? buildRouter(T, k, C(f.color, 0xf1f5f9), f.style === 'wall' ? N(f.y, 0.85) : null) : f.type === 'inverter' ? buildInverter(T, k, N(f.y, 0.6), C(f.color, 0xf1f5f9)) : f.type === 'meter' ? buildMeter(T, k, N(f.y, 0.5), C(f.color, 0xcbd5e1), f.export_positive === true) : buildIrrigation(T, k, N(f.y, 0.75), C(f.color, 0xe2e8f0));
+            S.g.userData.ents = f.entities; S.g.position.set(gx, ['irrigation', 'inverter', 'meter'].includes(f.type) || f.style === 'wall' ? 0 : N(f.y, 0), gz); S.g.rotation.y = turnOf(fc) ?? 0; if (f.type === 'irrigation') S.g.translateZ(-0.02); this._at().add(S.g);
             for (const m of S.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
             S.rl = f.level ?? 0; this.sens.push(S); break;
           }
           case 'solar': { // solar panels (netart.js): on the slope of the roof over them, else tilted on the ground or a flat roof
-            const p = { x: N(f.x, 0), z: N(f.z, 0), w: Math.max(0.5, N(f.w, 2.1)), d: Math.max(0.5, N(f.d, 1.25)) }, lv = f.level ?? 0, i = f.y != null ? -1 : (MODEL.roofs || []).findIndex(R => R.level === lv && (f.panels ? panelsOnRoof(R, { ...p, panels: f.panels }) : onRoof(R, p))), R = MODEL.roofs?.[i]; let S;
+            const p = { x: N(f.x, 0), z: N(f.z, 0), w: Math.max(0.5, N(f.w, 2.1)), d: Math.max(0.5, N(f.d, 1.25)) }, lv = f.level ?? 0, i = f.y != null ? -1 : (MODEL.roofs || []).findIndex(R => R.level === lv && (f.panels ? panelsOnRoof(R, { ...p, panels: f.panels, panel_size: f.panel_size }) : onRoof(R, p))), R = MODEL.roofs?.[i]; let S;
             if (R) {
-              const q = f.panels ? panelsOnRoof(R, { ...p, panels: f.panels }) : onRoof(R, p), cos = Math.cos(R.pitch * Math.PI / 180), sin = Math.sin(R.pitch * Math.PI / 180), o = R.thick + 0.05, b = R.mid + q.s * (q.v * cos + o * sin), X = R.ridge === 'x', [gx, gz] = X ? this.w(q.a, b) : this.w(b, q.a), V = (a, h, c) => (X ? new T.Vector3(a, h, c) : new T.Vector3(c, h, a));
+              const q = f.panels ? panelsOnRoof(R, { ...p, panels: f.panels, panel_size: f.panel_size }) : onRoof(R, p), cos = Math.cos(R.pitch * Math.PI / 180), sin = Math.sin(R.pitch * Math.PI / 180), o = R.thick + 0.05, b = R.mid + q.s * (q.v * cos + o * sin), X = R.ridge === 'x', [gx, gz] = X ? this.w(q.a, b) : this.w(b, q.a), V = (a, h, c) => (X ? new T.Vector3(a, h, c) : new T.Vector3(c, h, a));
               S = buildSolar(T, q.len, q.run, null, 0, q.list); S.g.position.set(gx, R.y0 - q.v * sin + o * cos, gz);
               S.g.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(X ? q.s : -q.s, 0, 0), V(0, sin, -q.s * cos), V(0, cos, q.s * sin))); // along the ridge, up the slope, out of it
               const P = this.roofs3[i].parts[q.s < 0 ? 0 : 1]; P.done = false; S.fade = () => (this.orbit.phi < 0.28 ? 0 : 1); // they turn see-through with their slope, a little less than it does

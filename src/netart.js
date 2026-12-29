@@ -1,12 +1,12 @@
 /*
  * Sweet Home — a computer, a router, an irrigation controller, solar panels and an inverter in the 3D view. pcOn / netState / wetOf /
- * powerOf / inverterOf / onRoof are pure; the
+ * powerOf / inverterOf / onRoof / gridOf / flowOf are pure; the
  * build functions get three.js as `T`. All look to +z and are live objects of sensorart.js (`kind`, `sync`, `tend`).
  */
 import { BAD } from './core.js';
 import { runs } from './appliances.js';
 
-export const NET_SIZE = { pc: [1, 0.45], router: [0.32, 0.2], irrigation: [0.5, 0.14], 'router.wall': [0.32, 0.06], 'pc.tower': [0.2, 0.4], solar: [2.1, 1.25], inverter: [0.46, 0.16] }; // [along its front, depth]
+export const NET_SIZE = { pc: [1, 0.45], router: [0.32, 0.2], irrigation: [0.5, 0.14], 'router.wall': [0.32, 0.06], 'pc.tower': [0.2, 0.4], solar: [2.1, 1.25], inverter: [0.46, 0.16], meter: [0.6, 0.14] }; // [along its front, depth]
 const word = st => String(st?.state ?? '').toLowerCase().trim(), dom = id => String(id).split('.')[0];
 const UP = ['on', 'home', 'online', 'connected', 'up', 'active', 'running', 'ok', 'true'], DOWN = ['off', 'not_home', 'offline', 'disconnected', 'down', 'inactive', 'false', 'error', 'no_connection'];
 const STATEFUL = ['binary_sensor', 'device_tracker', 'switch', 'input_boolean', 'sensor', 'media_player', 'remote', 'light'];
@@ -150,9 +150,10 @@ export function onRoof(R, f) {
 export const panelGrid = (len, run) => [Math.max(1, Math.round(len / 1.05)), Math.max(1, Math.round(run / 1.7))];
 
 // the panels of an area, each { x, y, w, h } from its middle
-const gridOf = (len, run) => { const [nx, ny] = panelGrid(len, run), w = len / nx, h = run / ny, out = []; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) out.push({ x: (i + 0.5) * w - len / 2, y: (j + 0.5) * h - run / 2, w, h }); return out; };
+const fillOf = (len, run) => { const [nx, ny] = panelGrid(len, run), w = len / nx, h = run / ny, out = []; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) out.push({ x: (i + 0.5) * w - len / 2, y: (j + 0.5) * h - run / 2, w, h }); return out; };
 // `panels` of a piece: one by one, as [x, z] or [x, z, 'h'] (lying on its long side) from the piece's own x and z, in plan metres
-export const panelsOf = f => (Array.isArray(f.panels) ? f.panels : []).filter(p => Array.isArray(p) && [p[0], p[1]].every(v => Number.isFinite(Number(v)))).map(p => ({ x: Number(p[0]), z: Number(p[1]), size: p[2] === 'h' ? [1.7, 1] : [1, 1.7] }));
+const panelSize = f => { const [w, h] = (Array.isArray(f.panel_size) ? f.panel_size : []).map(Number); return w > 0.2 && h > 0.2 ? [w, h] : [1, 1.7]; };
+export const panelsOf = f => (Array.isArray(f.panels) ? f.panels : []).filter(p => Array.isArray(p) && [p[0], p[1]].every(v => Number.isFinite(Number(v)))).map(p => ({ x: Number(p[0]), z: Number(p[1]), size: p[2] === 'h' ? panelSize(f).reverse() : panelSize(f) }));
 // the same on a roof: { s, a, v } of the piece's middle, and each panel around it (x along, y up the slope); null when none lies on it
 export function panelsOnRoof(R, f) {
   const X = R.ridge === 'x', cos = Math.cos(Math.atan(R.tan)), b = X ? f.z : f.x, a = X ? f.x : f.z, s = b < R.mid ? -1 : 1, v = Math.abs(b - R.mid) / cos, list = [];
@@ -181,7 +182,7 @@ function panels(T, list) {
 }
 // `lie`: null for panels on the ground or a flat roof (tilted by `tilt` degrees, on two legs), else their place on a slope
 export function buildSolar(T, len, run, tilt, y, list = null) {
-  const g = new T.Group(), th = tilt * Math.PI / 180, slope = tilt == null ? run : run / Math.max(0.2, Math.cos(th)), P = panels(T, list || gridOf(len, slope)), meshes = [...P.meshes]; g.userData.live = true; g.add(P.g);
+  const g = new T.Group(), th = tilt * Math.PI / 180, slope = tilt == null ? run : run / Math.max(0.2, Math.cos(th)), P = panels(T, list || fillOf(len, slope)), meshes = [...P.meshes]; g.userData.live = true; g.add(P.g);
   if (tilt != null) {
     const low = y + 0.08, high = low + slope * Math.sin(th); P.g.rotation.x = th - Math.PI / 2; P.g.position.set(0, (low + high) / 2, 0);
     for (const m of P.meshes) m.castShadow = true;
@@ -216,5 +217,51 @@ export function buildInverter(T, k, y, color) {
   };
   S.draw = (a, tt, calm) => { const f = S.t < 0; led.emissive.setHex(f ? 0xef4444 : 0x22c55e); led.emissiveIntensity = f ? (calm ? 1.8 : 1.1 + 0.9 * Math.sin(tt * 4)) : Math.max(0, a) * 2; };
   S.lively = () => S.t < 0;
+  return S;
+}
+
+/* ---------- the electricity coming in ---------- */
+const WATT = { W: 1, kW: 1000, MW: 1e6 };
+const watt = st => { const n = parseFloat(st?.state), k = WATT[st?.attributes?.unit_of_measurement] ?? (st?.attributes?.device_class === 'power' ? 1 : null); return k == null || isNaN(n) ? null : n * k; };
+// what comes from the grid in W, + importing, − exporting; `exportPositive`: the meter counts the other way round. null: unknown
+export function gridOf(ids, s, exportPositive) { for (const id of ids) { const w = watt(s(id)); if (w != null) return exportPositive ? -w || 0 : w; } return null; }
+// the whole flow, each in W or null: { solar, home, grid }. `f`: { solar: [ids], home: [ids], grid: [ids], exportPositive }.
+// The home's use is its own sensor's, else what the sun and the grid give it
+export function flowOf(f, s) {
+  const add = ids => ids.reduce((a, id) => { const w = watt(s(id)); return w == null ? a : (a ?? 0) + Math.max(0, w); }, null);
+  const solar = add(f.solar), grid = gridOf(f.grid, s, f.exportPositive); let home = add(f.home);
+  if (home == null && !f.home.length && grid != null) home = Math.max(0, grid + (solar || 0));
+  return { solar, home, grid };
+}
+export const FLOWS = 15; // W: less than this is a meter's noise, not a flow
+
+// an electricity box on an outside wall: its screen says how much comes in (blue) or goes out (green), and so do the lights
+// that run along its cable, towards the house or away from it
+export function buildMeter(T, k, y, color, exportPositive) {
+  const { g, meshes, put, box } = maker(T, k), Y = y / k, body = mat(T, color, { r: 0.55 }), dark = mat(T, 0x111827), grey = mat(T, 0x6b7280, { r: 0.5, m: 0.4 }), led = mat(T, 0x0b1220, { e: 0x60a5fa });
+  const cn = document.createElement('canvas'); cn.width = 256; cn.height = 128; const tex = new T.CanvasTexture(cn); tex.colorSpace = T.SRGBColorSpace;
+  box(0.6, 0.6, 0.12, body, 0, Y, 0); box(0.54, 0.54, 0.008, mat(T, 0xdfe4ea, { r: 0.5 }), 0, Y + 0.03, 0.062, false); box(0.46, 0.24, 0.008, dark, 0, Y + 0.29, 0.067, false);
+  put(new T.PlaneGeometry(0.43, 0.215), new T.MeshBasicMaterial({ map: tex, toneMapped: false }), 0, Y + 0.41, 0.073, false);
+  const tri = new T.Shape([new T.Vector2(-0.075, 0), new T.Vector2(0.075, 0), new T.Vector2(0, 0.13)]); put(new T.ShapeGeometry(tri), mat(T, 0xfacc15), -0.13, Y + 0.1, 0.068, false);
+  const bolt = new T.Shape([[0.012, 0.095], [-0.022, 0.042], [-0.002, 0.042], [-0.012, 0.01], [0.022, 0.056], [0.002, 0.056]].map(([a, b]) => new T.Vector2(a, b))); put(new T.ShapeGeometry(bolt), dark, -0.13, Y + 0.1, 0.07, false);
+  put(new T.SphereGeometry(0.02, 12, 8), led, 0.12, Y + 0.16, 0.068, false); box(0.025, 0.09, 0.02, grey, 0.22, Y + 0.12, 0.07, false);
+  const V = (x, h, z) => new T.Vector3(x * k, h * k, z * k), curve = new T.CatmullRomCurve3([V(0, Y, 0.03), V(0, Y * 0.5, 0.03), V(0, 0.05, 0.06), V(0, 0.035, 0.35), V(0, 0.035, 1.5)]);
+  const wire = mat(T, 0x1f2937, { r: 0.6, e: 0x60a5fa }), tube = new T.Mesh(new T.TubeGeometry(curve, 40, 0.026 * k, 8), wire); g.add(tube); meshes.push(tube);
+  const bead = new T.MeshBasicMaterial({ color: 0x93c5fd, toneMapped: false }), beads = [0, 1, 2, 3, 4].map(() => { const m = new T.Mesh(new T.SphereGeometry(0.05 * k, 10, 8), bead); m.visible = false; g.add(m); return m; });
+  const S = { kind: 'net', g, meshes, a: 0, t: 0 };
+  S.sync = s => {
+    const w = gridOf(g.userData.ents, s, exportPositive), t = w == null || Math.abs(w) < FLOWS ? 0 : w > 0 ? 1 : -1, q = `${w == null ? '' : Math.round(w)}|${t}`; if (q !== S.sig) {
+      S.sig = q; const x = cn.getContext('2d'); x.fillStyle = t < 0 ? '#064e3b' : t ? '#172554' : '#0f172a'; x.fillRect(0, 0, 256, 128); x.fillStyle = t < 0 ? '#6ee7b7' : t ? '#93c5fd' : '#94a3b8';
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 52px system-ui, sans-serif'; x.fillText(powerText(w == null ? null : Math.abs(w)), 128, 42, 240);
+      if (t) { x.beginPath(); for (let i = 0; i < 3; i++) { const p = 78 + i * 50, d = t < 0 ? 1 : -1; x.moveTo(p - 14 * d, 78); x.lineTo(p + 14 * d, 97); x.lineTo(p - 14 * d, 116); x.closePath(); } x.fill(); } tex.needsUpdate = true;
+    }
+    return t;
+  };
+  // the lights run for a moment every 4 s, so the view can rest in between
+  S.draw = (a, tt, calm) => {
+    const out = S.t < 0, c = out ? 0x34d399 : 0x60a5fa, on = Math.abs(a), l = (tt % 4) / 2, go = !calm && S.t && l < 1; led.emissive.setHex(c); wire.emissive.setHex(c); bead.color.setHex(out ? 0x6ee7b7 : 0x93c5fd); led.emissiveIntensity = on * 2; wire.emissiveIntensity = on * 0.5;
+    beads.forEach((b, i) => { const p = l * 1.4 - i * 0.1; b.visible = !!go && p > 0 && p < 1; if (b.visible) b.position.copy(curve.getPointAt(out ? p : 1 - p)); });
+  };
+  S.lively = tt => !!S.t && (tt % 4 < 2 || beads.some(b => b.visible));
   return S;
 }

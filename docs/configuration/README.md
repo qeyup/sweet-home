@@ -103,6 +103,7 @@ tablets, computers: `my_view`). **Back to automatic** in the same sheet forgets 
 | Option | Description |
 |---|---|
 | `room` | Sweet Home 3D only: zoom on one room, by its area, id or name (its floor buttons are hidden) |
+| `energy_flow` | Sweet Home 3D only: a strip over the 3D view with what the sun gives, what the home uses, and what goes to or comes from the grid. On by itself with a `meter` in the house; `false` hides it. Its sensors come from the `solar`, `inverter` and `meter` pieces, else from the Energy tab; or give them: `{solar: [sensors], home: sensor, grid: sensor, export_positive: true}`. With no `home` sensor the use is worked out from the other two |
 | `fill_screen` | Sweet Home 3D only: makes the card exactly as high as the window (under Home Assistant's own bar), on phones and computers, so the page does not scroll. On by itself in a view of the type Panel (`false`: use `height`); `true` turns it on elsewhere |
 | `show_title` | Sweet Home 3D only: a card that fills the window shows no title, so its buttons fit in one row; `true` shows it |
 | `area_devices` | `true`: a room's pop-up lists every device of its Home Assistant area by name, each one a block that folds with its switches, sensors and the rest inside. A room with no `area` belongs to the area with its name; a room's `area` can be an area's ID, its name, or a list of names to try (`area: false`: none) |

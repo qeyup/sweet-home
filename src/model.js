@@ -213,7 +213,7 @@ export const FURN_TYPES = { bed: ['Bed', 'mdi:bed'], sofa: ['Sofa', 'mdi:sofa'],
   radiator: ['Radiator', 'mdi:radiator'], floorheat: ['Underfloor heating', 'mdi:heating-coil'], // heatart.js
   camera: ['Security camera', 'mdi:cctv'], thermometer: ['Thermometer', 'mdi:thermometer'], // sensorart.js
   pc: ['Computer', 'mdi:desktop-tower-monitor'], router: ['Router', 'mdi:router-wireless'], irrigation: ['Irrigation controller', 'mdi:sprinkler-variant'], // netart.js
-  solar: ['Solar panels', 'mdi:solar-panel-large'], inverter: ['Inverter', 'mdi:solar-power-variant'],
+  solar: ['Solar panels', 'mdi:solar-panel-large'], inverter: ['Inverter', 'mdi:solar-power-variant'], meter: ['Electricity meter', 'mdi:meter-electric'],
   // kitchen and laundry appliances (appliances.js)
   fridge: ['Refrigerator', 'mdi:fridge-outline'], freezer: ['Freezer', 'mdi:snowflake'], oven: ['Oven / range', 'mdi:stove'], cooktop: ['Cooktop', 'mdi:gas-burner'],
   hood: ['Extractor hood', 'mdi:fan-chevron-up'], dishwasher: ['Dishwasher', 'mdi:dishwasher'], dryer: ['Dryer', 'mdi:tumble-dryer'], airfryer: ['Air fryer', 'mdi:toaster-oven'],
