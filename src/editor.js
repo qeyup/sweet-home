@@ -919,7 +919,7 @@ class SweetHomeCardEditor extends HTMLElement {
       tries.querySelectorAll('[data-try]').forEach(b => b.addEventListener('click', () => { this._try = b.dataset.try || null; draw(); }));
       this._twinView(slot.querySelector('.sh-tw3d'), w, at[0]?.[2]);
     };
-    // its name, a field for each thing it can tell, and the rest folded away
+    // its name and a field for each thing it can tell
     const val = r => { const v = w.sensors?.[r.k]; return r.many ? arr(v) : arr(v)[0] || ''; };
     const at0 = () => { const e = slot.querySelector('.sh-twat span'); if (e) e.textContent = t('{0} of {1} panels on the plan', at.length, w.panels); };
     const set = (v, typing) => {
@@ -927,8 +927,11 @@ class SweetHomeCardEditor extends HTMLElement {
       for (const [k, , kind] of opts) if (k in v) { if (kind === 'count') { const c = Math.round(Number(v[k])); if (c >= Math.max(1, ...this._twAt(w).map(q => Number(q[2].panel) || 0)) && c <= 60) { w[k] = c; if (at0) at0(); } continue; } const x = kind === 'text' ? String(v[k] ?? '').trim() : v[k]; if (x === '' || x == null || x === false) delete w[k]; else w[k] = x; }
       this._emit(typing); draw(); this._twcShow?.();
     };
-    const field = r => ({ name: r.k, selector: { entity: { ...(r.many ? { multiple: true } : {}), ...(r.d ? { filter: { domain: r.d } } : {}) } } }), fields = (into, list) => into.appendChild(this._form(list.map(field), Object.fromEntries(list.map(r => [r.k, val(r)])), set, Object.fromEntries(list.map(r => [r.k, r.label])), true));
-    const box = slot.querySelector('.sh-twf'), main = roles.filter(r => !r.fold && r.k !== 'more'), rest = roles.filter(r => r.fold || r.k === 'more');
+    const field = r => ({ name: r.k, selector: { entity: { ...(r.many ? { multiple: true } : {}), ...(r.d ? { filter: { domain: r.d } } : {}) } } }), fields = (into, all) => { for (const sec of new Set(all.map(r => r.sec))) { // a car's doors and windows, each under its title
+      const list = all.filter(r => r.sec === sec); if (sec) into.insertAdjacentHTML('beforeend', `<div class="sh-esec"><small>${t(sec)}</small></div>`);
+      into.appendChild(this._form(list.map(field), Object.fromEntries(list.map(r => [r.k, val(r)])), set, Object.fromEntries(list.map(r => [r.k, r.label])), true));
+    } };
+    const box = slot.querySelector('.sh-twf'), main = roles.filter(r => r.k !== 'more'); // `more`, its other entities, is only in YAML: its card says what it shows
     // the one that says whether it is on: a sensor, or what several say together
     const er = main.find(takesExpr), shown = opts.filter(([k]) => !(['on_state', 'parked_state'].includes(k) && hasExpr(w)));
     if (!er) fields(box, main); else {
@@ -936,7 +939,6 @@ class SweetHomeCardEditor extends HTMLElement {
       this._exprPick(es, w, er, () => { const f = this._form([field(er)], { [er.k]: val(er) }, set, { [er.k]: '' }, true); f.setAttribute('aria-label', t(er.label)); es.appendChild(f); }, () => { draw(); this._twcShow?.(); });
     }
     if (shown.length) box.appendChild(this._form(shown.map(([k, , kind]) => ({ name: k, selector: kind === 'count' ? num(0, 1, 1, 60, '') : kind === 'bool' ? { boolean: {} } : kind === 'watts' ? num(0, 0.5, 0, 50, 'W') : { text: {} } })), Object.fromEntries(shown.map(([k, , kind]) => [k, w[k] === true && kind === 'text' ? 'on' : w[k] === false && kind === 'text' ? 'off' : w[k] ?? (kind === 'bool' ? false : kind === 'watts' ? 1.5 : '')])), set, Object.fromEntries(shown.map(([k, l]) => [k, l])), true));
-    const more = document.createElement('details'); more.className = 'sh-box'; more.open = !!this._twMore; more.innerHTML = `<summary>${t('More sensors')}<small>${rest.filter(r => arr(val(r)).filter(Boolean).length).length || ''}</small></summary>`; more.addEventListener('toggle', () => { this._twMore = more.open; }); fields(more, rest); box.appendChild(more);
     slot.querySelector('[data-twdel]').addEventListener('click', () => { if (panelsLeft(w, at.map(q => q[2]))) for (const r of this._rooms) { if (Array.isArray(r.furniture)) r.furniture = r.furniture.filter(f => f.twin !== w.id); } // a string goes with its panels
       for (const [, , f] of this._twAt(w)) { delete f.twin; if (w.look) for (const [k, v] of Object.entries(w.look)) f[k] ??= clone(v); if (w.name) f.name ??= w.name; } this._H.twins = this._twins.filter(x => x !== w); this._tw = null; this._emit(); this._render(); this.querySelector('.sh-steps')?.scrollIntoView({ block: 'start' }); }); // what was placed stays as plain furniture
     draw(); this._twNow = () => { if (this._try == null && slot.isConnected && this._tview) this._twinView(slot.querySelector('.sh-tw3d'), w, at[0]?.[2]); if (slot.isConnected) { this._twcShow?.(); this._exNow?.(); } }; // "Now" follows the real sensors

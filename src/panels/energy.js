@@ -253,7 +253,7 @@ export class EnergyPanels {
   // tab's. Shown when there is an electricity meter in the house or `energy_flow` asks for it; `energy_flow: false` hides it
   _flowSrc() {
     const c = this._config?.energy_flow, list = v => [].concat(v ?? []).filter(x => typeof x === 'string' && x), m = FURN.find(f => f.type === 'meter'); if (c === false || (!c && !m)) return null;
-    const pw = t => { for (const f of FURN) if (f.type === t) { const id = f.entities.find(i => { const a = this.s(i)?.attributes; return a && (a.device_class === 'power' || ['W', 'kW', 'MW'].includes(a.unit_of_measurement)); }); if (id) return [id]; } return []; };
+    const pw = t => { const L = []; for (const f of FURN) if (f.type === t) { const id = f.entities.find(i => { const a = this.s(i)?.attributes; return a && (a.device_class === 'power' || ['W', 'kW', 'MW'].includes(a.unit_of_measurement)); }); if (id && !(t === 'solar' && L.includes(id))) { if (t !== 'solar') return [id]; L.push(id); } } return L; }; // the strings of panels add up
     const or = (...L) => L.find(l => l.length) || [], own = list(c?.grid), mine = pw('meter');
     return { solar: or(list(c?.solar), pw('solar'), pw('inverter'), list(E.energy.solars?.length ? E.energy.solars : E.energy.solar)), home: list(c?.home), grid: or(own, mine, list(E.energy.grid)), exportPositive: c?.export_positive ?? (own.length || mine.length ? m?.export_positive === true : false) };
   }

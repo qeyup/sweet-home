@@ -2421,6 +2421,9 @@ test('digital twins: linked pieces turn into twins and draw the same; a twin tel
   const hass = { states, entities: {}, devices: {}, areas: {}, floors: {} }, a = buildModel(cfg, hass).furniture, b = buildModel(config, hass).furniture;
   a.forEach((f, i) => { for (const k of ['type', ...(f.type === 'floorheat' ? [] : ['name']), 'x', 'z', 'entities', 'plug', 'parked_state', 'on_state', 'stream', 'doors', 'parts']) assert.deepEqual(b[i][k], f[k], `${f.type} ${k}`); });
   assert.equal(linkTwins(config, at).config, config); // once
+  { // what was among `more` and has a field of its own goes to it, in twins saved before too
+    const o = linkTwins({ house: { twins: [{ id: 'o', type: 'oven', sensors: { state: 'sensor.o', more: ['select.o_program', 'sensor.o_x'] } }], rooms: [{ name: 'K', furniture: [{ type: 'oven', twin: 'o' }, { type: 'inverter', entities: ['sensor.inv_power', 'sensor.inv_daily'] }] }] } }, id => (id === 'sensor.inv_power' ? { device_class: 'power' } : id === 'sensor.inv_daily' ? { device_class: 'energy' } : {})).config.house.twins;
+    assert.deepEqual(o.map(w => w.sensors), [{ state: 'sensor.o', program: 'select.o_program', more: ['sensor.o_x'] }, { power: 'sensor.inv_power', energy: 'sensor.inv_daily' }]); }
   { // solar panels: one twin a string, its panels one by one where they were
     const c = { house: { rooms: [{ name: 'Attic', rects: [[0, 0, 9, 6]], furniture: [{ type: 'solar', name: 'String 1', x: 4, z: 4, entity: 'sensor.pv', panel_size: [1.1, 1.9], panels: [[-1, 0.5, 'h'], [1.5, 0]] }, { type: 'solar', name: 'String 2', x: 4, z: 1, entity: 'sensor.pv', panels: [[0, 0]] }] }] } }, o = linkTwins(c, at), G = o.config.house;
     assert.deepEqual(G.twins.map(w => [w.id, w.name, w.panels, w.sensors.power || w.sensors.more]), [['string_1', 'String 1', 2, ['sensor.pv']], ['string_2', 'String 2', 1, ['sensor.pv']]]);

@@ -24,10 +24,13 @@ const S = (label, d, more = {}) => ({ k: 'state', label, d, ...more });
 const POWER = { k: 'power', label: 'Power sensor (W)', d: ['sensor'], fit: isPower };
 const DOOR = { k: 'door', to: 'door_sensor', label: 'Door sensor', d: ['binary_sensor', 'sensor', 'input_boolean'], fit: (id, a) => ['door', 'opening', 'window'].includes(a.device_class) || (domOf(id) === 'binary_sensor' && /(^|_)(door|puerta)(_|$)/.test(id)) };
 const TEMP = { k: 'temperature', label: 'Temperature sensor', d: ['sensor'], fit: (id, a) => domOf(id) === 'sensor' && (a.device_class === 'temperature' || /temperatur/.test(id)) };
+// `told`: only for its card, it changes nothing in the drawing
+const PROGRAM = { k: 'program', told: true, label: 'Program or operation', d: ['select', 'input_select'], fit: id => /^(input_)?select\./.test(id) };
+const TODAY = { k: 'energy', told: true, label: 'Energy made today', d: ['sensor'], fit: (id, a) => domOf(id) === 'sensor' && (a.device_class ? a.device_class === 'energy' : a.unit_of_measurement ? ['Wh', 'kWh', 'MWh'].includes(a.unit_of_measurement) : /energ|daily|diari|yield/.test(id)) };
 const STATUS = 'Status, plug or switch (running or not)', RUN = ['sensor', ...ONOFF];
 const seen = (k, label, re) => ({ k, label, d: BS, many: true, to: k, fit: (id, a) => word(re)(id, a) });
 const part = (k, label, to) => ({ k, label, d: BS, own: true, to });
-const appliance = (...more) => ({ roles: [S(STATUS, RUN), ...more, POWER] });
+const appliance = (...more) => ({ roles: [S(STATUS, RUN), ...more, POWER, PROGRAM] });
 
 export const TWIN_KINDS = {
   lamp: { label: 'Lamp', roles: [S('State (says if it is on)', ['light', ...ONOFF]), { k: 'switch', label: 'Switch (turns it on and off)', d: ['light', 'switch', 'input_boolean'] }] },
@@ -49,9 +52,10 @@ export const TWIN_KINDS = {
   nightstand: { roles: [{ k: 'light', label: 'Light (its lamp glows)', d: ['light', 'switch'] }, { k: 'plug', label: 'Phone charger plug (the phone shows while it charges)', d: ['switch', 'input_boolean'], own: true, to: 'plug' }, { k: 'power', label: 'Charger power sensor (found from the plug when empty)', d: ['sensor'], own: true, to: 'power' }] },
   sink: { roles: [S('Mirror light', ['light', 'switch'])] }, shower: { roles: [S('Water heater, switch or humidity sensor', ['switch', 'water_heater', 'binary_sensor', 'sensor', 'input_boolean'])] }, towel: { roles: [S('Switch', ONOFF)] },
   irrigation: { roles: [{ k: 'zones', label: 'Valves or switches, one per zone', d: ['valve', ...ONOFF], many: true }] }, sprinkler: { roles: [S('Valve or switch', ['valve', 'switch', 'input_boolean'])] },
-  solar: { label: 'String of solar panels', roles: [POWER], opts: [['panels', 'Number of panels', 'count']] }, inverter: { roles: [POWER, S('Status', ['sensor', 'binary_sensor', 'switch', 'select'], { fit: (id, a) => !a.unit_of_measurement && !/energ|daily|diari|yield/.test(id) })] }, meter: { roles: [{ ...POWER, label: 'Grid power sensor (W)' }], opts: [['export_positive', 'Positive means exporting (off: importing)', 'bool']] },
+  solar: { label: 'String of solar panels', roles: [POWER], opts: [['panels', 'Number of panels', 'count']] }, inverter: { roles: [POWER, S('Status', ['sensor', 'binary_sensor', 'switch', 'select'], { fit: (id, a) => !a.unit_of_measurement && !/energ|daily|diari|yield/.test(id) }), TODAY] }, meter: { roles: [{ ...POWER, label: 'Grid power sensor (W)' }], opts: [['export_positive', 'Positive means exporting (off: importing)', 'bool']] },
   car: { roles: [S('Parked or not', ['binary_sensor', 'device_tracker', 'person', 'sensor', 'input_boolean'], { to: 'parked' }), { ...part('plug', 'Plugged in', 'plug'), own: false }, { ...part('charging', 'Charging', 'charging'), own: false }, { k: 'lock', label: 'Lock', d: ['lock'] }, { k: 'climate', label: 'Climate', d: ['climate'] },
-    ...[['front_left', 'Front left'], ['front_right', 'Front right'], ['rear_left', 'Rear left'], ['rear_right', 'Rear right']].flatMap(([k, n]) => [{ ...part('door_' + k, n + ' door', 'doors.' + k), fold: true }, { ...part('window_' + k, n + ' window', 'windows.' + k), fold: true }]), ...[['boot', 'Boot'], ['bonnet', 'Bonnet'], ['sunroof', 'Sunroof']].map(([k, n]) => ({ ...part(k, n, k), fold: true }))], opts: [['parked_state', 'State that means parked (empty: on, home, parked…)', 'text']] },
+    ...[['door', 'Doors'], ['window', 'Car windows']].flatMap(([p, sec]) => [['front_left', 'Front left'], ['front_right', 'Front right'], ['rear_left', 'Rear left'], ['rear_right', 'Rear right']].map(([k, n]) => ({ ...part(`${p}_${k}`, `${n} ${p}`, `${p}s.${k}`), sec }))),
+    ...[['boot', 'Boot'], ['bonnet', 'Bonnet'], ['sunroof', 'Sunroof']].map(([k, n]) => ({ ...part(k, n, k), sec: 'Boot, bonnet and sunroof' }))], opts: [['parked_state', 'State that means parked (empty: on, home, parked…)', 'text']] },
   marker: { label: 'Other device', roles: [S('State (says if it is on)', [...ONOFF, 'light', 'fan', 'lock', 'cover', 'climate', 'media_player', 'sensor']), { k: 'switch', label: 'Switch (turns it on and off)', d: ['switch', 'light', 'input_boolean', 'fan'] }] },
 };
 const ANY = { roles: [S('State (says if it is on)', [...ONOFF, 'light', 'climate', 'sensor']), { k: 'switch', label: 'Switch (turns it on and off)', d: ['switch', 'light', 'input_boolean'] }] };
@@ -125,7 +129,7 @@ export const twinSensors = t => [...new Set(rolesOfTwin(t?.type).flatMap(r => ar
 export const twinLinks = raw => { const t = flatTwin(raw); // { entities, plug, doors… }: what the 3D view reads from a piece
   const s = isObj(t?.sensors) ? t.sensors : {}, o = {}, ids = [], ruled = t !== raw && t.type !== 'car';
   for (const r of rolesOfTwin(t?.type)) {
-    if (ruled && ((r.k === 'switch' && t.type !== 'lamp') || (r.k === 'power' && t.type !== 'inverter' && !r.own) || r.k === 'more')) continue; // its conditions alone say whether it is on
+    if (ruled && ((r.k === 'switch' && t.type !== 'lamp') || (r.k === 'power' && t.type !== 'inverter' && !r.own) || r.k === 'more' || r.told)) continue; // its conditions alone say whether it is on
     const v = arr(s[r.k]).map(idOf).filter(Boolean); if (!r.own) ids.push(...v);
     if (r.to && (v.length || r.to === 'parked')) setAt(o, r.to, v.length ? (r.many ? v : v[0]) : false);
   }
@@ -207,9 +211,16 @@ export function panelsLeft(w, placed) {
 // (heating of several rooms with one thermostat) becomes one for each, with the same sensors, called after its room.
 // `called(type, room, index)`: what a piece is and the room it is in, in words. Returns the same config when there is nothing
 // to do; `n`: linked pieces that became twins, `split`: places that got a twin of their own
+// what a twin has among `more` and now has a field for goes to it (the oven's program, the energy an inverter made today)
+function settled(w, at) {
+  const m = arr(w.sensors?.more); if (!m.length) return w; const s = { ...w.sensors }, left = [];
+  for (const id of m) { const r = rolesOfTwin(w.type).find(x => x.told && !s[x.k] && x.fit(idOf(id) || '', at(id) || {})); if (r) s[r.k] = id; else left.push(id); }
+  if (left.length === m.length) return w; delete s.more; if (left.length) s.more = left; return { ...w, sensors: s };
+}
 export function linkTwins(cfg, at, called = (type, r) => [type, r?.name || '']) {
   const H = cfg?.house; if (!isObj(H)) return { config: cfg, n: 0, split: 0 };
-  let twins = [...twinsOf(cfg)], n = 0, split = 0; const lists = [...arr(H.rooms).map((r, i) => [r?.furniture, r, i]), [H.furniture, null, -1]].filter(x => Array.isArray(x[0]));
+  const T0 = twinsOf(cfg), T1 = T0.map(w => settled(w, at)); if (T1.some((w, i) => w !== T0[i])) return linkTwins({ ...cfg, house: { ...H, twins: T1 } }, at, called);
+  let twins = [...T0], n = 0, split = 0; const lists = [...arr(H.rooms).map((r, i) => [r?.furniture, r, i]), [H.furniture, null, -1]].filter(x => Array.isArray(x[0]));
   const key = t => { const { id, look, ...k } = t; return JSON.stringify([k.type, k.name || '', k.sensors, OPTS.map(o => k[o])]); };
   // the pieces that share a twin, or the same links
   const own = new Map(), same = new Map(), join = (k, f, r, i, t) => { const g = same.get(k) || same.set(k, []).get(k); g.push(f); own.set(f, { g, t, r, i }); };
@@ -298,7 +309,7 @@ export function tryTwin(t0, key, read = () => null) {
   for (const r of rolesOfTwin(t.type)) {
     const real = arr(t.sensors?.[r.k]).map(idOf).filter(Boolean), list = [];
     if (want) {
-      if (r.k === 'more') continue;
+      if (r.k === 'more' || r.told) continue;
       let v = want[r.k]; if (v === undefined && !real.length) { if (!['camera', 'motion', 'zones'].includes(r.k)) continue; }
       if (r.k === 'power' && real.length === 0 && ['tv', 'pc', 'inverter'].includes(t.type) && t.type !== 'inverter') continue; // its state says enough
       if (r.k === 'temperature' && v === undefined) continue;
