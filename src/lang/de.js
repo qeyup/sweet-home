@@ -777,6 +777,7 @@ export default {
   'No device': 'Ohne Gerät',
   'Home Assistant has no area called “{0}”, so its devices can’t be listed here.': 'Home Assistant hat keinen Bereich namens „{0}“, daher können seine Geräte hier nicht aufgelistet werden.',
   'The roof and the solar panels on it. Tap the panels to link their sensors, drag them to move them.': 'Das Dach mit seinen Solarmodulen. Tippe auf die Module, um ihre Sensoren zu verknüpfen, ziehe sie, um sie zu verschieben.', 'On the roof ({0})': 'Auf dem Dach ({0})',
+  'Changes to save: {0}': 'Zu speichernde Änderungen: {0}', 'nothing': 'nichts', 'Another order': 'Andere Reihenfolge',
   'See-through walls and objects': 'Durchsichtige Wände und Objekte',
   'Whole floor': 'Ganze Etage',
   'Whole house': 'Ganzes Haus',

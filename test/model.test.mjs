@@ -27,6 +27,7 @@ import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUn
 import { streamPaths, tidy } from '../src/camlive.js';
 import { tvSource, cameraRoles, cameraOf, turnOf, reading, carLive } from '../src/sensorart.js';
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
+import { configChanges, valueText } from '../src/changes.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { heatOf, heatOfAll, pipeRuns } from '../src/heatart.js';
 import { dashNames, setDashName, oneName } from '../src/names.js';
@@ -2401,4 +2402,19 @@ test('walls that meet: their ends are cut to fit at any angle', () => {
   }
   const [t1, t2, t3] = out([[[0, 0, 2, 0]], [[2, 0, 4, 0]], [[2, 0, 2, 3], 0.1]]); assert.ok(has(t1, [2, 0.1]) && has(t2, [2, 0.1]) && has(t3, [1.95, 0.1]) && has(t3, [2.05, 0.1])); // against two in a row: they stay whole
   const [, w] = out([[[0, 0, 4, 0]], [[2, 0, 2, 3], 0.1]]); assert.ok(has(w, [1.95, 0.1]) && !w.some(p => p[1] < -0.001)); // against the side of one
+});
+
+test('editor: the changes to save, old value and new, things in a list told apart wherever they are', () => {
+  const room = (name, furniture, more = {}) => ({ name, rects: [[0, 0, 4, 3]], furniture, ...more });
+  const a = { title: 'A', house: { rooms: [room('Salon', [{ type: 'sofa', x: 1, z: 1 }, { type: 'sofa', x: 3, z: 1 }, { type: 'tv', x: 2, z: 0 }]), room('Bath', [])] } };
+  const go = f => { const b = structuredClone(a); f(b); return configChanges(a, b, o => o.name || o.type).map(c => (c.order ? `${c.path.join('/')} order` : `${c.path.join('/')}: ${c.from === undefined ? '-' : valueText(c.from)} > ${c.to === undefined ? '-' : valueText(c.to)}`)); };
+  assert.deepEqual(go(() => {}), []);
+  assert.deepEqual(go(b => { b.title = 'B'; b.look = true; }), ['title: A > B', 'look: - > true']);
+  assert.deepEqual(go(b => { b.house.rooms[0].furniture[1].x = 3.2; }), ['house/rooms/Salon/furniture/sofa/x: 3 > 3.2']);
+  assert.deepEqual(go(b => { b.house.rooms[0].furniture.shift(); }), ['house/rooms/Salon/furniture/sofa: {type: sofa, x: 1, z: 1} > -']);
+  assert.deepEqual(go(b => { b.house.rooms[1].furniture.push({ type: 'pc', x: 1 }); b.house.rooms[1].rects = [[0, 0, 5, 3]]; }), ['house/rooms/Bath/rects: [[0, 0, 4, 3]] > [[0, 0, 5, 3]]', 'house/rooms/Bath/furniture/pc: - > {type: pc, x: 1}']);
+  assert.deepEqual(go(b => { b.house.rooms[1].name = 'WC'; }), ['house/rooms/Bath/name: Bath > WC']);
+  assert.deepEqual(go(b => { b.house.rooms.reverse(); }), ['house/rooms order']);
+  assert.deepEqual(go(b => { delete b.house.rooms[0].furniture; }).length, 3);
+  assert.equal(valueText('x'.repeat(200)).length, 140);
 });
