@@ -9,7 +9,7 @@ import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN
 import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildFloorHeat, buildRadiator, tendHeat, heatOfAll } from './heatart.js';
 import { facadeMaterial, metreUV } from './facade.js';
-import { windowFit, pieceHides, wallHides, wallMeets, wallOutline, wallSolid } from './walljoin.js';
+import { pieceHides, wallHides, wallMeets, wallOutline, wallSolid } from './walljoin.js';
 import { buildDoor } from './doorart.js';
 import { drawSurface, hexColor } from './surfaces.js';
 import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
@@ -790,7 +790,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       } else if (type === 'kerb') { // around outdoor parking: a low concrete edge
         add(kerbMat, x1, z1, x2, z2, base, 0.09, 0.16);
       } else if (type === 'win') {
-        const { sill, top } = windowFit(win, WALL_H, this.ghostOp != null); // each window's own sill (0: down to the floor) and top (a lintel above it)
+        const sill = Math.min(WALL_H - 0.15, win?.sill ?? 0.75); // each window's own sill (0: down to the floor)
+        const top = win?.top != null ? Math.min(WALL_H, Math.max(sill + 0.1, win.top)) : WALL_H; // and its top (a lintel above it)
         if (sill > 0.02) { add(wallMat, x1, z1, x2, z2, -dn, sill + dn, t); skin(0, sill); }
         // the frame bar under the glass, as long as the glass (a longer one showed past it on the wall); a floor-length window
         // (sill 0) has none: the glass meets the floor, with no dark bar along it
@@ -798,10 +799,6 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         if (low) add(winMat, x1, z1, x2, z2, sill, 0.04, t + 0.02, true, 0);
         add(glassMat, x1, z1, x2, z2, low, top - low, 0.04, false);
         if (top < WALL_H - 0.02) { add(winMat, x1, z1, x2, z2, top - 0.04, 0.04, t + 0.02, true, 0); add(wallMat, x1, z1, x2, z2, top, WALL_H - top, t); skin(top, WALL_H - top); }
-        if (this.ghostOp != null) { // the frame's sides, and a bar every metre or so, as the floors below have
-          const n = Math.max(1, Math.round(len / 1.1)), ux = (x2 - x1) / len, uz = (z2 - z1) / len;
-          for (let i = 0; i <= n; i++) { const c = 0.025 + (len - 0.05) * i / n; add(winMat, x1 + ux * (c - 0.025), z1 + uz * (c - 0.025), x1 + ux * (c + 0.025), z1 + uz * (c + 0.025), low, top - low - (top < WALL_H - 0.02 ? 0.04 : 0), 0.08, true, 0); }
-        }
         add(capMat, x1, z1, x2, z2, WALL_H, 0.04, t);
       } else {
         const h = o?.h ? Math.min(WALL_H, o.h) : eave ?? WALL_H;
