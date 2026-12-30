@@ -792,7 +792,7 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-col{display:flex;align-items:center;gap:8px;font-size:13px}.sh-col .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.sh-col .sw{width:22px;height:22px;flex:none;border-radius:6px;border:1px solid var(--divider-color)}
       .sh-chand{width:100%;box-sizing:border-box}.sh-col input,.sh-chand{direction:ltr}.sh-chand,.sh-col input{font:inherit;font-family:monospace;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
       .sh-col input{width:92px}
-      .sh-tag.new{background:var(--warning-color,#ffa600);color:#111}.sh-twin:empty{display:none}.sh-twin{display:flex;flex-direction:column;gap:10px;border:1px solid var(--primary-color);border-radius:12px;padding:10px 12px}.sh-tw3d{height:230px;border-radius:12px;overflow:hidden;background:var(--secondary-background-color)}.sh-tw3d>*{display:block;height:100%}.sh-twf{display:flex;flex-direction:column;gap:10px}.sh-twrow{align-items:center;margin-bottom:8px;font-size:13px}.sh-twrow:empty{display:none}
+      .sh-tag.new{background:var(--warning-color,#ffa600);color:#111}.sh-twin:empty{display:none}.sh-twin{display:flex;flex-direction:column;gap:10px;border:1px solid var(--primary-color);border-radius:12px;padding:10px 12px}.sh-tw3d{height:230px;border-radius:12px;overflow:hidden;background:var(--secondary-background-color)}.sh-tw3d>*{display:block;height:100%}.sh-twf{display:flex;flex-direction:column;gap:10px}.sh-twrow{align-items:center;margin-bottom:8px;font-size:13px}.sh-twrow:empty{display:none}.sh-twadd{align-self:flex-start}.sh-twlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px}.sh-twit{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border:1px solid var(--divider-color);border-radius:12px;background:none;color:var(--primary-text-color);font:inherit;text-align:start;cursor:pointer}.sh-twit>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}.sh-twit b{font-size:14px;font-weight:600}.sh-twit small{color:var(--secondary-text-color);font-size:12px}.sh-twit>ha-icon:last-child{color:var(--secondary-text-color)}
       .sh-tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--divider-color);color:var(--secondary-text-color)}
     </style>
     <div class="sh-ed sh-root" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}">
@@ -800,7 +800,7 @@ class SweetHomeCardEditor extends HTMLElement {
       <div class="sh-body"></div>
       <div class="sh-chbox"><div class="sh-changes" hidden></div></div>
     </div>`;
-    this.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => { this._step = b.dataset.step; this._render(); }));
+    this.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => { this._step = b.dataset.step; if (b.dataset.step === 'twins') { this._tw = null; this._twNew = null; } this._render(); }));
     const body = this.querySelector('.sh-body');
     if (this.solo && this._step === 'panels') this._step = 'rooms'; // Sweet Home 3D has no panels
     ({ rooms: () => this._rRooms(body), twins: () => this._rTwins(body), panels: () => this._rPanels(body), look: () => this._rLook(body) })[this._step]();
@@ -823,7 +823,7 @@ class SweetHomeCardEditor extends HTMLElement {
     slot.querySelectorAll('[data-ptwin]').forEach(b => b.addEventListener('click', () => {
       const w = this._twins.find(x => x.id === b.dataset.ptwin), on = this._place && this._placeTw === w.id; this._place = on ? null : w.type; this._placeTw = on ? null : w.id; this._fsel = null; this._render(); this._showPlan();
     }));
-    slot.querySelector('[data-gotwins]').addEventListener('click', () => { this._step = 'twins'; this._tw = null; this._twAdd = true; this._render(); });
+    slot.querySelector('[data-gotwins]').addEventListener('click', () => { this._step = 'twins'; this._tw = null; this._twNew = {}; this._render(); this.querySelector('.sh-twback')?.scrollIntoView({ block: 'nearest' }); });
   }
   // a piece's own twin, in its settings: to it, or a new one made from a piece that has none
   _twinRow(f, ty) {
@@ -832,38 +832,68 @@ class SweetHomeCardEditor extends HTMLElement {
     row.innerHTML = w ? `<ha-icon icon="mdi:cube-scan"></ha-icon><span style="flex:1">${esc(t('Digital twin: {0}', this._twName(w)))}</span><button data-twgo><ha-icon icon="mdi:tune-variant"></ha-icon>${t('Sensors and states')}</button>` : `<button data-twgo><ha-icon icon="mdi:cube-scan"></ha-icon>${t('Make a digital twin of it')}</button>`;
     row.querySelector('[data-twgo]').addEventListener('click', () => {
       let id = f.twin; if (!w) { const n = { ...newTwin(ty, this._twins), ...(twinFrom(f, x => this._hass.states[x]?.attributes) || {}) }; if (f.name) { n.id = freeId(f.name, this._twins); n.name = f.name; delete f.name; } for (const k of linkKeys(ty)) delete f[k]; (this._H.twins ||= []).push(n); id = f.twin = n.id; this._emit(); }
-      this._step = 'twins'; this._tw = id; this._twAdd = false; this._render(); this.querySelector('.sh-twin')?.scrollIntoView({ block: 'nearest' });
+      this._step = 'twins'; this._tw = id; this._twNew = null; this._render(); this.querySelector('.sh-twback')?.scrollIntoView({ block: 'nearest' });
     });
     return row;
   }
+  // the list of twins and a button to make one; a twin, tapped or new, takes the whole step
   _rTwins(body) {
-    const L = this._twins, w = L.find(x => x.id === this._tw) || null, adding = this._twAdd || !L.length;
-    const sorted = [...L].sort((a, b) => this._twName(a).localeCompare(this._twName(b)));
-    const names = L.map(x => this._twName(x)); // two of one name: each with its room
-    body.innerHTML = `<div class="sh-ed">
-      <div class="sh-rtools"><b style="flex:1">${t('Digital twins')} (${L.length})</b>
-        <button class="sh-btn ic" data-undo title="${t('Undo')} (Ctrl+Z)" aria-label="${t('Undo')}"><ha-icon icon="mdi:undo"></ha-icon></button><button class="sh-btn ic" data-redo title="${t('Redo')} (Ctrl+Shift+Z)" aria-label="${t('Redo')}"><ha-icon icon="mdi:redo"></ha-icon></button></div>
-      <div class="sh-hint">${t('Each device of your home: what it is and the sensors that change its state. Then place it on the plan in Rooms → Furniture.')}</div>
-      <div class="sh-twin"></div>
-      ${adding ? `<div class="sh-twadd"><div class="sh-esec"><small>${t('What is it?')}</small></div><div class="sh-pal">${TWIN_TYPES.map(k => `<button data-twnew="${k}"><ha-icon icon="${k === 'lamp' ? 'mdi:lightbulb' : TWIN_KINDS[k].icon || FURN_TYPES[k]?.[1] || 'mdi:shape-outline'}"></ha-icon>${t(TWIN_KINDS[k].label || FURN_TYPES[k]?.[0] || k)}</button>`).join('')}</div></div>` : ''}
-      <div class="sh-sugg">${sorted.map(x => { const n = this._twAt(x).length; return `<button class="sh-chip" data-tw="${esc(x.id)}" aria-pressed="${x === w}" style="${x === w ? 'border-color:var(--primary-color)' : ''}"><ha-icon icon="${esc(this._twIcon(x))}"></ha-icon>${esc(this._twName(x))}${n === 1 ? (names.filter(y => y === this._twName(x)).length > 1 ? ` <span class="sh-tag">${esc(this._roomName(this._rooms[this._twAt(x)[0][0]], this._twAt(x)[0][0]))}</span>` : '') : ` <span class="sh-tag${n ? '' : ' new'}">${n ? `×${n}` : t('not placed')}</span>`}</button>`; }).join('')}
-        ${L.length ? `<button class="sh-chip" data-twadd aria-pressed="${!!this._twAdd}"><ha-icon icon="mdi:${this._twAdd ? 'close' : 'plus'}"></ha-icon>${t(this._twAdd ? 'Cancel' : 'New digital twin')}</button>` : ''}</div>
-    </div>`;
+    const L = this._twins, w = L.find(x => x.id === this._tw) || null, one = !!(w || this._twNew), undo = `<button class="sh-btn ic" data-undo title="${t('Undo')} (Ctrl+Z)" aria-label="${t('Undo')}"><ha-icon icon="mdi:undo"></ha-icon></button><button class="sh-btn ic" data-redo title="${t('Redo')} (Ctrl+Shift+Z)" aria-label="${t('Redo')}"><ha-icon icon="mdi:redo"></ha-icon></button>`;
+    const go = (id, fresh = null) => { this._tw = id; this._twNew = fresh; this._render(); this.querySelector('.sh-steps')?.scrollIntoView({ block: 'start' }); };
+    if (one) {
+      body.innerHTML = `<div class="sh-ed"><div class="sh-rtools sh-twback"><button class="sh-btn" data-twback><ha-icon icon="mdi:${isRTL() ? 'arrow-right' : 'arrow-left'}"></ha-icon>${t('Digital twins')}</button><span style="flex:1"></span>${undo}</div><div class="sh-twin"></div></div>`;
+      body.querySelector('[data-twback]').addEventListener('click', () => { const id = this._tw; go(null); if (id != null) this.querySelector(`[data-tw="${CSS.escape(String(id))}"]`)?.scrollIntoView({ block: 'center' }); });
+      if (w) this._twinForm(body.querySelector('.sh-twin'), w); else this._twinFresh(body.querySelector('.sh-twin'));
+    } else {
+      const rows = L.map(x => [x, this._twName(x), [...new Set(this._twAt(x).map(([i]) => this._roomName(this._rooms[i], i)))]]).sort((a, b) => a[1].localeCompare(b[1]));
+      body.innerHTML = `<div class="sh-ed"><div class="sh-rtools"><b style="flex:1">${t('Digital twins')} (${L.length})</b>${undo}</div>
+        <div class="sh-hint">${t('Each device of your home: what it is and the sensors that change its state. Then place it on the plan in Rooms → Furniture.')}</div>
+        <button class="sh-btn sh-twadd" data-twadd><ha-icon icon="mdi:plus"></ha-icon>${t('New digital twin')}</button>
+        <div class="sh-twlist">${rows.map(([x, n, R]) => { const k = t(this._twKind(x)); return `<button class="sh-twit" data-tw="${esc(x.id)}"><ha-icon icon="${esc(this._twIcon(x))}"></ha-icon><span><b>${esc(n)}</b><small>${esc([k === n ? '' : k, R.slice(0, 2).join(', ') + (R.length > 2 ? '…' : '')].filter(Boolean).join(' · '))}${R.length ? '' : ` <span class="sh-tag new">${t('not placed')}</span>`}</small></span><ha-icon icon="mdi:chevron-${isRTL() ? 'left' : 'right'}"></ha-icon></button>`; }).join('')}</div></div>`;
+      body.querySelector('[data-twadd]').addEventListener('click', () => go(null, {}));
+      body.querySelectorAll('[data-tw]').forEach(b => b.addEventListener('click', () => go(b.dataset.tw)));
+    }
     body.querySelector('[data-undo]').addEventListener('click', () => this._undo()); body.querySelector('[data-redo]').addEventListener('click', () => this._undo(true)); this._syncUndo();
-    body.querySelector('[data-twadd]')?.addEventListener('click', () => { this._twAdd = !this._twAdd; this._tw = null; this._render(); });
-    body.querySelectorAll('[data-tw]').forEach(b => b.addEventListener('click', () => { this._tw = this._tw === b.dataset.tw ? null : b.dataset.tw; this._twAdd = false; this._render(); this.querySelector('.sh-twin')?.scrollIntoView({ block: 'nearest' }); }));
-    body.querySelectorAll('[data-twnew]').forEach(b => b.addEventListener('click', () => { const n = newTwin(b.dataset.twnew, L); (this._H.twins ||= []).push(n); this._tw = n.id; this._twAdd = false; this._emit(); this._render(); }));
-    if (w) this._twinForm(body.querySelector('.sh-twin'), w);
+  }
+  // its name and its type, the first thing in its form
+  _twKindKey(w) { return w.type === 'group' && this._twKind(w) === TWIN_KINDS.boiler.label ? 'boiler' : w.type; }
+  _twinHead(v, onChange) {
+    const own = v.type && !TWIN_TYPES.includes(v.type) ? [v.type] : [], name = k => TWIN_KINDS[k]?.label || FURN_TYPES[k]?.[0] || k, options = [...own, ...TWIN_TYPES].map(k => ({ value: k, label: k === 'group' ? FURN_TYPES.group[0] : name(k) })).sort((a, b) => t(a.label).localeCompare(t(b.label)));
+    return this._form([{ name: 'name', selector: { text: {} } }, { name: 'type', selector: { select: { mode: 'dropdown', options } } }], { name: v.name || '', ...(v.type ? { type: v.type } : {}) }, onChange, {}, true);
+  }
+  // a new one: nothing is added until its type is chosen
+  _twinFresh(slot) {
+    const n = this._twNew; slot.appendChild(this._twinHead(n, v => {
+      n.name = v.name || ''; if (!v.type) return;
+      const w = newTwin(v.type, this._twins); if (n.name) { w.id = freeId(n.name, this._twins); w.name = n.name; }
+      (this._H.twins ||= []).push(w); this._tw = w.id; this._twNew = null; this._emit(); this._render();
+    }));
+    slot.insertAdjacentHTML('beforeend', `<div class="sh-hint">${t('Choose its type to see its sensors and its 3D view.')}</div>`);
+  }
+  // another type: the sensors that fit it stay (the others come back with the old type), and where it is placed it becomes the new piece
+  _twType(w, kind) {
+    const had = ((this._twHad ||= {})[w.id] = { ...(this._twHad[w.id] || {}), ...(w.sensors || {}) }), n = newTwin(kind, []), at = this._twAt(w);
+    for (const k of Object.keys(w)) if (!['id', 'name'].includes(k)) delete w[k];
+    Object.assign(w, n, { id: w.id }); const free = id => id && !Object.values(w.sensors).flat().includes(id);
+    for (const r of rolesOfTwin(w.type)) { const v = arr(had[r.k]).filter(id => free(id) && (!r.d || r.d.includes(String(id).split('.')[0]))); if (v.length) w.sensors[r.k] = r.many ? v : v[0]; }
+    for (const [i, k, f] of at) {
+      const mid = j => (f.from && f.to ? r2((f.from[j] + f.to[j]) / 2) : f['xz'[j]]), B = roomBox(this._rooms[i]) || [0, 0, 0, 0], x = mid(0) ?? r2((B[0] + B[2]) / 2), z = mid(1) ?? r2((B[1] + B[3]) / 2);
+      const o = this._newPiece(w.type, x, z, w.id); if (f.facing && o.facing) o.facing = f.facing; if (f.name) o.name = f.name; this._rooms[i].furniture[k] = o;
+    }
+    this._tryOf = null; this._emit(); this._render();
   }
   _twinForm(slot, w) {
     const at = this._twAt(w), roles = rolesOfTwin(w.type), opts = kindOfTwin(w.type).opts || [];
     if (this._tryOf !== w.id) { this._tryOf = w.id; this._try = triesOf(w)[1]?.[0] ?? null; } // it opens switched on
-    slot.innerHTML = `<div class="sh-row"><ha-icon icon="${esc(this._twIcon(w))}"></ha-icon><b style="flex:1">${esc(t(this._twKind(w)))}</b><button class="del" data-twdel><ha-icon icon="mdi:delete-outline"></ha-icon>${t('Delete')}</button></div>
-      <div class="sh-tw3d"></div>
-      <div class="sh-esec"><small>${t('Try its states')}</small></div><div class="sh-chips sh-tries" role="group" aria-label="${esc(t('Try its states'))}"></div>
-      <div class="sh-hint">${t('Only this picture changes: the real device is not touched.')}</div>
+    slot.innerHTML = `<div class="sh-twh"></div>
+      <div class="sh-esec"><small>${t('Sensors and actuators')}</small></div>
       <div class="sh-twf"></div>
-      <div class="sh-row sh-twat"><span style="flex:1">${esc(at.length ? t('Placed in: {0}', [...new Set(at.map(([i]) => this._roomName(this._rooms[i], i)))].join(', ')) : t('Not on the plan yet'))}</span><button data-twplace><ha-icon icon="mdi:map-marker-plus-outline"></ha-icon>${t(at.length ? 'See it on the plan' : 'Place it')}</button></div>`;
+      <div class="sh-esec"><small>${t('3D view')}</small></div>
+      <div class="sh-tw3d"></div>
+      <div class="sh-chips sh-tries" role="group" aria-label="${esc(t('Try its states'))}"></div>
+      <div class="sh-hint">${t('Only this picture changes: the real device is not touched.')}</div>
+      <div class="sh-row sh-twat"><span style="flex:1">${esc(at.length ? t('Placed in: {0}', [...new Set(at.map(([i]) => this._roomName(this._rooms[i], i)))].join(', ')) : t('Not on the plan yet'))}</span><button data-twplace><ha-icon icon="mdi:map-marker-plus-outline"></ha-icon>${t(at.length ? 'See it on the plan' : 'Place it')}</button><button class="del" data-twdel><ha-icon icon="mdi:delete-outline"></ha-icon>${t('Delete')}</button></div>`;
+    const key = this._twKindKey(w); slot.querySelector('.sh-twh').appendChild(this._twinHead({ name: w.name, type: key }, v => { if (v.name) w.name = v.name; else delete w.name; if (v.type && v.type !== key) this._twType(w, v.type); else this._emit(true); }));
     const tries = slot.querySelector('.sh-tries'), draw = () => {
       const real = Object.values(w.sensors || {}).flat().some(Boolean); if (this._try == null && !real) this._try = triesOf(w)[0][0];
       tries.innerHTML = [...triesOf(w).map(([k, n, i]) => [k, n, i]), ...(real ? [['', 'Now', 'mdi:access-point']] : [])].map(([k, n, i]) => `<button data-try="${k}" class="${(this._try ?? '') === k ? 'on' : ''}" aria-pressed="${(this._try ?? '') === k}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('');
@@ -873,17 +903,16 @@ class SweetHomeCardEditor extends HTMLElement {
     // its name, a field for each thing it can tell, and the rest folded away
     const val = r => { const v = w.sensors?.[r.k]; return r.many ? arr(v) : arr(v)[0] || ''; };
     const set = (v, typing) => {
-      if ('name' in v) { if (v.name) w.name = v.name; else delete w.name; }
       const s = { ...(w.sensors || {}) }; for (const r of roles) if (r.k in v) { const x = r.many ? arr(v[r.k]).filter(Boolean) : v[r.k]; if (r.many ? x.length : x) s[r.k] = x; else delete s[r.k]; } w.sensors = s;
       for (const [k, , kind] of opts) if (k in v) { const x = kind === 'text' ? String(v[k] ?? '').trim() : v[k]; if (x === '' || x == null || x === false) delete w[k]; else w[k] = x; }
-      this._emit(typing); draw(); const b = this.querySelector(`[data-tw="${CSS.escape(String(w.id))}"]`); if (b) for (const n of b.childNodes) if (n.nodeType === 3 && n.data.trim()) { n.data = this._twName(w); break; }
+      this._emit(typing); draw();
     };
-    const field = r => ({ name: r.k, selector: { entity: { ...(r.many ? { multiple: true } : {}), ...(r.d ? { filter: { domain: r.d } } : {}) } } }), fields = (into, list, more = []) => into.appendChild(this._form([...more, ...list.map(field)], { ...(more.length ? { name: w.name || '' } : {}), ...Object.fromEntries(list.map(r => [r.k, val(r)])) }, set, Object.fromEntries(list.map(r => [r.k, r.label])), true));
+    const field = r => ({ name: r.k, selector: { entity: { ...(r.many ? { multiple: true } : {}), ...(r.d ? { filter: { domain: r.d } } : {}) } } }), fields = (into, list) => into.appendChild(this._form(list.map(field), Object.fromEntries(list.map(r => [r.k, val(r)])), set, Object.fromEntries(list.map(r => [r.k, r.label])), true));
     const box = slot.querySelector('.sh-twf'), main = roles.filter(r => !r.fold && r.k !== 'more'), rest = roles.filter(r => r.fold || r.k === 'more');
-    fields(box, main, [{ name: 'name', selector: { text: {} } }]);
+    fields(box, main);
     if (opts.length) box.appendChild(this._form(opts.map(([k, , kind]) => ({ name: k, selector: kind === 'bool' ? { boolean: {} } : kind === 'watts' ? num(0, 0.5, 0, 50, 'W') : { text: {} } })), Object.fromEntries(opts.map(([k, , kind]) => [k, w[k] === true && kind === 'text' ? 'on' : w[k] === false && kind === 'text' ? 'off' : w[k] ?? (kind === 'bool' ? false : kind === 'watts' ? 1.5 : '')])), set, Object.fromEntries(opts.map(([k, l]) => [k, l])), true));
     const more = document.createElement('details'); more.className = 'sh-box'; more.open = !!this._twMore; more.innerHTML = `<summary>${t('More sensors')}<small>${rest.filter(r => arr(val(r)).filter(Boolean).length).length || ''}</small></summary>`; more.addEventListener('toggle', () => { this._twMore = more.open; }); fields(more, rest); box.appendChild(more);
-    slot.querySelector('[data-twdel]').addEventListener('click', () => { for (const [, , f] of this._twAt(w)) { delete f.twin; if (w.look) for (const [k, v] of Object.entries(w.look)) f[k] ??= clone(v); if (w.name) f.name ??= w.name; } this._H.twins = this._twins.filter(x => x !== w); this._tw = null; this._emit(); this._render(); }); // what was placed stays as plain furniture
+    slot.querySelector('[data-twdel]').addEventListener('click', () => { for (const [, , f] of this._twAt(w)) { delete f.twin; if (w.look) for (const [k, v] of Object.entries(w.look)) f[k] ??= clone(v); if (w.name) f.name ??= w.name; } this._H.twins = this._twins.filter(x => x !== w); this._tw = null; this._emit(); this._render(); this.querySelector('.sh-steps')?.scrollIntoView({ block: 'start' }); }); // what was placed stays as plain furniture
     slot.querySelector('[data-twplace]').addEventListener('click', () => {
       this._step = 'rooms'; this._mode = 'furniture'; this._lpick = null; this._wiz = null; this._place = null; this._placeTw = null; this._fsel = null;
       if (at.length) { const [i, k, f] = at[0]; this._lvl = this._lvOf(this._rooms[i]); this._sel = i; this._fsel = k; this._roof = this._pieceOnRoof(this._rooms[i], f); } else { this._place = w.type; this._placeTw = w.id; this._roof = false; }
@@ -3083,11 +3112,14 @@ class SweetHomeCardEditor extends HTMLElement {
     return r.furniture;
   }
   _addPiece(i, type, x, z, twin) {
-    const list = this._ownFurniture(i), tw = twin && this._twins.find(w => w.id === twin);
-    const o = { ...(tw ? { twin } : {}), ...clone(NEW_PIECE[type] || {}), ...clone(tw?.look || {}) }, span = o._span; delete o._span;
-    list.push(span ? { type, from: [r2(x - span[0]), r2(z - span[1])], to: [r2(x + span[0]), r2(z + span[1])], ...o } : { type, x, z, ...o });
+    const list = this._ownFurniture(i); list.push(this._newPiece(type, x, z, twin));
     this._sel = i; this._fsel = list.length - 1; this._toWall(list[list.length - 1]);
     if (type === 'blinds' || type === 'curtain') this._toWindow(list[list.length - 1], x, z);
+  }
+  _newPiece(type, x, z, twin) {
+    const tw = twin && this._twins.find(w => w.id === twin);
+    const o = { ...(tw ? { twin } : {}), ...clone(NEW_PIECE[type] || {}), ...clone(tw?.look || {}) }, span = o._span; delete o._span;
+    return span ? { type, from: [r2(x - span[0]), r2(z - span[1])], to: [r2(x + span[0]), r2(z + span[1])], ...o } : { type, x, z, ...o };
   }
   // blinds or curtains placed near a window (up to 0.6 m from it) take its place and size: blinds fit the window,
   // curtains run 15 cm past each end of it, so they cover it whole when closed
