@@ -164,7 +164,12 @@ export const panelGrid = (len, run) => [Math.max(1, Math.round(len / 1.05)), Mat
 const fillOf = (len, run) => { const [nx, ny] = panelGrid(len, run), w = len / nx, h = run / ny, out = []; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) out.push({ x: (i + 0.5) * w - len / 2, y: (j + 0.5) * h - run / 2, w, h }); return out; };
 // `panels` of a piece: one by one, as [x, z] or [x, z, 'h'] (lying on its long side) from the piece's own x and z, in plan metres
 const panelSize = f => { const [w, h] = (Array.isArray(f.panel_size) ? f.panel_size : []).map(Number); return w > 0.2 && h > 0.2 ? [w, h] : [1, 1.7]; };
-export const panelsOf = f => (Array.isArray(f.panels) ? f.panels : []).filter(p => Array.isArray(p) && [p[0], p[1]].every(v => Number.isFinite(Number(v)))).map(p => ({ x: Number(p[0]), z: Number(p[1]), size: p[2] === 'h' ? panelSize(f).reverse() : panelSize(f) }));
+export const panelsOf = f => (Array.isArray(f.panels) ? f.panels : []).filter(p => Array.isArray(p) && [p[0], p[1]].every(v => Number.isFinite(Number(v)))).map(p => ({ x: Number(p[0]), z: Number(p[1]), lying: p[2] === 'h', size: p[2] === 'h' ? panelSize(f).reverse() : panelSize(f) }));
+// the same on the ground or a flat roof: { len, run, list } in the plane they are tilted in
+export function panelsFlat(f) {
+  const L = panelsOf(f); if (!L.length) return null; const len = 2 * Math.max(...L.map(p => Math.abs(p.x) + p.size[0] / 2)), slope = 2 * Math.max(...L.map(p => Math.abs(p.z) + p.size[1] / 2));
+  return { len, slope, list: L.map(p => ({ x: p.x, y: -p.z, w: p.size[0], h: p.size[1] })) };
+}
 // the same on a roof: { s, a, v } of the piece's middle, and each panel around it (x along, y up the slope); null when none lies on it
 export function panelsOnRoof(R, f) {
   const X = R.ridge === 'x', cos = Math.cos(Math.atan(R.tan)), b = X ? f.z : f.x, a = X ? f.x : f.z, s = b < R.mid ? -1 : 1, v = Math.abs(b - R.mid) / cos, list = [];
@@ -201,7 +206,7 @@ export function buildSolar(T, len, run, tilt, y, list = null) {
     const zz = slope * Math.cos(th) / 2 - 0.06; for (const x of [-len / 2 + 0.12, len / 2 - 0.12]) { leg(x, -zz, high - y - 0.05); leg(x, zz, 0.06); }
   }
   const S = { kind: 'net', g, meshes, a: 0, t: 0, panels: P };
-  S.sync = s => { const p = powerOf(g.userData.ents, s), on = p.has ? p.w || 0 : g.userData.ents.some(id => ['on', 'home'].includes(word(s(id)))) ? P.n * 200 : 0; return on > 0 ? Math.min(1, 0.25 + 0.75 * on / (P.n * 400)) : 0; }; // brighter the more they make: about 400 W a panel at its best
+  S.sync = s => { const p = powerOf(g.userData.ents, s), on = p.has ? p.w || 0 : g.userData.ents.some(id => ['on', 'home'].includes(word(s(id)))) ? (P.of || P.n) * 200 : 0; return on > 0 ? Math.min(1, 0.25 + 0.75 * on / ((P.of || P.n) * 400)) : 0; }; // brighter the more they make: about 400 W a panel at its best
   // a glint every 6 s, so the view can rest in between
   S.draw = (a, tt, calm) => { const l = (tt % 6) / 1.4, go = !calm && a > 0.02 && l < 1; P.cell.emissiveIntensity = a * 0.4; for (const [m, q] of P.bars) { m.visible = go; if (go) m.position.x = q.x + (l - 0.5) * (q.w - 0.22); } if (go) P.shine.opacity = Math.sin(Math.PI * l) * 0.55 * (S.fade?.() ?? 1); };
   S.lively = tt => S.t > 0 && (tt % 6 < 1.4 || P.bars[0]?.[0].visible);

@@ -831,13 +831,14 @@ export class SweetHomeCard extends HTMLElement {
   // in the part still seen. Closed, the view is as it was.
   // `host`: the layer it is in (the sheet, or the pop-up with the device's row); `back`: the view to go back to
   _halfOpen(idx, host = this.$('sheet'), box = host?.querySelector('.sheet'), back = null) {
+    const one = FURN.find(q => q.idx === idx); if (one?.panel != null) idx = FURN.filter(q => q.panel != null && q.twin === one.twin).map(q => q.idx).join(); // a string of panels: all of it
     const vp = this.$('viewport'), T = this._three; if (!T || !vp?.offsetParent || !box) return; this._halfOff(true);
     const seen = () => { const r = vp.getBoundingClientRect(); return Math.min(r.bottom, innerHeight / 2) - Math.max(r.top, 0); };
     if (seen() < 160) vp.scrollIntoView({ block: 'start' }); if (seen() < 100) return;
-    host.classList.add('half'); const go = () => this._halfFocus(idx, box, back), key = e => { if (e.key === 'Escape') this._closeSheet(); }; go();
+    host.classList.add('half'); const H = { host, idx }, go = () => this._halfFocus(H.idx, box, back), key = e => { if (e.key === 'Escape') this._closeSheet(); }; go();
     const ro = window.ResizeObserver && new ResizeObserver(go); ro?.observe(box); ro?.observe(vp); // its content came later, or the phone was turned
     if (host.id === 'sheet') window.addEventListener('keydown', key);
-    this._half = { host, off: () => { host.classList.remove('half'); ro?.disconnect(); window.removeEventListener('keydown', key); } };
+    this._half = H; H.go = go; H.off = () => { host.classList.remove('half'); ro?.disconnect(); window.removeEventListener('keydown', key); };
   }
   // `stay`: the view is left where it is (another device comes next)
   _halfOff(stay) { const H = this._half; if (!H) return; this._half = null; H.off(); if (!stay) this._three?.unfocus?.(); }
@@ -1209,6 +1210,7 @@ export class SweetHomeCard extends HTMLElement {
       case 'press': this.call(id.split('.')[0], 'press', { entity_id: id }); this._toast(tr('Pressed')); break;
       case 'devfold': this._devFold([t.dataset.k]); break; // a device's block in a room's pop-up (panels/home.js)
       case 'devfoldall': this._devFold(JSON.parse(t.dataset.keys), t.dataset.on === '1'); break;
+      case 'rdev': { const H = this._half, k = this._rdev === t.dataset.k ? null : t.dataset.k; this._rdev = k; if (H?.host.id === 'rpop') { H.idx = k ?? this._sel; H.go(); } this._rerender('drawer'); break; } // a device of the room's list: the camera goes to it; again, back to the room
       case 'dfold': { const k = t.dataset.k; (this._dOpen ||= new Set()).has(k) ? this._dOpen.delete(k) : this._dOpen.add(k); this._rerender('drawer'); break; }
       case 'hintx': this._hintDone(); break;
       case 'floorstep': { // one floor up or down, from the angle in use; from a picked room, the whole floor again
@@ -1511,12 +1513,16 @@ export class SweetHomeCard extends HTMLElement {
     if (!keepFurn) this._fsel = null;
     if (id !== this._sel) { this._naming = null; this._ordering = null; this._pendOrder = null; }
     if (id) this._hintDone();
+    const list = id && !keepFurn && this._roomList(), back = list ? this._three?.viewNow?.() : null; this._rdev = null;
+    if (list) { const sec = this._sections.find(s => s.el.id === 'drawer'), add = FURN.filter(f => f.room === id).flatMap(f => f.entities || []).filter(e => sec && !sec.deps.includes(e)); if (add.length) { sec.deps.push(...add); this._prev.delete(sec.el); } }
     this._sel = id;
     this.$('drawer').classList.toggle('open', !!id);
     if (this._solo) this._roomPop(!!id);
     this._three?.select(id); if (this._half) this._halfOff(!!id);
-    this._rerender('drawer');
+    this._rerender('drawer'); if (list) { this.$('drawer').scrollTop = 0; this._halfOpen(id, this.$('rpop'), this.$('drawer'), back); }
   }
+  // Sweet Home 3D: a room's ball opens the list of its devices (`room_popup: full`: everything in it, with its controls; also while the dashboard is edited)
+  _roomList() { return this._solo && !this._editing && this._config?.room_popup !== 'full'; }
   // a new config for this card: through the open card editor (with undo), else saved into the dashboard
   async _applyConfig(cfg) {
     const ed = window.__sweetHomeEditor;
@@ -1783,6 +1789,7 @@ export class SweetHomeTwinView extends SweetHome3DCard {
     for (const R of Object.values(S.rooms)) for (const m of [R.lamp, ...(R.cl || []).map(x => x.lamp)]) if (m) m.scale.setScalar(0); // no room ball: only the device
     for (const o of [S.goal, S.orbit]) { o.theta = L.angle; o.phi = L.down; o.radius = L.radius; o.target.set(0, L.height, L.z || 0); } S._dirty = true; S._wake?.();
   }
+  lookAt(L) { this.look = L; const S = this._three; if (!S?._framed) return; const o = S.goal; o.theta = L.angle; o.phi = L.down; o.radius = L.radius; o.target.set(0, L.height, L.z || 0); S._dirty = true; S._wake?.(); }
   stop() { const S = this._three; this._three = null; this._initN = (this._initN || 0) + 1; clearTimeout(this._rbT); this.remove(); if (S) try { S.pause(); S.renderer?.dispose(); S.ro?.disconnect(); S.io?.disconnect(); } catch (e) { /* gone */ } }
 }
 if (!customElements.get('sweet-home-twin-view')) customElements.define('sweet-home-twin-view', SweetHomeTwinView);

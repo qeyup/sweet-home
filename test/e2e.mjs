@@ -2099,6 +2099,10 @@ try {
     q('[data-rooflv]').click(); out.roof = E.roofOn === true && E.onlyRoom === null && E._fsel === 1 && !!q('[data-roof]') && E.querySelectorAll('[data-panel]').length === 1 && !!q('.sh-piece ha-form') && !q('.sh-modes') && !q('[data-room]');
     out.hit = JSON.stringify(E._pieceAt([4, 4.4], 0)) === '[1,1]' && E._pieceAt([2, 2], 0) === null;
     const n = q('[data-lvname]'); n.value = 'Tiles'; n.dispatchEvent(new Event('change')); out.name = E._H.roofs[0].own_floor === 'Tiles' && /^Tiles/.test(q('[data-rooflv]').textContent.trim());
+    { // a string of panels: each one is put on its own, once
+      (E._H.twins ||= []).push({ id: 's1', type: 'solar', name: 'S1', panels: 3, sensors: {} }); E._render(); const chips = () => [...E.querySelectorAll('[data-ptwin="s1"]')].map(b => b.dataset.pn).join(), S = () => F().filter(f => f.twin === 's1');
+      out.free = chips() === '1,2,3'; q('[data-pn="2"]').click(); E._addPiece(1, 'solar', 2, 4.4, E._placeTw, E._placePn); E._place = null; E._emit(); E._render();
+      out.one = chips() === '1,3' && S().length === 1 && S()[0].panel === 2 && E.querySelectorAll('[data-panel]').length === 2 && /S1 · Panel 2/.test([...E.querySelectorAll('[data-rpick]')].map(b => b.textContent).join()); q('[data-delp]').click(); out.off = chips() === '1,2,3' && !S().length; }
     q('[data-lv="0"]').click(); out.leaves = !E.roofOn && !!q('[data-room]');
     E.setConfig(c0); E._sel = 0; E._lvl = 0; E._mode = 'shape'; E._extraLv = []; E._render(); await wait(300); out.none = !q('[data-rooflv]');
     return Object.values(out).every(Boolean) || JSON.stringify(out);
@@ -3823,6 +3827,7 @@ try {
     out.height = Math.round($('viewport').getBoundingClientRect().height) === 420;
     out.grid = JSON.stringify(card.getGridOptions()) === '{"columns":12,"rows":8,"min_columns":4,"min_rows":4}' && card.getCardSize() >= 4;
     out.inPop = $('drawer').parentElement === $('rpop') && !$('viewport').querySelector('.drawer');
+    const plain = card._config; card._config = { ...plain, room_popup: 'full' };
     card._select('kitchen'); await new Promise(r => setTimeout(r, 50));
     out.opens = $('rpop').classList.contains('open') && shown($('drawer')) && /Kitchen/.test($('drawer').textContent);
     out.version = /Sweet Home · v\d/.test($('drawer').querySelector('.sver')?.textContent || ''); // the version, for a card that fills the window (no line under the 3D view)
@@ -3854,9 +3859,19 @@ try {
       name.click(); out.nameNo = card._sel === null; card.setConfig({ ...cfg, room_tap: 'room' }); await wait(300); R.querySelector('.lbl[data-room=kitchen]').click(); out.nameYes = card._sel === 'kitchen';
       card._select(null); card.setConfig(cfg); await wait(300); }
     card._select('bedroom'); out.again = card._sel === 'bedroom' && /Bedroom/.test($('drawer').textContent);
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); out.escape = card._sel === null && !$('rpop').classList.contains('open');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); out.escape = card._sel === null && !$('rpop').classList.contains('open'); card._config = plain;
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Sweet Home 3D: only the 3D view (420 px), a room opens as a pop-up that closes beside it or with Escape', r === true, r); }
+  { const r = await p.evaluate(async () => { // a room's ball: its devices in a list over the lower half, the camera on the room, then on the one tapped
+    const R = card.shadowRoot, $ = id => R.getElementById(id), out = {}, wait = ms => new Promise(r => setTimeout(r, ms)), T = card._three, g = () => [T.goal.theta, T.goal.phi, T.goal.radius, T.goal.target.x, T.goal.target.z].map(v => v.toFixed(3)).join();
+    const f = card._model.furniture.find(f => f.room && f.entities?.length && (f.level ?? 0) === (card._model.rooms.find(r => r.id === f.room).level ?? 0) && T.fpieces.some(P => P.f.idx === f.idx)); if (!f) return 'no piece'; const ed = card._editing; card._editing = false; card._select(null); // as on the dashboard, with no editor open await wait(50); if ((f.level ?? 0) !== card._level) { card._setLevel(f.level ?? 0); await wait(50); }
+    const was = g(); card._select(f.room); await wait(80); const rows = () => [...$('drawer').querySelectorAll('.rdev')], one = () => $('drawer').querySelector('[data-act="rdev"]');
+    out.half = $('rpop').classList.contains('half') && $('drawer').offsetHeight <= innerHeight / 2 + 1; out.only = rows().length > 0 && !$('drawer').querySelector('.dstats, .dsec + .lwrap, input[type=range]') && $('drawer').querySelectorAll('.lrow').length === 0; const room = g(); out.near = room !== was;
+    one().click(); await wait(80); const dev = g(); out.goes = dev !== room && one().getAttribute('aria-pressed') === 'true' && card._sel === f.room && !card._info; one().click(); await wait(80); const near = (a, b, k = b.split(',')) => a.split(',').every((v, i) => Math.abs(v - k[i]) < 0.3); out.roomAgain = near(g(), room) && !near(dev, room);
+    card._select(null); await wait(50); out.back = g() === was && !R.querySelector('.half');
+    card._select(f.room); await wait(80); card._selectFurn(f.idx); await wait(80); out.card = !!card._info || card._fsel === f.idx; card._closeSheet(); card._select(null); out.home = g() === was; card._editing = ed;
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('Sweet Home 3D: a room\u2019s ball lists its devices, half the window at most, and the camera goes to the one tapped', r === true, r); }
   { const r = await p.evaluate(async () => { // the energy strip over the 3D view
     const cfg = card._config, h = card._hass._raw || card._hass, el = () => card.shadowRoot.getElementById('eflow'), wait = ms => new Promise(r => setTimeout(r, ms)), out = { off: el().hidden };
     const st = (id, v) => ({ entity_id: id, state: String(v), attributes: { unit_of_measurement: 'W', device_class: 'power' }, last_changed: '', last_updated: '' }), put = (s, g) => { card.hass = { ...h, states: { ...h.states, 'sensor.zz_sun': st('sensor.zz_sun', s), 'sensor.zz_net': st('sensor.zz_net', g) } }; };

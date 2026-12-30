@@ -3,8 +3,10 @@
 import { t as tr, uiLang } from '../i18n.js';
 import { peopleIn } from '../people.js';
 import { carSensor } from '../model.js';
+import { twinSensors } from '../twins.js';
 import { VERSION, E, MODEL, ROOMS, ROOM, DOOR_INFO, FURN, tc, ago, agoShort, esc, ic, BAD, FAHR, tempRGB, rgb, skl, pretty, TOGGLE_DOMAINS, BIN_LABEL, DC_ICON, NAMED_DOMAINS, SMART, nameIcon, plugCharger, plugIcon, domIcon, furnName, furnIcon, fmtW, wxName, WEATHER_ICON, HVAC_ICON, HVAC_COLOR, ALARM, alarmInfo, bidi, lightCss } from '../core.js';
 
+const idOfE = e => (typeof e === 'string' ? e : e?.entity || e?.id);
 export class HomePanels {
   // Weather sheet: replaces HA's weather more-info (still on long press). Daily + hourly forecasts
   // come live from weather/subscribe_forecast while the sheet is open.
@@ -332,6 +334,7 @@ export class HomePanels {
     const byDev = grouped ? this._devBlocks(r, { rich: new Map([...lights, ...(ac ? [[r.climate, ac]] : []), ...aps.filter(p => !(r.areaIds || []).some(id => id !== p[0] && dev.of(id) && dev.of(id) === dev.of(p[0])))]),
       ids: [...(r.areaIds || []), ...shown, ...pieces.flatMap(f => f.entities), ...(r.entities || []).map(e => e.id), ...apList.flatMap(a => [a.main, ...(a.ids || [])])].filter(id => id && id !== r.temp && id !== r.hum && !reads.some(x => x[1] === id) || (r.areaIds || []).includes(id)),
       opt: id => { const f = pieces.find(f => f.type === 'car' && carSensor(f) === id), e = (r.entities || []).find(e => e.id === id); return { ...(e?.icon ? { icon: e.icon } : {}), ...(f ? carVal(f, id) : {}) }; }, dev }) : '';
+    if (!focus && this._roomList()) return this._rList(r, { t, h, reads, pieces, dev: grouped ? dev : this._devNames(r), carVal, aps: new Map(apList.map(a => [a.f?.idx, a])), all: [...(r.areaIds || []), ...shown, ...(r.entities || []).map(e => e.id), ...apList.filter(a => !a.f).flatMap(a => [a.main, ...(a.ids || [])])] });
     const empty = !byDev && !lights.length && !motion.length && !ac && !extra.length && !devs.length && t == null && !entry.length && !plugs.length && !reads.length && !pieces.length && !other.length && !sensors.length && !aps.length;
     return `<div class="dh">${ic(r.icon)}<h3>${esc(r.name)}</h3>${this._hass?.user?.is_admin && this._editing && !grouped ? `<button class="ibtn edit-only ${ordering ? 'on' : ''}" data-act="reorder" title="${tr(ordering ? 'Save the order' : 'Reorder')}" aria-label="${tr(ordering ? 'Save the order' : 'Reorder')}">${ic(ordering ? 'mdi:check' : 'mdi:swap-vertical')}</button>` : ''}${this._hass?.user?.is_admin && this._editing && !ordering && this._roomRnIds(r).length ? `<button class="ibtn edit-only" data-act="names" title="${tr('Rename devices')}" aria-label="${tr('Rename devices')}">${ic('mdi:pencil-outline')}</button>` : ''}<button class="ibtn" data-act="close">${ic('mdi:close')}</button></div>
       ${ordering ? `<div class="ordhint">${ic("mdi:information-outline")}<span>${tr('Drag rows by their grip or use the arrows, then tap ✓ to save the order.')}</span></div>` : ''}
@@ -352,6 +355,33 @@ export class HomePanels {
       ${sec('Other', 'o', other)}`}
       ${empty && !ordering ? `<div class="empty">${ic('mdi:information-outline')} ${tr('This room has no devices yet. Add them in the card editor: Rooms → Sensors and Digital twins.')}</div>` : ''}
       ${this._solo && !ordering ? `<div class="sver">Sweet Home · v${VERSION}</div>` : ''}`;
+  }
+
+  // a room's devices and nothing else, a row each: its name and how it is. Those on the plan first (a tap takes the camera to them),
+  // then the ones that are in the room but not on the plan (a tap opens them in Home Assistant).
+  _rList(r, { t, h, reads, dev, carVal, aps, all }) {
+    const cell = html => /<b(?:\s[^>]*)?>((?:(?!<\/b>).)*)<\/b>(?!.*<\/b>)/s.exec(html)?.[1].replace(/<[^>]*>/g, '') || '', isOn = html => /^<\w+ class="[^"]*\bon\b/.test(html.trim()), on = new Map();
+    const placed = FURN.filter(f => f.room === r.id && (f.level ?? 0) === (r.level ?? 0) && (f.entities?.length || f.twin != null)); // what is on the roof over it is seen on the roof
+    for (const f of placed) { const k = f.twin != null ? 't' + f.twin : `${f.type}|${[...f.entities].sort().join()}`; if (on.has(k)) on.get(k).ix.push(f.idx); else on.set(k, { f, ix: [f.idx] }); }
+    const say = f => {
+      const id = f.entities[0]; if (!id) return ['', false]; if (aps.has(f.idx)) { const x = this._apRow(aps.get(f.idx)); return [cell(x), isOn(x)]; }
+      if (f.on_state != null) { const v = f.entities.map(e => this.v(e)).filter(v => v != null && !BAD.includes(v)), lit = v.includes(f.on_state === true ? 'on' : f.on_state === false ? 'off' : String(f.on_state)); return [v.length ? tr(lit ? 'On' : 'Off') : tr('Unavailable'), lit]; }
+      const x = this._entRow(id, carVal(f, id)); return [cell(x), isOn(x) || (id.startsWith('climate.') && this.climOn(id))];
+    };
+    const row = ({ f, ix }) => { const [v, lit] = say(f), k = ix.join(), nm = f.name || (f.entities[0] && this.s(f.entities[0])?.attributes.friendly_name) || furnName(f); return [nm, `<button class="mrow rdev${lit ? ' on' : ''}${this._rdev === k ? ' cur' : ''}" data-act="rdev" data-k="${k}" aria-pressed="${this._rdev === k}">${ic(furnIcon(f))}<span>${esc(nm)}</span><b>${v}</b>${ic('mdi:crosshairs-gps', 'rgo')}</button>`]; };
+    const byName = (a, b) => a[0].localeCompare(b[0], uiLang()), A = [...on.values()].map(row).sort(byName);
+    // the rest: one row for each device, or for what has none. The room's readings are in the title; a device with nothing but them is not repeated
+    const told = new Set([r.temp, r.hum, ...reads.map(x => x[1])].filter(Boolean)), used = new Set(placed.flatMap(f => [...f.entities, ...(f.plug ? [idOfE(f.plug)] : [])])), W = this._config?.house?.twins;
+    for (const w of Array.isArray(W) ? W : []) if (placed.some(f => f.twin === w?.id)) for (const id of twinSensors(w)) used.add(id);
+    const D = new Set([...used].map(dev.of).filter(Boolean)), sensor = id => /^(binary_)?sensor\./.test(id), G = new Map();
+    for (const id of new Set(all)) if (this.s(id) && !used.has(id) && !told.has(id) && !D.has(dev.of(id))) { const k = dev.of(id) || id; (G.get(k) || G.set(k, []).get(k)).push(id); }
+    const C = ['light', 'climate', 'switch', 'media_player', 'cover', 'fan', 'lock', 'vacuum', 'camera'], rank = id => (C.indexOf(id.split('.')[0]) + 1 || (sensor(id) ? 30 : 20));
+    const B = [...G].filter(([k, l]) => !(l.every(sensor) && [...told].some(id => dev.of(id) === k))).map(([k, l]) => { const id = l.sort((a, b) => rank(a) - rank(b))[0], x = this._entRow(id), nm = (dev.of(id) && dev.name(k)) || r.names?.[id] || r.lightNames?.[id] || this.s(id).attributes.friendly_name || id, st = this.s(id);
+      return [nm, `<button class="mrow rdev${isOn(x) ? ' on' : ''}" data-act="more" data-id="${id}">${ic(st.attributes.icon || domIcon(id.split('.')[0], st.state, st.attributes))}<span>${esc(nm)}</span><b>${cell(x)}</b>${ic('mdi:chevron-right', 'rgo')}</button>`]; }).sort(byName);
+    const says = [t != null ? `${t.toFixed(1)}°` : '', h != null ? `${Math.round(h)}%` : '', ...reads.map(([k, id]) => (k === 'temperature' ? (this.n(id) == null ? '' : this.n(id).toFixed(1) + '°') : k === 'humidity' ? (this.n(id) == null ? '' : Math.round(this.n(id)) + '%') : this.f(id, k === 'illuminance' || k === 'co2' ? 0 : 1)))].filter(Boolean).join(' · ');
+    return `<div class="dh">${ic(r.icon)}<h3>${esc(r.name)}${says ? `<small class="rsay">${says}</small>` : ''}</h3><button class="ibtn" data-act="close" aria-label="${tr('Close')}">${ic('mdi:close')}</button></div>
+      ${A.map(x => x[1]).join('')}${B.length ? `${A.length ? `<div class="dsec">${tr('Not on the plan yet')}</div>` : ''}${B.map(x => x[1]).join('')}` : ''}
+      ${A.length || B.length ? '' : `<div class="empty">${ic('mdi:information-outline')} ${tr('This room has no devices yet. Add them in the card editor: Rooms → Sensors and Digital twins.')}</div>`}`;
   }
 
   // the devices of a room (`area_devices`): an entity's device, its name, and the entity's own name without the device's

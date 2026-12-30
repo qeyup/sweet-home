@@ -1914,4 +1914,6 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .sheet-bg.half .sheet{pointer-events:auto;max-height:50vh;max-height:50dvh;border-radius:22px 22px 0 0;box-shadow:0 -14px 50px -14px rgba(0,0,0,.8)}
 .sheet-bg.half .sh-h{position:sticky;top:-16px;z-index:3;margin:-16px -16px 6px;padding:14px 16px 8px;background:var(--sheet)}
 .sheet-bg.half sweet-home-twin-card{--hd-pos:sticky;--hd-in:-16px;--hd-top:-16px;--hd-pad:14px 16px 8px}
+.rpop .rdev{color:var(--tx);font-family:inherit}.rdev .rgo{color:var(--mu);--mdc-icon-size:18px}.rdev.cur{border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}.rdev.cur .rgo{color:var(--teal)}
+.rsay{display:block;font-size:12.5px;font-weight:500;color:var(--mu);margin-top:2px}
 `;

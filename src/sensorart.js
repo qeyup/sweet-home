@@ -91,14 +91,41 @@ function figure(T, kind) {
 
 // a camera on its wall, looking to +z (`turn`: its head turned from there), or hung from a ceiling at `y` (`mount: ceiling`); `reach`: how far it sees, `fov`: how wide, in degrees. The floor in front of it glows while it sees motion
 export function buildCamera(T, f, y, reach, turn = 0) {
-  const g = new T.Group(), head = new T.Group(), white = new T.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 }), black = new T.MeshStandardMaterial({ color: DARK, roughness: 0.15, metalness: 0.3 });
-  const led = new T.MeshStandardMaterial({ color: 0x1f2937, emissive: 0xef4444, emissiveIntensity: 0.1 }), meshes = [];
-  const add = (geo, mat, x, yy, z, rx = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, yy, z); m.rotation.x = rx; m.castShadow = true; (at || g).add(m); meshes.push(m); return m; }; const rig = new T.Group(), body = new T.Group(), hung = f.mount === 'ceiling'; let at = rig; head.rotation.y = body.rotation.y = turn; rig.add(body); g.add(head, rig); // `rig`: the camera itself; `head`: what it sees, on the floor
-  if (hung) { rig.userData.ceil = y; add(new T.CylinderGeometry(0.075, 0.075, 0.03, 20), white, 0, y - 0.015, 0); add(new T.CylinderGeometry(0.022, 0.022, 0.14, 10), white, 0, y - 0.09, 0); y -= 0.17; body.position.set(-0.16 * Math.sin(turn), 0, -0.16 * Math.cos(turn)); }
-  else { add(new T.BoxGeometry(0.13, 0.13, 0.03), white, 0, y, 0.015); add(new T.CylinderGeometry(0.022, 0.022, 0.12, 10), white, 0, y, 0.07, Math.PI / 2); }
-  at = body;
-  const tilt = 1.32; add(new T.CylinderGeometry(0.075, 0.075, 0.24, 22), white, 0, y - 0.02, 0.2, tilt); add(new T.CylinderGeometry(0.062, 0.062, 0.02, 22), black, 0, y - 0.053, 0.322, tilt);
-  add(new T.SphereGeometry(0.02, 10, 8), led, 0.045, y + 0.02, 0.31);
+  const M = (color, roughness = 0.4, metalness = 0, o = {}) => new T.MeshStandardMaterial({ color, roughness, metalness, ...o });
+  const white = M(0xf4f6f8, 0.36, 0.04), shade = M(0xe3e8ee, 0.42, 0.04, { side: T.DoubleSide }), rubber = M(0x20262e, 0.75), glass = M(0x07090d, 0.1, 0.35), metal = M(0x6b7684, 0.28, 0.85), lens = M(0x14294d, 0.05, 0.6, { emissive: 0x2b5ea8, emissiveIntensity: 0.22 }), ir = M(0x3b1420, 0.25, 0.2), glint = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 });
+  const led = M(0x1f2937, 0.4, 0, { emissive: 0xff1414, emissiveIntensity: 0.1 }), meshes = [], P = Math.PI, hung = f.mount === 'ceiling';
+  // `rig`: the camera itself, on its base; `body`: what turns on the joint; `tube`: the housing, along z and tilted down; `head`: what it sees, on the floor
+  const g = new T.Group(), head = new T.Group(), rig = new T.Group(), base = new T.Group(), body = new T.Group(), tube = new T.Group(); rig.add(base, body); body.add(tube); g.add(head, rig); head.rotation.y = body.rotation.y = turn;
+  const add = (to, geo, mat, x, yy, z, rx = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, yy, z); m.rotation.x = rx; m.castShadow = true; to.add(m); meshes.push(m); return m; };
+  const spun = (pts, n = 40) => { const q = new T.LatheGeometry(pts.map(([r, z]) => new T.Vector2(r, z)), n); q.rotateX(P / 2); return q; }; // a turned part, its axis along z
+  // the base: a round plate with a bevel and its screws, a neck and the ball of the joint. Built out from a wall; from a ceiling, down
+  const out = hung ? 0.12 : 0.1; if (hung) { rig.userData.ceil = y; base.rotation.x = P / 2; } base.position.y = y;
+  add(base, spun([[0.062, 0], [0.062, 0.012], [0.056, 0.02], [0.03, 0.024], [0.024, 0.03], [0.019, out - 0.012]]), white, 0, 0, 0);
+  for (const a of [0, 1, 2]) add(base, new T.CylinderGeometry(0.006, 0.006, 0.004, 12), metal, Math.sin(a * P * 2 / 3) * 0.046, Math.cos(a * P * 2 / 3) * 0.046, 0.022, P / 2);
+  add(base, new T.SphereGeometry(0.027, 24, 16), rubber, 0, 0, out);
+  if (hung) body.position.set(0, y - out, 0); else body.position.set(0, y, out);
+  // the housing: a shell with rounded edges, its seams, the foot on the joint and the hood over it
+  const R = 0.064, L = 0.27, up = hung ? -0.1 : 0.092, z0 = hung ? -0.14 : -0.03; tube.rotation.x = 0.25; tube.position.set(0, 0, 0);
+  const axis = new T.Group(); axis.position.set(0, up, z0); tube.add(axis);
+  add(tube, new T.CylinderGeometry(0.019, 0.024, Math.abs(up) - R + 0.014, 20), white, 0, Math.sign(up) * (Math.abs(up) - R + 0.004) / 2, 0, hung ? P : 0);
+  add(axis, spun([[0.0005, 0], [0.036, 0.001], [0.052, 0.006], [0.061, 0.017], [R, 0.034], [R, L - 0.01], [R - 0.003, L - 0.002], [R - 0.008, L], [R - 0.01, L - 0.004], [R - 0.01, L - 0.016]]), white, 0, 0, 0);
+  for (const z of [0.052, L - 0.034]) add(axis, new T.TorusGeometry(R, 0.0014, 8, 48), rubber, 0, 0, z);
+  const wide = 1.72, hood = new T.CylinderGeometry(R + 0.0075, R + 0.0075, L + 0.012, 40, 1, true, P - wide, wide * 2); hood.rotateX(P / 2); add(axis, hood, shade, 0, 0, L / 2 + 0.03);
+  for (const z of [0.024, L + 0.036]) add(axis, new T.TorusGeometry(R + 0.0075, 0.0026, 8, 40, wide * 2), white, 0, 0, z).rotation.z = P / 2 - wide;
+  add(axis, new T.BoxGeometry(0.026, 0.009, L * 0.6), white, 0, R + 0.0035, L / 2);
+  // its face: dark glass set back, the lens in its rings, the night lights around it, and a ring and a dot that light up red on motion
+  const face = L - 0.012, disc = (r, mat, z, n = 40) => add(axis, new T.CircleGeometry(r, n), mat, 0, 0, z); disc(R - 0.0095, glass, face);
+  add(axis, spun([[0.031, 0], [0.031, 0.007], [0.027, 0.01], [0.023, 0.005], [0.021, 0.001]]), metal, 0, 0, face);
+  add(axis, new T.TorusGeometry(0.0345, 0.0032, 10, 48), led, 0, 0, face + 0.002);
+  disc(0.0215, glass, face + 0.0012); add(axis, new T.SphereGeometry(0.0165, 28, 16), lens, 0, 0, face + 0.001).scale.z = 0.5;
+  add(axis, new T.CircleGeometry(0.0038, 14), glint, -0.006, 0.007, face + 0.0092);
+  for (let i = 0; i < 10; i++) { const a = (i + 0.5) * P / 5; add(axis, new T.SphereGeometry(0.0046, 12, 8), ir, Math.sin(a) * 0.0458, Math.cos(a) * 0.0458, face + 0.0005).scale.z = 0.6; }
+  add(axis, new T.SphereGeometry(0.0042, 12, 8), led, 0, -0.0458, face + 0.001);
+  // the cable: out of the back through its gland, in a loop to the base
+  add(axis, new T.CylinderGeometry(0.0125, 0.0145, 0.022, 16), rubber, 0, -0.018, -0.009, P / 2);
+  const c = Math.cos(0.25), sn = Math.sin(0.25), back = z => new T.Vector3(0, (up - 0.018) * c - (z0 + z) * sn, (up - 0.018) * sn + (z0 + z) * c), end = hung ? [0.03, out - 0.004, 0] : [0.03, -0.03, 0.016 - out], ct = Math.cos(turn), st = Math.sin(turn);
+  const e = new T.Vector3(end[0] * ct - end[2] * st, end[1], end[0] * st + end[2] * ct), s0 = back(-0.016), s1 = back(-0.034), m = s1.clone().lerp(e, 0.55); m.x += 0.022; m.y += hung ? 0 : -0.016; if (!hung) s1.z = Math.max(s1.z, 0.022 - out);
+  add(body, new T.TubeGeometry(new T.CatmullRomCurve3([s0, s1, m, e]), 28, 0.0058, 10), rubber, 0, 0, 0);
   const half = isNum(f.fov) ? Math.min(170, Math.max(10, Number(f.fov))) * Math.PI / 360 : 0.62, near = Math.min(reach, 3.6), beam = new T.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide });
   const fan = new T.Mesh(new T.CircleGeometry(reach, 40, -Math.PI / 2 - half, half * 2), beam); fan.rotation.x = -Math.PI / 2; fan.position.set(0, 0.03, 0.15); fan.visible = false; head.add(fan);
   const figs = {}; for (const [k, x, z] of [['person', 0, 0.62], ['dog', 0.62, 0.7], ['cat', -0.6, 0.66]]) { const F = figs[k] = figure(T, k); F.x = x; F.g.position.set(x, 0, z * near); F.g.rotation.y = k === 'person' ? Math.PI : k === 'dog' ? -2.2 : 2.2; head.add(F.g); }

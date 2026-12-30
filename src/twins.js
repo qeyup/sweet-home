@@ -5,6 +5,7 @@
  * Pure (no DOM), unit-tested in test/model.test.mjs.
  */
 import { cameraRoles } from './sensorart.js';
+import { panelsOf } from './netart.js';
 
 const arr = v => (v == null || v === '' ? [] : [].concat(v));
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -48,7 +49,7 @@ export const TWIN_KINDS = {
   nightstand: { roles: [{ k: 'light', label: 'Light (its lamp glows)', d: ['light', 'switch'] }, { k: 'plug', label: 'Phone charger plug (the phone shows while it charges)', d: ['switch', 'input_boolean'], own: true, to: 'plug' }, { k: 'power', label: 'Charger power sensor (found from the plug when empty)', d: ['sensor'], own: true, to: 'power' }] },
   sink: { roles: [S('Mirror light', ['light', 'switch'])] }, shower: { roles: [S('Water heater, switch or humidity sensor', ['switch', 'water_heater', 'binary_sensor', 'sensor', 'input_boolean'])] }, towel: { roles: [S('Switch', ONOFF)] },
   irrigation: { roles: [{ k: 'zones', label: 'Valves or switches, one per zone', d: ['valve', ...ONOFF], many: true }] }, sprinkler: { roles: [S('Valve or switch', ['valve', 'switch', 'input_boolean'])] },
-  solar: { roles: [POWER] }, inverter: { roles: [POWER, S('Status', ['sensor', 'binary_sensor', 'switch', 'select'], { fit: (id, a) => !a.unit_of_measurement && !/energ|daily|diari|yield/.test(id) })] }, meter: { roles: [{ ...POWER, label: 'Grid power sensor (W)' }], opts: [['export_positive', 'Positive means exporting (off: importing)', 'bool']] },
+  solar: { label: 'String of solar panels', roles: [POWER], opts: [['panels', 'Number of panels', 'count']] }, inverter: { roles: [POWER, S('Status', ['sensor', 'binary_sensor', 'switch', 'select'], { fit: (id, a) => !a.unit_of_measurement && !/energ|daily|diari|yield/.test(id) })] }, meter: { roles: [{ ...POWER, label: 'Grid power sensor (W)' }], opts: [['export_positive', 'Positive means exporting (off: importing)', 'bool']] },
   car: { roles: [S('Parked or not', ['binary_sensor', 'device_tracker', 'person', 'sensor', 'input_boolean'], { to: 'parked' }), { ...part('plug', 'Plugged in', 'plug'), own: false }, { ...part('charging', 'Charging', 'charging'), own: false }, { k: 'lock', label: 'Lock', d: ['lock'] }, { k: 'climate', label: 'Climate', d: ['climate'] },
     ...[['front_left', 'Front left'], ['front_right', 'Front right'], ['rear_left', 'Rear left'], ['rear_right', 'Rear right']].flatMap(([k, n]) => [{ ...part('door_' + k, n + ' door', 'doors.' + k), fold: true }, { ...part('window_' + k, n + ' window', 'windows.' + k), fold: true }]), ...[['boot', 'Boot'], ['bonnet', 'Bonnet'], ['sunroof', 'Sunroof']].map(([k, n]) => ({ ...part(k, n, k), fold: true }))], opts: [['parked_state', 'State that means parked (empty: on, home, parked…)', 'text']] },
   marker: { label: 'Other device', roles: [S('State (says if it is on)', [...ONOFF, 'light', 'fan', 'lock', 'cover', 'climate', 'media_player', 'sensor']), { k: 'switch', label: 'Switch (turns it on and off)', d: ['switch', 'light', 'input_boolean', 'fan'] }] },
@@ -61,7 +62,7 @@ export const rolesOfTwin = type => [...(kindOfTwin(type).roles || ANY.roles), MO
 // the types offered when a twin is added, most used first
 export const TWIN_TYPES = Object.keys(TWIN_KINDS).filter(k => k !== 'group');
 const BOILER = { icon: 'mdi:water-boiler', parts: [{ type: 'box', x: 0, z: 0, w: 0.5, d: 0.38, y: 1.02, h: 0.72, color: '#f8fafc', roughness: 0.35 }, { type: 'box', x: 0, z: 0.195, w: 0.26, d: 0.012, y: 1.09, h: 0.09, color: '#0f172a', emissive: '#ff9a3d', emissive_intensity: 1.6 }, ...[-0.15, -0.05, 0.05, 0.15].map(x => ({ type: 'cylinder', x, z: -0.06, radius: 0.014, y: 0.9, h: 0.13, color: '#b87333', metalness: 0.6, roughness: 0.35 })), { type: 'cylinder', x: 0, z: 0, radius: 0.055, y: 1.74, h: 0.16, color: '#e5e7eb' }] };
-export const newTwin = (kind, twins) => { const type = TWIN_KINDS[kind]?.type || kind; return { id: freeId(kind, twins), type, ...(kind === 'boiler' ? { on_state: 'on', look: JSON.parse(JSON.stringify(BOILER)) } : {}), sensors: {} }; };
+export const newTwin = (kind, twins) => { const type = TWIN_KINDS[kind]?.type || kind; return { id: freeId(kind, twins), type, ...(kind === 'boiler' ? { on_state: 'on', look: JSON.parse(JSON.stringify(BOILER)) } : {}), ...(type === 'solar' ? { panels: 4 } : {}), sensors: {} }; };
 
 const OPTS = ['stream', 'charging_w', 'export_positive', 'parked_state', 'on_state'];
 const setAt = (o, path, v) => { const [a, b] = path.split('.'); if (b) (o[a] ||= {})[b] = v; else o[a] = v; };
@@ -191,19 +192,52 @@ export function twinFrom(f, at = () => ({})) {
   const t = { type, ...(f.name ? { name: f.name } : {}) }; for (const k of OPTS) if (f[k] !== undefined) t[k] = f[k];
   return { ...t, sensors };
 }
-// every linked piece of a config as a twin placed there; the same links (heating of several rooms with one thermostat) are one
-// twin placed several times. Returns the same config when there is nothing to turn, and how many there were.
-export function linkTwins(cfg, at) {
-  const H = cfg?.house; if (!isObj(H)) return { config: cfg, n: 0 };
-  const twins = [...twinsOf(cfg)], key = t => { const { id, look, ...k } = t; return JSON.stringify([k.type, k.name || '', k.sensors, OPTS.map(o => k[o])]); }; let n = 0;
-  const L = list => (Array.isArray(list) ? list.map(f => {
-    const t = isObj(f) && f.twin == null ? twinFrom(f, at) : null; if (!t) return f;
-    let same = twins.find(x => key(x) === key(t)); if (!same) twins.push(same = { id: freeId(t.name || (Object.values(t.sensors).flat()[0] || t.type).split('.').pop(), twins), ...t });
-    n++; const o = {}, gone = linkKeys(t.type); for (const [k, v] of Object.entries(f)) if (!gone.includes(k) && k !== 'name') o[k] = v; // in the same order, with the twin after its type
-    const { type, ...rest } = o; return { ...(type !== undefined ? { type } : {}), twin: same.id, ...rest };
-  }) : list);
-  const house = { ...H, ...(H.furniture ? { furniture: L(H.furniture) } : {}), ...(Array.isArray(H.rooms) ? { rooms: H.rooms.map(r => (Array.isArray(r?.furniture) ? { ...r, furniture: L(r.furniture) } : r)) } : {}) };
-  return n ? { config: { ...cfg, house: { ...house, twins } }, n } : { config: cfg, n: 0 };
+// solar panels: a twin is a string of `panels` of them, each one a piece of its own on the plan (`panel`: its number in the
+// string). A piece that holds several (`panels: [[x, z], …]`), as it was, comes apart
+const arrayOf = f => f?.type === 'solar' && f.panel == null && Array.isArray(f.panels) && panelsOf(f).length > 0;
+const r3 = v => Math.round(v * 1000) / 1000;
+const apart = f => panelsOf(f).map((q, i) => ({ type: 'solar', twin: f.twin, panel: i + 1, x: r3((Number(f.x) || 0) + q.x), z: r3((Number(f.z) || 0) + q.z), panels: [q.lying ? [0, 0, 'h'] : [0, 0]], ...(f.panel_size ? { panel_size: f.panel_size } : {}), ...(f.y != null ? { y: f.y } : {}), ...(f.facing ? { facing: f.facing } : {}), ...(f.tilt != null ? { tilt: f.tilt } : {}) }));
+// the numbers of a string that are not on the plan (`placed`: its pieces); null: not a string of panels one by one
+export function panelsLeft(w, placed) {
+  const n = w?.type === 'solar' ? Math.round(Number(w.panels)) || 0 : 0; if (n < 1 || placed.some(f => f.panel == null)) return null;
+  const has = new Set(placed.map(f => Number(f.panel))); return Array.from({ length: n }, (_, i) => i + 1).filter(k => !has.has(k));
+}
+
+// every linked piece of a config as a twin of its own, placed there. A twin is in one place only: one that was put in several
+// (heating of several rooms with one thermostat) becomes one for each, with the same sensors, called after its room.
+// `called(type, room, index)`: what a piece is and the room it is in, in words. Returns the same config when there is nothing
+// to do; `n`: linked pieces that became twins, `split`: places that got a twin of their own
+export function linkTwins(cfg, at, called = (type, r) => [type, r?.name || '']) {
+  const H = cfg?.house; if (!isObj(H)) return { config: cfg, n: 0, split: 0 };
+  let twins = [...twinsOf(cfg)], n = 0, split = 0; const lists = [...arr(H.rooms).map((r, i) => [r?.furniture, r, i]), [H.furniture, null, -1]].filter(x => Array.isArray(x[0]));
+  const key = t => { const { id, look, ...k } = t; return JSON.stringify([k.type, k.name || '', k.sensors, OPTS.map(o => k[o])]); };
+  // the pieces that share a twin, or the same links
+  const own = new Map(), same = new Map(), join = (k, f, r, i, t) => { const g = same.get(k) || same.set(k, []).get(k); g.push(f); own.set(f, { g, t, r, i }); };
+  for (const [L, r, i] of lists) for (const f of L) {
+    if (!isObj(f)) continue;
+    if (f.twin != null) { const t = twins.find(x => String(x.id) === String(f.twin)); if (t && f.panel == null) join('id:' + t.id, f, r, i, null); } else { const t = twinFrom(f, at); if (t) join(key(t), f, r, i, t); }
+  }
+  if (![...own].some(([f, o]) => o.t || o.g.length > 1 || arrayOf(f))) return { config: cfg, n: 0, split: 0 };
+  const used = new Set(twins.map(t => t.name).filter(Boolean)), named = (base, r, i) => {
+    const [what, room] = called(base.type, r, i), b = base.name || what, x = room && !` ${b} `.toLowerCase().includes(` ${room} `.toLowerCase()) ? `${b} ${room}` : b; let q = x; for (let k = 2; used.has(q); k++) q = `${x} ${k}`; used.add(q); return q;
+  };
+  const turn = f => {
+    const o = own.get(f); if (!o) return f; const { g, t, r, i } = o;
+    if (!t) { // on the plan already
+      if (g.length < 2) return f; const w = twins.find(x => String(x.id) === String(f.twin)), first = g[0] === f;
+      if (first) { g.base = w; const x = { ...w, name: named(w, r, i) }; twins = twins.map(q => (q === w ? x : q)); return f; }
+      split++; const { id, ...rest } = JSON.parse(JSON.stringify(g.base)), name = named(rest, r, i), x = { id: freeId(name, twins), ...rest, name }; twins.push(x); return { ...f, twin: x.id };
+    }
+    n++; const name = g.length > 1 ? named(t, r, i) : t.name, x = { id: freeId(name || (Object.values(t.sensors).flat()[0] || t.type).split('.').pop(), twins), ...t, ...(name ? { name } : {}) }; twins.push(x);
+    const q = {}, gone = linkKeys(t.type); for (const [k, v] of Object.entries(f)) if (!gone.includes(k) && k !== 'name') q[k] = v; // in the same order, with the twin after its type
+    const { type, ...rest } = q; return { ...(type !== undefined ? { type } : {}), twin: x.id, ...rest };
+  };
+  const each = f => { // a string: its panels one by one
+    const q = turn(f); if (!arrayOf(q) || q.twin == null) return [q]; if (own.get(f)?.t == null) n++;
+    const L = apart(q); twins = twins.map(w => (String(w.id) === String(q.twin) ? { ...w, panels: Math.max(L.length, Number(w.panels) || 0) } : w)); return L;
+  };
+  const rooms = Array.isArray(H.rooms) ? H.rooms.map(r => (Array.isArray(r?.furniture) ? { ...r, furniture: r.furniture.flatMap(each) } : r)) : null, loose = Array.isArray(H.furniture) ? H.furniture.flatMap(each) : null;
+  return { config: { ...cfg, house: { ...H, ...(loose ? { furniture: loose } : {}), ...(rooms ? { rooms } : {}), twins } }, n, split };
 }
 
 /* ---------- trying a twin out ---------- */
@@ -284,11 +318,16 @@ function partsToFront(parts) {
 // the little house a twin is tried in: a floor with the piece on it, facing the viewer, and no walls. `look`: a piece placed
 // with this twin (its size, colors, type), or a new one's settings. `fronted`: turned sideways, its width and depth swap
 export function tryHouse(t, look = {}, fronted = false) {
+  const f0 = look || {};
   const type = t.type, num = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v)), out = ['car', 'solar', 'sprinkler', 'tree', 'pool'].includes(type);
-  const [W, D] = { car: [6.4, 6], solar: [3.6, 3], floorheat: [3, 2.6], camera: [3, 3.4], sprinkler: [5, 5], vacuum: [2.2, 2] }[type] || [2.6, 2.2];
+  // a string of panels: as many as it has, in one to three rows
+  const N = type === 'solar' ? Math.min(60, Math.max(0, Math.round(num(t.panels, 0)))) : 0, rows = N <= 4 ? 1 : N <= 12 ? 2 : 3, cols = Math.ceil(N / rows), [pw, ph] = Array.isArray(f0.panel_size) ? f0.panel_size : [1, 1.7];
+  const [W, D] = { car: [6.4, 6], solar: N ? [cols * (pw + 0.05) + 1, rows * ph * 0.87 + 1.2] : [3.6, 3], floorheat: [3, 2.6], camera: [3, 3.4], sprinkler: [5, 5], vacuum: [2.2, 2] }[type] || [2.6, 2.2];
   const f = { ...look, type, twin: 'try' }, span = f._span ? 2 * f._span[0] : f.from && f.to ? Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]) : null, turned = ['e', 'w'].includes(f.facing);
-  for (const k of ['from', 'to', '_span', 'x', 'z', 'x0', 'x1', 'z0', 'z1', 'level', 'room', 'wallbox', 'bay', 'panels', 'pipes', 'name', 'badge']) delete f[k];
-  if (fronted && turned) [f.w, f.d] = [f.d, f.w]; for (const k of ['w', 'd']) if (f[k] === undefined) delete f[k]; if (f.facing !== undefined) f.facing = 's'; if (type === 'group' && Array.isArray(f.parts)) f.parts = partsToFront(f.parts);
+  for (const k of ['from', 'to', '_span', 'x', 'z', 'x0', 'x1', 'z0', 'z1', 'level', 'room', 'wallbox', 'bay', 'panels', 'panel', 'pipes', 'name', 'badge']) delete f[k];
+  if (fronted && turned) [f.w, f.d] = [f.d, f.w]; for (const k of ['w', 'd']) if (f[k] === undefined) delete f[k]; if (f.facing !== undefined) f.facing = 's'; if (type === 'camera') { delete f.aim; f.y ??= 1.25; }
+  if (N) { delete f.w; delete f.d; delete f.y; delete f.tilt; f.facing = 's'; f.panels = Array.from({ length: N }, (_, i) => { const row = Math.floor(i / cols), n = Math.min(cols, N - row * cols); return [r3((i % cols - (n - 1) / 2) * (pw + 0.05)), r3((row - (rows - 1) / 2) * (ph + 0.05))]; }); }
+  if (type === 'group' && Array.isArray(f.parts)) f.parts = partsToFront(f.parts);
   const house = { rooms: [{ id: 'try', name: ' ', rects: [[0, 0, W, D]], label: false, outdoor: out, floor: out ? (type === 'car' ? 'asphalt' : 'grass') : 'wood', walls: false, stairs: false, furniture: [f] }], walls: [], twins: [t] };
   if (type === 'blinds' || type === 'curtain') { const s = Math.min(2.2, span || 1.4); f.from = [W / 2 - s / 2, D / 2]; f.to = [W / 2 + s / 2, D / 2]; } else {
     f.x = W / 2; f.z = D / 2;

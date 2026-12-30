@@ -13,7 +13,7 @@ import { pieceHides, wallHides, wallMeets, wallOutline, wallSolid } from './wall
 import { buildDoor } from './doorart.js';
 import { drawSurface, hexColor } from './surfaces.js';
 import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
-import { NET_SIZE, buildPc, buildRouter, buildIrrigation, buildInverter, buildMeter, buildSolar, onRoof, panelsOnRoof } from './netart.js';
+import { NET_SIZE, buildPc, buildRouter, buildIrrigation, buildInverter, buildMeter, buildSolar, onRoof, panelsOnRoof, panelsFlat } from './netart.js';
 import { turnOf, tvSource, buildCamera, buildThermo, buildCarLive, buildCable, syncSensor, sensorSig, tendSensor, follow } from './sensorart.js';
 import { buildGables, buildRoof, roofEdge, tendRoof } from './roofart.js';
 import { ovenTemp, stateWanted, buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
@@ -29,10 +29,11 @@ export class HouseScene {
     const T = THREE;
     this.vp = card.$('viewport'); this.cv = card.$('cv'); this.lblLayer = card.$('labels');
     const lite = this.lite = liteGL(); // light graphics on GPUs that crash with the full view: 0 full, 1 or 2 (see core.js)
-    const r = this.renderer = new T.WebGLRenderer({ canvas: this.cv, antialias: lite < 2, alpha: true, powerPreference: lite ? 'default' : 'high-performance', stencil: true }); // stencil: stairwells
+    const r = this.renderer = new T.WebGLRenderer({ canvas: this.cv, antialias: lite < 2 || !!card.constructor.ALONE, alpha: true, powerPreference: lite ? 'default' : 'high-performance', stencil: true }); // stencil: stairwells
     // battery: 1.5× resolution on touch devices (phones / tablets), 2× on a PC; with no edge smoothing (light step 2),
     // 2× so the edges stay soft (cheap at a phone's size)
     this._prMax = Math.min(window.devicePixelRatio || 1, lite === 2 ? 2 : matchMedia('(pointer: coarse)').matches ? 1.5 : 2);
+    if (card.constructor.ALONE) this._prMax = Math.min(window.devicePixelRatio || 1, 3); // a small picture of one device: all the detail there is
     r.setPixelRatio(this._prMax); // and at most ~2.4 million pixels drawn (a large view on a PC): see _resize
     r.shadowMap.enabled = !lite; r.shadowMap.type = T.PCFSoftShadowMap;
     // battery: the sun and the furniture never move, so shadows are drawn once and only redrawn while a door moves
@@ -1390,8 +1391,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
               for (const m of S.meshes) { m.userData.op0 = 1; m.userData.ghost = 0.62; P.meshes.push(m); }
             } else {
               const fc = f.facing || 's', ew = fc === 'e' || fc === 'w', [gx, gz] = this.w(p.x, p.z);
-              S = buildSolar(T, ew ? p.d : p.w, ew ? p.w : p.d, Math.min(80, Math.max(0, N(f.tilt, 30))), N(f.y, 0)); S.g.position.set(gx, 0, gz); S.g.rotation.y = turnOf(fc) ?? 0;
+              const tilt = Math.min(80, Math.max(0, N(f.tilt, 30))), q = f.panels ? panelsFlat(f) : null;
+              S = q ? buildSolar(T, q.len, q.slope * Math.max(0.2, Math.cos(tilt * Math.PI / 180)), tilt, N(f.y, 0), q.list) : buildSolar(T, ew ? p.d : p.w, ew ? p.w : p.d, tilt, N(f.y, 0)); S.g.position.set(gx, 0, gz); S.g.rotation.y = turnOf(fc) ?? 0;
             }
+            if (f.panel != null) S.panels.of = FURN.filter(q => q.type === 'solar' && q.twin === f.twin).length; // one of a string: the power is the whole string's
             S.g.userData.ents = f.entities; this._at().add(S.g); for (const m of S.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
             S.rl = lv; this.sens.push(S); break;
           }
@@ -1917,7 +1920,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   // small badges over furniture that has entities: a dot, or the entity's icon while it is on / its room is open
   _furnBadges() {
     for (const P of this.fpieces) {
-      if (P.f.badge === false) continue;
+      if (P.f.badge === false || (P.f.panel != null && this.fpieces.find(q => q.f.panel != null && q.f.twin === P.f.twin) !== P)) continue; // a string of panels: one badge
       const el = document.createElement('div'); el.className = 'fb'; el.dataset.act = 'furn'; el.dataset.idx = P.idx; el.dataset.id = P.f.entities[0];
       el.title = furnName(P.f); this.lblLayer.appendChild(el); P.el = el;
     }
@@ -2149,19 +2152,22 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   }
   // A device whose card is open: the camera goes close to it, turned to see its front, and keeps it in the middle of the part of
   // the window that is free (`box`: its left, right, bottom and top, in screen units -1 … 1); `unfocus` goes back to how it was.
-  viewNow() { const g = this.goal, F = this._foc; return F?.back || { theta: g.theta, phi: g.phi, radius: g.radius, target: g.target.clone(), level: this.level, vmode: this.vmode }; }
+  viewNow() { const g = this.goal, F = this._foc; return (F?.back.level === this.level && F.back.vmode === this.vmode && F.back) || { theta: g.theta, phi: g.phi, radius: g.radius, target: g.target.clone(), level: this.level, vmode: this.vmode }; }
+  // `idx`: a piece, several of them (`3,14`: one device in several places), or a room's id
   focusPiece(idx, box, from) {
-    const P = (this.fpieces || []).find(q => q.f.idx === idx); if (!P?.bb || P.bb.isEmpty()) return false;
-    const g = this.goal, F = this._foc, T = this.T, at = () => [g.theta, g.phi, g.radius, g.target.x, g.target.y, g.target.z].map(v => v.toFixed(4)).join();
+    const R = this.rooms[idx], T = this.T, L = R ? [] : (this.fpieces || []).filter(q => String(idx).split(',').includes(String(q.f.idx)) && q.bb && !q.bb.isEmpty()); if (!R && !L.length) return false;
+    const bb = new T.Box3(), y0 = R?.r.elev || 0; if (R) { const [x0, z0, x1, z1] = R.box; bb.set(new T.Vector3(Math.min(x0, x1), y0, Math.min(z0, z1)), new T.Vector3(Math.max(x0, x1), y0 + (R.r.outdoor ? 0.4 : 1), Math.max(z0, z1))); } else for (const q of L) bb.union(q.bb);
+    const P = { bb, f: R ? {} : L[0].f }, g = this.goal, F = this._foc, at = () => [g.theta, g.phi, g.radius, g.target.x, g.target.y, g.target.z].map(v => v.toFixed(4)).join();
     if (F?.idx === idx && F.at !== at()) return true; // moved by hand since: left where it is
-    const back = F?.back || from || this.viewNow(), top = this.vmode === 'top';
+    const back = from || this.viewNow(), top = this.vmode === 'top';
     const f = P.f, lit = f.type === 'group' && Array.isArray(f.parts) ? f.parts.find(q => q?.emissive) : null, dir = { n: 0, e: 90, s: 180, w: 270 }[f.facing] ?? (typeof f.facing === 'number' ? f.facing : null);
     const n = lit ? [Number(lit.x) || 0, Number(lit.z) || 0] : dir == null ? null : [Math.sin(dir * Math.PI / 180), -Math.cos(dir * Math.PI / 180)];
+    if (R) Object.assign(g, { theta: back.theta, phi: back.phi }); // a room: from where the house was seen
     if (!top) {
       g.phi = clamp(g.phi, 0.55, 1.05); if (P.bb.max.x - P.bb.min.x > 3 || f.type === 'solar') g.phi = Math.min(g.phi, 0.8);
       if (n && (n[0] || n[1]) && f.type !== 'solar') { const want = Math.atan2(n[0], n[1]), d = Math.atan2(Math.sin(g.theta - want), Math.cos(g.theta - want)), lim = 0.75; if (Math.abs(d) > lim) g.theta -= d - Math.sign(d) * lim; } // the shortest turn that shows its front
     }
-    const b = P.bb.clone().expandByScalar(0.45), c = P.bb.getCenter(new T.Vector3()), cam = this.cam.clone(), tgt = c.clone(), tv = Math.tan(this.cam.fov * Math.PI / 360), a = this.cam.aspect, v = new T.Vector3(); let r = 6;
+    const b = P.bb.clone().expandByScalar(R ? 0.1 : 0.45), c = P.bb.getCenter(new T.Vector3()), cam = this.cam.clone(), tgt = c.clone(), tv = Math.tan(this.cam.fov * Math.PI / 360), a = this.cam.aspect, v = new T.Vector3(); let r = 6;
     const pts = []; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) pts.push([x, y, z]);
     for (let i = 0; i < 14; i++) {
       const sp = Math.sin(g.phi); cam.position.set(tgt.x + r * sp * Math.sin(g.theta), tgt.y + r * Math.cos(g.phi), tgt.z + r * sp * Math.cos(g.theta)); cam.lookAt(tgt); cam.updateMatrixWorld();

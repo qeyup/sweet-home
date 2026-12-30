@@ -120,7 +120,7 @@ The dashboard is generated for you until you take control of it:
       ```
 
       A condition on a sensor that is unavailable is neither met nor not: the state is then unavailable, unless the others settle it.
-      Pieces linked to entities before this become twins when the editor opens, and are saved with your next change.
+      Pieces linked to entities before this become twins when the editor opens, and are saved with your next change. A twin is in one place only: heating of several rooms with one thermostat is a twin for each room, all with the same sensor. Solar panels are the exception: a twin is a string, with its **Number of panels**, and each panel is placed on its own.
    3. **Tabs & panels**: one group per tab, in the order of the tab bar. **↑ / ↓** on a tab moves it, and each panel sits
       under the tab it shows on, with a badge for what Home Assistant has for it (*Found*, *Nothing found*, *Automatic* or
       *Off*). Turn panels on or off and pick their entities. A tab with several cards has a **Card order** box (cards that don't show are marked *Not shown*). While this step is open, the preview folds its 3D view away so the cards show, and opens the tab you change. **Modes**
