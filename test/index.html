@@ -222,6 +222,9 @@ if (new URLSearchParams(location.search).get('editor')) {
   document.body.appendChild(ed); ed.setConfig(cfg); ed.hass = hass;
   ed.addEventListener('config-changed', e => { window.lastConfig = e.detail.config; el.setConfig(e.detail.config); ed.setConfig(e.detail.config); });
   window.editor = ed;
+  // the plan is locked until Edit is tapped: open here for the tests that draw on it, until lockPlan()
+  ed._planOn = true; ed._planEdit = () => {}; ed._emit = function (t) { return Object.getPrototypeOf(this)._emit.call(this, t); };
+  window.lockPlan = () => { delete ed._planEdit; delete ed._emit; ed._planOn = false; ed._render(); }; window.freePlan = () => { ed._planEdit(false); ed._planOn = true; ed._planEdit = () => {}; ed._emit = function (t) { return Object.getPrototypeOf(this)._emit.call(this, t); }; ed._render(); };
 }
 document.body.appendChild(el); el.hass = hass;
 // The tests wait with settle() instead of fixed pauses: until the card has no rebuild, redraw or 3D view to come

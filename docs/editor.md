@@ -36,7 +36,8 @@ The dashboard is generated for you until you take control of it:
 4. The Sweet Home editor opens with three steps:
    1. **Rooms**: a floor plan with five modes. A setup guide helps you add the first rooms, and goes away once
       there are any. One toolbar row holds the floors (with how many rooms each has, and **+ Floor**), Undo, Redo and
-      the grid size. Each room is a card that shows its status under its name (shape, devices, furniture, or what needs
+      the grid size. The plan is locked, so a finger on it scrolls the page: tap **Edit** under it to change it, and **Save**
+      there to apply what you did. Each room is a card that shows its status under its name (shape, devices, furniture, or what needs
       a look in amber, such as *No shape yet* or *1 thing to check*); tap one to select it.
       **Room by room** (in the setup guide, or on the **Add room** card) goes through your Home Assistant
       areas one at a time. For each, pick a shape (rectangle, L, T, U, cut corner, bay, curved, round), a size (a
@@ -68,9 +69,10 @@ The dashboard is generated for you until you take control of it:
           partition, a kitchen half wall, a glass screen, a garden fence or a curved garden wall. Tap one to set its kind
           (wall, half wall, glass, fence or trellis fence), height and bend, or drag it to move it. Doors, gates and openings cut
           separate walls too.
-      - **Sensors**: what tells how the room is, always the same list: temperature, humidity, light level, motion and
-        presence, people detected, CO₂, air quality and noise. The sensors in the room's area are picked on their own;
-        type to pick another, or clear the field if the room has none. They show in the room's popup. Lights, TVs and
+      - **Sensors**: what tells how the room is, one row each: temperature, humidity, light level, motion and
+        presence, people detected, CO₂, air quality and noise. Those in the room's area are there on their own; ✕ takes
+        one off. **Add sensor** asks what it measures, then which sensor; a room can have several of a kind (the first
+        thermometer is the one on the map). They show in the room's popup. Lights, TVs and
         other devices are placed as digital twins; the ones in the room's area still show in its popup and light up in
         3D. `room_devices: true` in the card's YAML adds the full device list here, with where each light hangs.
       - **Furniture**: find a piece by name with the search box (other words work too: *fridge*, *couch*, *hob*), or in
@@ -99,7 +101,7 @@ The dashboard is generated for you until you take control of it:
    2. **Digital twins**: each device of the home, once: what it is (a light, a TV, a camera, a boiler…) and the sensors that
       change its state. The step opens on the list of them, with a button to make a new one; tap one for its name and its type (chosen when it is made, then fixed),
       then its sensors and actuators, and last its 3D view. The card's preview is hidden while this step is open. It is drawn in 3D, with buttons to try its states: only the picture changes, the real device is not
-      touched (*Now* shows what its sensors say). **Its card, when you tap it** shows the card a tap opens: by itself, its sensors and the rest of their device; **Customize** sets its title, its columns and its items (a row, a large value, a graph, a bar, a heading or any Home Assistant card), in a form or in YAML. Place it from Rooms → **Digital twins**, which lists the ones that are not on the plan yet; *Duplicate* a placed one to have it in another room too.
+      touched (*Now* shows what its sensors say). **Its card, when you tap it** shows the card a tap opens: by itself, its sensors and the rest of their device; **Customize** sets its title, its columns and its items (a row, a large value, a graph, a bar, a heading or any Home Assistant card), in a form or in YAML. Place it from Rooms → **Digital twins**, which lists those of the room and, with **Add**, the ones that are not on the plan yet; *Duplicate* a placed one to have it in another room too.
       Pieces linked to entities before this become twins when the editor opens, and are saved with your next change.
    3. **Tabs & panels**: one group per tab, in the order of the tab bar. **↑ / ↓** on a tab moves it, and each panel sits
       under the tab it shows on, with a badge for what Home Assistant has for it (*Found*, *Nothing found*, *Automatic* or

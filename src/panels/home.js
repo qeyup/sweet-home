@@ -225,6 +225,8 @@ export class HomePanels {
     if (this._naming === r.id && this._editing) return this._rRename(r);
     const grouped = this._config?.area_devices === true, dev = grouped && this._devNames(r);
     const t = r.temp ? this.n(r.temp) : null, h = r.hum ? this.n(r.hum) : null, reads = (r.readings || []).filter(([, id]) => this.s(id));
+    // a reading's name: what it measures; with several of a kind, each sensor's own name
+    const rdName = (k, id) => esc(reads.filter(x => x[0] === k).length + (k === 'temperature' ? !!r.temp : k === 'humidity' ? !!r.hum : 0) > 1 ? r.names?.[id] || tc(this.s(id)?.attributes.friendly_name || id) : tr({ temperature: 'Temperature', humidity: 'Humidity', illuminance: 'Light level', co2: 'CO₂', air: 'Air quality', noise: 'Noise' }[k]));
     const lights = (r.lights || []).filter(l => this.s(l)).map(l => {
       const st = this.s(l); const on = st.state === 'on';
       const simple = r.simpleLights?.includes(l);
@@ -335,9 +337,9 @@ export class HomePanels {
       ${ordering ? `<div class="ordhint">${ic("mdi:information-outline")}<span>${tr('Drag rows by their grip or use the arrows, then tap ✓ to save the order.')}</span></div>` : ''}
       ${focus && !ordering ? piece(focus, focus.entities, 'focus') : ''}
       ${!ordering && (t != null || h != null || reads.length) ? `<div class="dstats">
-        ${t != null ? `<div data-act="more" data-id="${r.temp}"><b style="color:${rgb(tempRGB(t))}">${t.toFixed(1)}°</b><span>${tr('Temperature')}</span></div>` : ''}
-        ${h != null ? `<div data-act="more" data-id="${r.hum}"><b class="blue">${Math.round(h)}%</b><span>${tr('Humidity')}</span></div>` : ''}
-        ${reads.map(([k, id]) => `<div data-act="more" data-id="${id}"><b>${this.f(id, k === 'illuminance' || k === 'co2' ? 0 : 1)}</b><span>${tr({ illuminance: 'Light level', co2: 'CO₂', air: 'Air quality', noise: 'Noise' }[k])}</span></div>`).join('')}
+        ${t != null ? `<div data-act="more" data-id="${r.temp}"><b style="color:${rgb(tempRGB(t))}">${t.toFixed(1)}°</b><span>${rdName('temperature', r.temp)}</span></div>` : ''}
+        ${h != null ? `<div data-act="more" data-id="${r.hum}"><b class="blue">${Math.round(h)}%</b><span>${rdName('humidity', r.hum)}</span></div>` : ''}
+        ${reads.map(([k, id]) => `<div data-act="more" data-id="${id}"><b>${k === 'temperature' || k === 'humidity' ? (this.n(id, k) == null ? '—' : k === 'temperature' ? this.n(id).toFixed(1) + '°' : Math.round(this.n(id, k)) + '%') : this.f(id, k === 'illuminance' || k === 'co2' ? 0 : 1)}</b><span>${rdName(k, id)}</span></div>`).join('')}
       </div>` : ''}
       ${grouped ? byDev : `${ordering ? '' : ac}
       ${!ordering && lights.length > 1 && this._allLightsOn(r) ? this._allLightsHead(r) + fold('l', sorted(lights).map(p => p[1])) : sec('Lights', 'l', lights)}

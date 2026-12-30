@@ -895,7 +895,8 @@ export function cleanConfig(cfg) {
     if (Array.isArray(o.furniture)) o.furniture = o.furniture.filter(f => isObj(f) && typeof (f.type ?? 'box') === 'string');
     for (const k of ['names', 'light_names', 'motion_names', 'light_fx', 'light_place']) if (o[k] !== undefined && !isObj(o[k])) delete o[k];
     for (const k of ['lights', 'motion', 'doors', 'locks', 'plugs', 'entities', 'color_lights', 'simple_lights']) if (o[k] != null) o[k] = arr(o[k]).filter(entOk);
-    for (const k of ['temperature', 'humidity', 'climate', 'fan', 'media']) if (o[k] != null && o[k] !== false && typeof o[k] !== 'string') delete o[k];
+    for (const k of ['temperature', 'humidity', ...Object.keys(READINGS)]) if (Array.isArray(o[k])) o[k] = o[k].filter(e => typeof e === 'string' && e); // several of a kind: the first is the room's
+    for (const k of ['climate', 'fan', 'media', ...['temperature', 'humidity', ...Object.keys(READINGS)].filter(k => !Array.isArray(o[k]))]) if (o[k] != null && o[k] !== false && typeof o[k] !== 'string') delete o[k];
     if (o.level != null && !isNum(o.level)) delete o.level;
     return o;
   });
@@ -924,6 +925,7 @@ export function buildModel(cfg = {}, hass) {
     const poly = roomOutline(rc);
     const rects = poly ? polyRects(poly) : arr(rc.rects || (rc.rect ? [rc.rect] : [])).map(r => r.map(Number));
     const found = rc.area ? discoverRoom(R, rc.area) : {};
+    const temps = arr(rc.temperature), hums = arr(rc.humidity); if (Array.isArray(rc.temperature) || Array.isArray(rc.humidity)) rc = { ...rc, ...(rc.temperature !== undefined ? { temperature: temps[0] || null } : {}), ...(rc.humidity !== undefined ? { humidity: hums[0] || null } : {}) };
     const pick = (k, key) => (rc[k] !== undefined ? rc[k] : found[key ?? k]);
     // garden kinds are ceiling lights to everything but the 3D view, which draws them their own way (`lightStyle`)
     const fx0 = rc.light_fx || rc.lightFx || null;
@@ -940,7 +942,8 @@ export function buildModel(cfg = {}, hass) {
       noWalls: rc.walls === false || garage === 'open' || undefined, anchor: rc.anchor || undefined,
       lights: arr(pick('lights')), temp: pick('temperature', 'temp') || null, temp2: (rc.temperature && !rc.outdoor && found.temp !== rc.temperature && found.temp) || undefined, // the area's own thermometer, for when the one given has no data
       hum: pick('humidity', 'hum') || null,
-      readings: Object.keys(READINGS).map(k => [k, pick(k)]).filter(([, id]) => typeof id === 'string' && id), // light level, CO₂, air quality, noise
+      // the rest of what it measures: more thermometers or hygrometers than the room's own, light level, CO₂, air quality, noise
+      readings: [...temps.slice(1).map(id => ['temperature', id]), ...hums.slice(1).map(id => ['humidity', id]), ...Object.keys(READINGS).flatMap(k => arr(pick(k)).map(id => [k, id]))].filter(([, id]) => typeof id === 'string' && id),
       motion: arr(pick('motion')), doors: arr(pick('doors')), locks: arr(pick('locks')),
       climate: pick('climate') || null, fan: pick('fan') || null, 
       // people in the room (people.js): one sensor or several; not set: the counts found in the area, unless they have a row of their own (`entities`)

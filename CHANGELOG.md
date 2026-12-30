@@ -12,7 +12,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - Editor: before saving, a bar over Home Assistant's Save button counts the changes made since the editor was opened; tapped, it lists each one, old value → new value, with a button to discard only that one.
 - 3D view: an appliance's open door no longer counts as the appliance running, when its digital twin has a door sensor.
 - Editor: the setup guide only shows while there are no rooms, and the preview has no title over it.
-- Editor, Rooms: Devices is now Sensors, a fixed list of what a room can measure (new: light level, CO₂, air quality, noise), each with its sensor or empty. The room's popup shows the new readings. `room_devices: true` brings the full device list back.
+- Editor: the plan is locked until **Edit** under it is tapped; **Save** applies the changes. Digital twins of a room: those placed in it, and **Add** to pick one that is not on the plan.
+- Editor, Rooms: Devices is now Sensors: those the room has, and Add sensor (pick what it measures, then the sensor), several of a kind if needed. New kinds: light level, CO₂, air quality, noise. The room's popup shows the new readings. `room_devices: true` brings the full device list back.
 - Christmas decorations are off unless `christmas` is set in YAML; the editor no longer has the option.
 - Editor: a roof with `own_floor` is in the list of floors, with its solar panels: tap them to link their sensors, drag them, add more, rename the roof. The preview shows the roof meanwhile, and the attic's plan no longer mixes them with its furniture.
 - `facade`: walls and windows are cut clean, showing the brick or colour in the section, with no dark top or coping laid over them; the walls to a garden or a yard have the facade too.
