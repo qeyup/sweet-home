@@ -1,0 +1,225 @@
+/*
+ * Sweet Home — digital twins (`house.twins`): each device of the home defined once, with its type and the sensors that
+ * change its state, then placed on the plan as furniture (`twin: <id>` on a piece). What each type can tell, how a twin
+ * becomes the links the 3D view reads, the turning of linked pieces into twins, and made-up states to try one out.
+ * Pure (no DOM), unit-tested in test/model.test.mjs.
+ */
+import { cameraRoles } from './sensorart.js';
+
+const arr = v => (v == null || v === '' ? [] : [].concat(v));
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const idOf = e => (typeof e === 'string' ? e : e?.entity || e?.id);
+const linksOf = f => arr(f.entities ?? f.entity).map(idOf).filter(Boolean);
+export const domOf = id => String(id).split('.')[0];
+
+/* ---------- what each type can tell ---------- */
+// a sensor of a twin: k: its key, label, d: the domains offered (the first one stands in when it is tried without a
+// sensor), many: a list of them, own: kept out of the piece's linked entities (its own key says it: `to`), fit: which of
+// a linked piece's entities it takes
+const ONOFF = ['switch', 'binary_sensor', 'input_boolean'], BS = ['binary_sensor', 'input_boolean'];
+const word = re => (id, a) => re.test(id.split('.')[1] || '') || re.test(a.device_class || '');
+const isPower = (id, a) => domOf(id) === 'sensor' && (a.device_class ? a.device_class === 'power' : a.unit_of_measurement ? ['W', 'kW', 'MW'].includes(a.unit_of_measurement) : /(^|_)(power|potencia|watts?)(_|$)/.test(id.split('.')[1] || ''));
+const S = (label, d, more = {}) => ({ k: 'state', label, d, ...more });
+const POWER = { k: 'power', label: 'Power sensor (W)', d: ['sensor'], fit: isPower };
+const DOOR = { k: 'door', to: 'door_sensor', label: 'Door sensor', d: ['binary_sensor', 'sensor', 'input_boolean'], fit: (id, a) => ['door', 'opening', 'window'].includes(a.device_class) || (domOf(id) === 'binary_sensor' && /(^|_)(door|puerta)(_|$)/.test(id)) };
+const TEMP = { k: 'temperature', label: 'Temperature sensor', d: ['sensor'], fit: (id, a) => domOf(id) === 'sensor' && (a.device_class === 'temperature' || /temperatur/.test(id)) };
+const STATUS = 'Status, plug or switch (running or not)', RUN = ['sensor', ...ONOFF];
+const seen = (k, label, re) => ({ k, label, d: BS, many: true, to: k, fit: (id, a) => word(re)(id, a) });
+const part = (k, label, to) => ({ k, label, d: BS, own: true, to });
+const appliance = (...more) => ({ roles: [S(STATUS, RUN), ...more, POWER] });
+
+export const TWIN_KINDS = {
+  lamp: { label: 'Light', roles: [S('State (says if it is on)', ['light', ...ONOFF]), { k: 'switch', label: 'Switch (turns it on and off)', d: ['light', 'switch', 'input_boolean'] }] },
+  tv: { roles: [{ k: 'media', label: 'Media player', d: ['media_player'] }, POWER] },
+  camera: { roles: [{ k: 'camera', label: 'Camera (its picture)', d: ['camera'] }, seen('motion', 'Motion', /(^|_)(motion|movimiento)(_|$)/), seen('person', 'Sees a person', /(^|_)(person|persona|people|human)(_|$)/), seen('dog', 'Sees a dog', /(^|_)(dog|perro)(_|$)/), seen('cat', 'Sees a cat', /(^|_)(cat|gato)(_|$)/)], opts: [['stream', 'Name of its live stream in go2rtc (Frigate)', 'text']] },
+  thermometer: { roles: [{ k: 'temperature', label: 'Temperature sensor or thermostat', d: ['sensor', 'climate', 'weather'] }, { k: 'humidity', label: 'Humidity sensor', d: ['sensor'], fit: (id, a) => a.device_class === 'humidity' || a.unit_of_measurement === '%' || /(humidity|humedad)/.test(id) }] },
+  ac: { roles: [S('Climate entity (empty: the room\'s own)', ['climate'])] },
+  radiator: { roles: [S('Thermostat, switch or valve', ['climate', ...ONOFF, 'valve', 'number', 'sensor'])] },
+  floorheat: { roles: [S('Thermostat, switch or valve', ['climate', ...ONOFF, 'valve', 'number', 'sensor'])] },
+  boiler: { type: 'group', label: 'Boiler', icon: 'mdi:water-boiler' },
+  fan: { roles: [S('Fan', ['fan'])] }, blinds: { roles: [S('Cover', ['cover'])] }, curtain: { roles: [S('Cover', ['cover'])] },
+  fridge: appliance(DOOR, TEMP), freezer: appliance(DOOR, TEMP), oven: appliance(TEMP, DOOR), cooktop: appliance(), hood: { roles: [S('Fan, switch or status', ['fan', ...RUN]), { k: 'light', label: 'Its light', d: ['light'], fit: id => domOf(id) === 'light' }, POWER] },
+  dishwasher: appliance(DOOR), washer: appliance(DOOR), dryer: appliance(DOOR), airfryer: appliance(), coffee: appliance(), kettle: { roles: [S(STATUS, [...RUN, 'water_heater']), POWER] },
+  fireplace: { roles: [S('Its switch or thermostat', ['switch', 'climate', 'input_boolean', 'binary_sensor', 'light', 'fan'])] },
+  vacuum: { roles: [S('Robot vacuum', ['vacuum'])] },
+  pc: { roles: [S('Switch or tracker (says if it is on)', [...ONOFF, 'device_tracker', 'media_player', 'sensor']), POWER] },
+  router: { roles: [S('Connection sensor or tracker', ['binary_sensor', 'device_tracker', 'sensor', 'switch'])] },
+  charger: { roles: [{ k: 'plug', label: 'Plug', d: ['switch', 'input_boolean'], own: true, to: 'plug' }, { k: 'power', label: 'Power sensor (found from the plug when empty)', d: ['sensor'], own: true, to: 'power' }], opts: [['charging_w', 'Charging above', 'watts']] },
+  nightstand: { roles: [{ k: 'light', label: 'Light (its lamp glows)', d: ['light', 'switch'] }, { k: 'plug', label: 'Phone charger plug (the phone shows while it charges)', d: ['switch', 'input_boolean'], own: true, to: 'plug' }, { k: 'power', label: 'Charger power sensor (found from the plug when empty)', d: ['sensor'], own: true, to: 'power' }] },
+  sink: { roles: [S('Mirror light', ['light', 'switch'])] }, shower: { roles: [S('Water heater, switch or humidity sensor', ['switch', 'water_heater', 'binary_sensor', 'sensor', 'input_boolean'])] }, towel: { roles: [S('Switch', ONOFF)] },
+  irrigation: { roles: [{ k: 'zones', label: 'Valves or switches, one per zone', d: ['valve', ...ONOFF], many: true }] }, sprinkler: { roles: [S('Valve or switch', ['valve', 'switch', 'input_boolean'])] },
+  solar: { roles: [POWER] }, inverter: { roles: [POWER, S('Status', ['sensor', 'binary_sensor', 'switch', 'select'], { fit: (id, a) => !a.unit_of_measurement && !/energ|daily|diari|yield/.test(id) })] }, meter: { roles: [{ ...POWER, label: 'Grid power sensor (W)' }], opts: [['export_positive', 'Positive means exporting (off: importing)', 'bool']] },
+  car: { roles: [S('Parked or not', ['binary_sensor', 'device_tracker', 'person', 'sensor', 'input_boolean'], { to: 'parked' }), { ...part('plug', 'Plugged in', 'plug'), own: false }, { ...part('charging', 'Charging', 'charging'), own: false }, { k: 'lock', label: 'Lock', d: ['lock'] }, { k: 'climate', label: 'Climate', d: ['climate'] },
+    ...[['front_left', 'Front left'], ['front_right', 'Front right'], ['rear_left', 'Rear left'], ['rear_right', 'Rear right']].flatMap(([k, n]) => [{ ...part('door_' + k, n + ' door', 'doors.' + k), fold: true }, { ...part('window_' + k, n + ' window', 'windows.' + k), fold: true }]), ...[['boot', 'Boot'], ['bonnet', 'Bonnet'], ['sunroof', 'Sunroof']].map(([k, n]) => ({ ...part(k, n, k), fold: true }))], opts: [['parked_state', 'State that means parked (empty: on, home, parked…)', 'text']] },
+  marker: { label: 'Other device', roles: [S('State (says if it is on)', [...ONOFF, 'light', 'fan', 'lock', 'cover', 'climate', 'media_player', 'sensor']), { k: 'switch', label: 'Switch (turns it on and off)', d: ['switch', 'light', 'input_boolean', 'fan'] }] },
+};
+const ANY = { roles: [S('State (says if it is on)', [...ONOFF, 'light', 'climate', 'sensor']), { k: 'switch', label: 'Switch (turns it on and off)', d: ['switch', 'light', 'input_boolean'] }] };
+TWIN_KINDS.group = TWIN_KINDS.boiler; Object.assign(TWIN_KINDS.boiler, ANY, { opts: [['on_state', 'State that means it is on (empty: on)', 'text']] });
+const MORE = { k: 'more', label: 'More of its entities (shown when you tap it)', d: null, many: true };
+export const kindOfTwin = type => TWIN_KINDS[type] || ANY;
+export const rolesOfTwin = type => [...(kindOfTwin(type).roles || ANY.roles), MORE];
+// the types offered when a twin is added, most used first
+export const TWIN_TYPES = Object.keys(TWIN_KINDS).filter(k => k !== 'group');
+const BOILER = { icon: 'mdi:water-boiler', parts: [{ type: 'box', x: 0, z: 0, w: 0.5, d: 0.38, y: 1.02, h: 0.72, color: '#f8fafc', roughness: 0.35 }, { type: 'box', x: 0, z: 0.195, w: 0.26, d: 0.012, y: 1.09, h: 0.09, color: '#0f172a', emissive: '#ff9a3d', emissive_intensity: 1.6 }, ...[-0.15, -0.05, 0.05, 0.15].map(x => ({ type: 'cylinder', x, z: -0.06, radius: 0.014, y: 0.9, h: 0.13, color: '#b87333', metalness: 0.6, roughness: 0.35 })), { type: 'cylinder', x: 0, z: 0, radius: 0.055, y: 1.74, h: 0.16, color: '#e5e7eb' }] };
+export const newTwin = (kind, twins) => { const type = TWIN_KINDS[kind]?.type || kind; return { id: freeId(kind, twins), type, ...(kind === 'boiler' ? { on_state: 'on', look: JSON.parse(JSON.stringify(BOILER)) } : {}), sensors: {} }; };
+
+const OPTS = ['stream', 'charging_w', 'export_positive', 'parked_state', 'on_state'];
+const setAt = (o, path, v) => { const [a, b] = path.split('.'); if (b) (o[a] ||= {})[b] = v; else o[a] = v; };
+const getAt = (o, path) => { const [a, b] = path.split('.'); return b ? o[a]?.[b] : o[a]; };
+
+/* ---------- a twin as the links of its piece ---------- */
+export const twinLinks = t => { // { entities, plug, doors… }: what the 3D view reads from a piece
+  const s = isObj(t?.sensors) ? t.sensors : {}, o = {}, ids = [];
+  for (const r of rolesOfTwin(t?.type)) {
+    const v = arr(s[r.k]).map(idOf).filter(Boolean); if (!r.own) ids.push(...v);
+    if (r.to && (v.length || r.to === 'parked')) setAt(o, r.to, v.length ? (r.many ? v : v[0]) : false);
+  }
+  if (t?.type === 'camera' && ids.length) for (const k of ['motion', 'person', 'dog', 'cat']) o[k] ??= false;
+  if (ids.length) o.entities = [...new Set(ids)];
+  for (const k of OPTS) if (t?.[k] !== undefined && t[k] !== '') o[k] = t[k];
+  return o;
+};
+// the keys of a piece of this type that its twin stands for
+export const linkKeys = type => ['entity', 'entities', ...OPTS, ...(type === 'camera' ? ['camera'] : []), ...rolesOfTwin(type).filter(r => r.to).map(r => r.to.split('.')[0])];
+export const twinsOf = cfg => arr(cfg?.house?.twins).filter(t => isObj(t) && t.id != null && typeof t.type === 'string');
+// a piece with its twin's name, picture and links (a piece of its own, or with a twin that is gone, as it is)
+export function withTwin(f, twins) {
+  const t = f?.twin != null && twins.find(x => String(x.id) === String(f.twin)); if (!t) return f;
+  const o = { ...f }; for (const k of linkKeys(t.type)) delete o[k];
+  Object.assign(o, twinLinks(t)); if (!o.name && t.name) o.name = t.name; if (t.look) for (const [k, v] of Object.entries(t.look)) o[k] ??= v;
+  return o;
+}
+export function expandTwins(cfg) {
+  const T = twinsOf(cfg), H = cfg?.house; if (!T.length) return cfg;
+  const L = list => (Array.isArray(list) ? list.map(f => (isObj(f) ? withTwin(f, T) : f)) : list);
+  return { ...cfg, house: { ...H, ...(H.furniture ? { furniture: L(H.furniture) } : {}), ...(Array.isArray(H.rooms) ? { rooms: H.rooms.map(r => (Array.isArray(r?.furniture) ? { ...r, furniture: L(r.furniture) } : r)) } : {}) } };
+}
+
+/* ---------- linked pieces into twins ---------- */
+const slug = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+export function freeId(name, twins) { const b = slug(name) || 'twin', has = new Set(arr(twins).map(t => String(t.id))); let id = b; for (let n = 2; has.has(id); n++) id = `${b}_${n}`; return id; }
+// a linked piece as a twin (without its id), or null when it has nothing to link. `at(id)`: an entity's attributes
+export function twinFrom(f, at = () => ({})) {
+  const type = String(f.type || 'box').toLowerCase(), ids = linksOf(f), roles = rolesOfTwin(type), sensors = {}, left = [...new Set(ids)];
+  const own = roles.filter(r => r.to && !['parked', 'door_sensor'].includes(r.to) && type !== 'camera'); // its own keys: `plug`, `doors`…
+  if (!ids.length && !own.some(r => getAt(f, r.to)) && !(type === 'camera' && (f.stream || f.camera))) return null;
+  const put = (r, id) => { if (r.many) (sensors[r.k] ||= []).push(id); else sensors[r.k] = id; };
+  if (type === 'camera') {
+    const C = cameraRoles({ ...f, entities: ids }), cam = [...arr(f.camera), ...ids].find(id => String(id).startsWith('camera.')); if (cam) sensors.camera = cam;
+    for (const k of ['motion', 'person', 'dog', 'cat']) if (C[k].length) sensors[k] = [...C[k]];
+    const told = new Set([cam, ...Object.values(C).flat()]); for (const id of ids) if (!told.has(id)) put(MORE, id);
+  } else {
+    if (type === 'car' && left.length) sensors.state = left[0]; // the first one says whether it is parked
+    for (const r of own) { const v = idOf(getAt(f, r.to)); if (v) { sensors[r.k] = v; if (!r.own && v !== sensors.state) left.splice(0, left.length, ...left.filter(x => x !== v)); } }
+    if (type === 'car') left.shift();
+    const rest = roles.filter(r => r.k !== 'more' && (!r.to || r.k === 'door'));
+    left.forEach(id => {
+      const a = at(id) || {}, free = r => r.many || !sensors[r.k];
+      const r = rest.find(x => x.fit && free(x) && x.fit(id, a)) || rest.find(x => !x.fit && free(x) && x.d.includes(domOf(id)));
+      put(r || MORE, id);
+    });
+  }
+  const t = { type, ...(f.name ? { name: f.name } : {}) }; for (const k of OPTS) if (f[k] !== undefined) t[k] = f[k];
+  return { ...t, sensors };
+}
+// every linked piece of a config as a twin placed there; the same links (heating of several rooms with one thermostat) are one
+// twin placed several times. Returns the same config when there is nothing to turn, and how many there were.
+export function linkTwins(cfg, at) {
+  const H = cfg?.house; if (!isObj(H)) return { config: cfg, n: 0 };
+  const twins = [...twinsOf(cfg)], key = t => { const { id, look, ...k } = t; return JSON.stringify([k.type, k.name || '', k.sensors, OPTS.map(o => k[o])]); }; let n = 0;
+  const L = list => (Array.isArray(list) ? list.map(f => {
+    const t = isObj(f) && f.twin == null ? twinFrom(f, at) : null; if (!t) return f;
+    let same = twins.find(x => key(x) === key(t)); if (!same) twins.push(same = { id: freeId(t.name || (Object.values(t.sensors).flat()[0] || t.type).split('.').pop(), twins), ...t });
+    n++; const o = {}, gone = linkKeys(t.type); for (const [k, v] of Object.entries(f)) if (!gone.includes(k) && k !== 'name') o[k] = v; // in the same order, with the twin after its type
+    const { type, ...rest } = o; return { ...(type !== undefined ? { type } : {}), twin: same.id, ...rest };
+  }) : list);
+  const house = { ...H, ...(H.furniture ? { furniture: L(H.furniture) } : {}), ...(Array.isArray(H.rooms) ? { rooms: H.rooms.map(r => (Array.isArray(r?.furniture) ? { ...r, furniture: L(r.furniture) } : r)) } : {}) };
+  return n ? { config: { ...cfg, house: { ...house, twins } }, n } : { config: cfg, n: 0 };
+}
+
+/* ---------- trying a twin out ---------- */
+// what can be tried on each type: [key, label, icon, { sensor: what it says }]. A sensor says: 'on' / 'off', a number, or a state with attributes
+const OFF = ['off', 'Off', 'mdi:power-off'], ON = ['on', 'On', 'mdi:power'], one = (off = OFF, on = ON, k = 'state') => [[...off, { [k]: 'off' }], [...on, { [k]: 'on' }]];
+const both = (lit, more = {}) => ({ state: lit, switch: lit === 'off' ? 'off' : 'on', ...more });
+const RUNS = [[...OFF, { state: 'off', power: 0 }], ['run', 'Running', 'mdi:play', { state: 'on', power: 900 }]], COLD = [['closed', 'Door closed', 'mdi:door-closed', { door: 'off' }], ['open', 'Door open', 'mdi:door-open', { door: 'on' }]];
+const HEATS = [[...OFF, { state: { climate: ['off', { hvac_action: 'off', current_temperature: 19 }], any: 'off' } }], ['idle', 'On, not heating', 'mdi:thermometer-check', { state: { climate: ['heat', { hvac_action: 'idle', current_temperature: 21.5 }] } }, 'climate'], ['heat', 'Heating', 'mdi:fire', { state: { climate: ['heat', { hvac_action: 'heating', current_temperature: 20 }], any: 'on' } }]];
+const cool = (k, label, icon, act) => [k, label, icon, { state: { climate: [k, { hvac_action: act, current_temperature: 24, temperature: 22 }] } }];
+const warm = (k, label, icon, t, h) => [k, label, icon, { temperature: { climate: [t < 20 ? 'heat' : 'off', { current_temperature: t, current_humidity: h, hvac_action: t < 20 ? 'heating' : 'off' }], weather: ['sunny', { temperature: t }], any: [t, '°C', 'temperature'] }, humidity: [h, '%', 'humidity'] }];
+const lit = (rgb, b) => ({ light: ['on', { brightness: b, ...(rgb ? { rgb_color: rgb } : {}) }], any: 'on' });
+const HERE = { state: 'on', plug: 'off', charging: 'off' };
+const TRY = {
+  lamp: [[...OFF, both('off')], [...ON, both(lit(null, 255))], ['dim', 'Dimmed', 'mdi:brightness-4', both(lit(null, 40)), 'light'], ['color', 'Colored', 'mdi:palette', both(lit([80, 120, 255], 230)), 'light']],
+  tv: [[...OFF, { media: 'off', power: 0 }], [...ON, { media: 'on', power: 90 }]],
+  camera: [['calm', 'Nothing', 'mdi:cctv', {}], ['motion', 'Motion', 'mdi:motion-sensor', { motion: 'on' }], ['person', 'A person', 'mdi:walk', { motion: 'on', person: 'on' }], ['dog', 'A dog', 'mdi:dog-side', { motion: 'on', dog: 'on' }], ['cat', 'A cat', 'mdi:cat', { motion: 'on', cat: 'on' }]],
+  thermometer: [warm('cold', 'Cold', 'mdi:snowflake', 16, 55), warm('mild', 'Mild', 'mdi:thermometer', 21.5, 48), warm('hot', 'Hot', 'mdi:white-balance-sunny', 29, 35)],
+  ac: [[...OFF, { state: { climate: ['off', { hvac_action: 'off' }] } }], cool('cool', 'Cooling', 'mdi:snowflake', 'cooling'), cool('heat', 'Heating', 'mdi:fire', 'heating'), cool('dry', 'Drying', 'mdi:water-percent', 'drying'), cool('fan_only', 'Fan only', 'mdi:fan', 'fan')],
+  radiator: HEATS, floorheat: HEATS, fan: [[...OFF, { state: 'off' }], ['slow', 'Slow', 'mdi:fan-speed-1', { state: ['on', { percentage: 25 }] }], ['fast', 'Fast', 'mdi:fan-speed-3', { state: ['on', { percentage: 100 }] }]],
+  fridge: COLD, freezer: COLD, oven: [RUNS[0], ['run', 'Running', 'mdi:play', { state: 'on', power: 900, temperature: [200, '°C', 'temperature'] }]], dishwasher: RUNS, washer: RUNS, dryer: RUNS,
+  cooktop: RUNS, airfryer: RUNS, coffee: RUNS, kettle: RUNS, hood: [[...OFF, { state: 'off', light: 'off', power: 0 }], ['run', 'Running', 'mdi:fan', { state: 'on', light: 'off', power: 900 }], ['light', 'Light on', 'mdi:lightbulb', { state: 'off', light: 'on', power: 0 }]],
+  vacuum: [['docked', 'Docked', 'mdi:home-import-outline', { state: ['docked'] }], ['cleaning', 'Cleaning', 'mdi:robot-vacuum', { state: ['cleaning'] }]],
+  pc: [[...OFF, { state: 'off', power: 0 }], [...ON, { state: 'on', power: 180 }]],
+  router: [['down', 'Offline', 'mdi:lan-disconnect', { state: 'off' }], ['up', 'Online', 'mdi:lan-connect', { state: 'on' }]],
+  charger: [[...OFF, { plug: 'off', power: 0 }], ['idle', 'Plug on, not charging', 'mdi:power-plug', { plug: 'on', power: 0 }], ['on', 'Charging', 'mdi:battery-charging', { plug: 'on', power: 18 }]],
+  nightstand: [[...OFF, { light: 'off', plug: 'off', power: 0 }], ['light', 'Light on', 'mdi:lightbulb', { light: 'on', plug: 'off', power: 0 }], ['on', 'Charging', 'mdi:battery-charging', { light: 'off', plug: 'on', power: 18 }]],
+  shower: [[...OFF, { state: { sensor: [50, '%', 'humidity'], water_heater: ['off'], any: 'off' } }], [...ON, { state: { sensor: [90, '%', 'humidity'], water_heater: ['electric'], any: 'on' } }]],
+  irrigation: [[...OFF, {}], ['one', 'One zone', 'mdi:sprinkler', { zones: 1 }], ['all', 'Every zone', 'mdi:sprinkler-variant', { zones: 3 }]],
+  solar: [['night', 'No sun', 'mdi:weather-night', { power: 0 }], ['some', 'Some sun', 'mdi:weather-partly-cloudy', { power: 900 }], ['full', 'Full sun', 'mdi:weather-sunny', { power: 4500 }]],
+  inverter: [['night', 'Stopped', 'mdi:power-off', { state: 'off', power: 0 }], ['some', 'Generating a little', 'mdi:solar-power', { state: 'on', power: 700 }], ['full', 'Generating a lot', 'mdi:solar-power-variant', { state: 'on', power: 4500 }]],
+  meter: [['none', 'Nothing', 'mdi:minus', { power: 0 }], ['in', 'Importing', 'mdi:transmission-tower-import', { power: 1800 }], ['out', 'Exporting', 'mdi:transmission-tower-export', { power: -1800 }]],
+  car: [['away', 'Away', 'mdi:car-off', { ...HERE, state: 'off' }], ['here', 'Parked', 'mdi:car', HERE], ['plug', 'Plugged in', 'mdi:power-plug', { ...HERE, plug: 'on' }], ['charging', 'Charging', 'mdi:battery-charging', { ...HERE, plug: 'on', charging: 'on' }],
+    ['doors', 'Doors open', 'mdi:car-door', { ...HERE, door_front_left: 'on', door_front_right: 'on', door_rear_left: 'on', door_rear_right: 'on' }], ['boot', 'Boot and bonnet open', 'mdi:car-back', { ...HERE, boot: 'on', bonnet: 'on' }]],
+};
+for (const k of ['blinds', 'curtain']) TRY[k] = [['open', 'Open', 'mdi:blinds-open', { state: ['open', { current_position: 100 }] }], ['half', 'Halfway', 'mdi:arrow-split-horizontal', { state: ['open', { current_position: 50 }] }], ['closed', 'Closed', 'mdi:blinds', { state: ['closed', { current_position: 0 }] }]];
+TRY.marker = TRY.group = [[...OFF, both('off')], [...ON, both('on')]]; for (const k of ['sink', 'towel', 'sprinkler', 'fireplace']) TRY[k] = one();
+export const triesOf = t => (TRY[t.type] || TRY.marker).filter(x => !x[4] || domains(t).includes(x[4]));
+const roleDom = (t, r) => { const v = arr(t.sensors?.[r.k]).map(idOf).find(Boolean); return v ? domOf(v) : r.d?.[0]; };
+const domains = t => rolesOfTwin(t.type).filter(r => r.d).map(r => roleDom(t, r));
+
+const WORDS = { climate: { on: ['heat', { hvac_action: 'heating', current_temperature: 20 }], off: ['off', { hvac_action: 'off' }] }, cover: { on: ['open', { current_position: 100 }], off: ['closed', { current_position: 0 }] }, valve: { on: ['open'], off: ['closed'] }, lock: { on: ['unlocked'], off: ['locked'] }, media_player: { on: ['playing'], off: ['off'] }, device_tracker: { on: ['home'], off: ['not_home'] }, person: { on: ['home'], off: ['not_home'] }, water_heater: { on: ['electric'], off: ['off'] }, vacuum: { on: ['cleaning'], off: ['docked'] }, number: { on: ['60'], off: ['0'] }, select: { on: ['on'], off: ['off'] }, light: { on: ['on', { brightness: 255 }], off: ['off'] } };
+// `t` with sensors of its own that exist nowhere in Home Assistant, and their states: what `key` says (null: what the real
+// sensors, read through `get`, say now). Nothing the 3D view does with them can reach a real device.
+export function tryTwin(t, key, get = () => null) {
+  const want = key == null ? null : (triesOf(t).find(x => x[0] === key) || triesOf(t)[0])[3], sensors = {}, states = {};
+  const say = (id, d, v, a0) => {
+    if (typeof v === 'object' && !Array.isArray(v)) v = v[d] ?? v.any ?? 'on';
+    let state, a = {};
+    if (Array.isArray(v) && typeof v[0] === 'number') [state, a.unit_of_measurement, a.device_class] = v; else if (Array.isArray(v)) [state, a = {}] = v;
+    else if (typeof v === 'number') { state = v; a = { unit_of_measurement: 'W', device_class: 'power' }; } else {
+      const mean = t.type === 'group' ? t.on_state : t.type === 'car' && id.endsWith('_state') ? t.parked_state : null, exact = mean === true ? 'on' : mean === false ? 'off' : mean != null && mean !== '' ? String(mean).split(',')[0].trim() : null;
+      if (exact != null) state = v === 'on' ? exact : exact === 'off' ? 'on' : 'off'; else if (d === 'sensor') state = a0?.unit_of_measurement ? (v === 'on' ? 900 : 0) : t.type === 'car' ? v: t.type === 'router' ? (v === 'on' ? 'connected' : 'disconnected') : v === 'on' ? 'running' : 'off'; else [state, a = {}] = WORDS[d]?.[v] || [v];
+      if (d === 'sensor' && a0?.unit_of_measurement) a = { unit_of_measurement: a0.unit_of_measurement === 'kW' ? 'W' : a0.unit_of_measurement, device_class: a0.device_class };
+    }
+    states[id] = { entity_id: id, state: String(state), attributes: { friendly_name: ' ', ...a } };
+  };
+  for (const r of rolesOfTwin(t.type)) {
+    const real = arr(t.sensors?.[r.k]).map(idOf).filter(Boolean), list = [];
+    if (want) {
+      if (r.k === 'more') continue;
+      let v = want[r.k]; if (v === undefined && !real.length) { if (!['camera', 'motion', 'zones'].includes(r.k)) continue; }
+      if (r.k === 'power' && real.length === 0 && ['tv', 'pc', 'inverter'].includes(t.type) && t.type !== 'inverter') continue; // its state says enough
+      if (r.k === 'temperature' && v === undefined) continue;
+      const n = r.k === 'zones' ? Math.max(real.length, 3) : 1;
+      for (let i = 0; i < n; i++) { const d = real[i] ? domOf(real[i]) : roleDom(t, r) || 'binary_sensor', id = `${d}.sweet_home_try_${i ? i + '_' : ''}${r.k}`; say(id, d, r.k === 'zones' ? (i < (v || 0) ? 'on' : 'off') : v ?? 'off', real[i] ? get(real[i])?.attributes : null); if (t.type === 'meter' && t.export_positive && typeof v === 'number') states[id].state = String(-v || 0); list.push(id); }
+    } else real.forEach((x, i) => { const st = get(x), id = `${domOf(x)}.sweet_home_try_${i ? i + '_' : ''}${r.k}`; if (st) { const { entity_picture, ...a } = st.attributes || {}; states[id] = { ...st, entity_id: id, attributes: a }; } list.push(id); });
+    if (list.length) sensors[r.k] = r.many ? list : list[0];
+  }
+  const { stream, ...rest } = t; return { twin: { ...rest, id: 'try', sensors }, states };
+}
+// the little house a twin is tried in: its floor, the wall behind it and the piece, facing the viewer. `look`: a piece placed
+// with this twin (its size, colors, type), or a new one's settings. `fronted`: turned sideways, its width and depth swap
+export function tryHouse(t, look = {}, fronted = false) {
+  const type = t.type, num = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v)), out = ['car', 'solar', 'sprinkler', 'tree', 'pool'].includes(type);
+  const [W, D] = { car: [6.4, 6], solar: [3.6, 3], floorheat: [3, 2.6], camera: [3, 3.4], sprinkler: [5, 5], vacuum: [2.2, 2] }[type] || [2.6, 2.2];
+  const f = { ...look, type, twin: 'try' }, span = f._span ? 2 * f._span[0] : f.from && f.to ? Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]) : null, turned = ['e', 'w'].includes(f.facing);
+  for (const k of ['from', 'to', '_span', 'x', 'z', 'x0', 'x1', 'z0', 'z1', 'level', 'room', 'wallbox', 'bay', 'panels', 'pipes', 'name', 'badge']) delete f[k];
+  if (fronted && turned) [f.w, f.d] = [f.d, f.w]; for (const k of ['w', 'd']) if (f[k] === undefined) delete f[k]; if (f.facing !== undefined) f.facing = 's';
+  const house = { rooms: [{ id: 'try', name: ' ', rects: [[0, 0, W, D]], label: false, outdoor: out, floor: out ? (type === 'car' ? 'asphalt' : 'grass') : 'wood', walls: false, stairs: false, furniture: [f] }], walls: out ? [] : [[0, 0, W, 0]], twins: [t] };
+  if (type === 'blinds' || type === 'curtain') { const s = Math.min(2.2, span || 1.4), a = type === 'curtain' ? 0.15 : 0; f.from = [W / 2 - s / 2, 0.1]; f.to = [W / 2 + s / 2, 0.1]; house.windows = [[W / 2 - s / 2 + a, 0, W / 2 + s / 2 - a, 0]]; } else {
+    const back = !out && type !== 'group' && f.style !== 'cassette' && !['lamp', 'fan', 'marker', 'floorheat', 'vacuum', 'charger', 'kettle'].includes(type); // against the wall
+    f.x = W / 2; f.z = back ? num(f.d, 0.1) / 2 + 0.07 : D / 2; if (type === 'tv') f.z = 0.1; if (type === 'group') f.z = 0.45;
+  }
+  if (type === 'car' && (t.sensors?.plug || t.sensors?.charging)) f.wallbox = [W / 2 + 1.7, D / 2 + 1.6, 1, 'w'];
+  if (type === 'charger' || type === 'kettle') house.rooms[0].furniture.push({ type: 'table', x: W / 2, z: D / 2, w: 0.8, d: 0.6 });
+  if (['cooktop', 'coffee', 'airfryer'].includes(type) && f.y == null) house.rooms[0].furniture.push({ type: 'block', x: W / 2, z: 0.36, w: 1.3, d: 0.6, h: 0.9 }); // on a counter
+  return house;
+}

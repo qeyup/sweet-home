@@ -2,6 +2,7 @@
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr, uiLang } from '../i18n.js';
 import { peopleIn } from '../people.js';
+import { carSensor } from '../model.js';
 import { VERSION, E, MODEL, ROOMS, ROOM, DOOR_INFO, FURN, tc, ago, agoShort, esc, ic, BAD, FAHR, tempRGB, rgb, skl, pretty, TOGGLE_DOMAINS, BIN_LABEL, DC_ICON, NAMED_DOMAINS, SMART, nameIcon, plugCharger, plugIcon, domIcon, furnName, furnIcon, fmtW, wxName, WEATHER_ICON, HVAC_ICON, HVAC_COLOR, ALARM, alarmInfo, bidi, lightCss } from '../core.js';
 
 export class HomePanels {
@@ -288,7 +289,7 @@ export class HomePanels {
     const apList = this._apList(r), apIds = new Set(apList.map(a => a.f?.idx)), aps = apList.map(a => [a.main, this._apRow(a)]);
     const pieces = FURN.filter(f => f.room === r.id && f.entities?.length && !apIds.has(f.idx));
     const focus = pieces.find(f => f.idx === this._fsel);
-    const carVal = (f, id) => (f.type === 'car' && id === f.entities[0] ? (this.carParked(id, f.parked_state) ? { val: tr('Parked'), on: true, icon: 'mdi:car' } : { val: tr('Away'), icon: 'mdi:car-off' }) : {});
+    const carVal = (f, id) => (f.type === 'car' && id === carSensor(f) ? (this.carParked(id, f.parked_state) ? { val: tr('Parked'), on: true, icon: 'mdi:car' } : { val: tr('Away'), icon: 'mdi:car-off' }) : {});
     const piece = (f, ids, cls = '') => `<div class="fgrp ${cls}"><div class="fhd">${ic(furnIcon(f))}<span>${esc(furnName(f))}</span></div>${ids.map(id => this._entRow(id, { name: r.names?.[id], ...carVal(f, id) })).join('')}</div>`;
     if (focus && grouped) { // a piece tapped in the 3D view: only what it is linked to, device by device, as in the room's own pop-up
       const ids = this._pieceIds(focus), ds = [...new Set(ids.map(dev.of))], one = ds.length === 1 && ds[0] ? dev.name(ds[0]) : '';
@@ -328,7 +329,7 @@ export class HomePanels {
     // `area_devices`: everything in the room and its Home Assistant area by device, each one a block that folds
     const byDev = grouped ? this._devBlocks(r, { rich: new Map([...lights, ...(ac ? [[r.climate, ac]] : []), ...aps.filter(p => !(r.areaIds || []).some(id => id !== p[0] && dev.of(id) && dev.of(id) === dev.of(p[0])))]),
       ids: [...(r.areaIds || []), ...shown, ...pieces.flatMap(f => f.entities), ...(r.entities || []).map(e => e.id), ...apList.flatMap(a => [a.main, ...(a.ids || [])])].filter(id => id && id !== r.temp && id !== r.hum || (r.areaIds || []).includes(id)),
-      opt: id => { const f = pieces.find(f => f.type === 'car' && f.entities[0] === id), e = (r.entities || []).find(e => e.id === id); return { ...(e?.icon ? { icon: e.icon } : {}), ...(f ? carVal(f, id) : {}) }; }, dev }) : '';
+      opt: id => { const f = pieces.find(f => f.type === 'car' && carSensor(f) === id), e = (r.entities || []).find(e => e.id === id); return { ...(e?.icon ? { icon: e.icon } : {}), ...(f ? carVal(f, id) : {}) }; }, dev }) : '';
     const empty = !byDev && !lights.length && !motion.length && !ac && !extra.length && !devs.length && t == null && !entry.length && !plugs.length && !pieces.length && !other.length && !sensors.length && !aps.length;
     return `<div class="dh">${ic(r.icon)}<h3>${esc(r.name)}</h3>${this._hass?.user?.is_admin && this._editing && !grouped ? `<button class="ibtn edit-only ${ordering ? 'on' : ''}" data-act="reorder" title="${tr(ordering ? 'Save the order' : 'Reorder')}" aria-label="${tr(ordering ? 'Save the order' : 'Reorder')}">${ic(ordering ? 'mdi:check' : 'mdi:swap-vertical')}</button>` : ''}${this._hass?.user?.is_admin && this._editing && !ordering && this._roomRnIds(r).length ? `<button class="ibtn edit-only" data-act="names" title="${tr('Rename devices')}" aria-label="${tr('Rename devices')}">${ic('mdi:pencil-outline')}</button>` : ''}<button class="ibtn" data-act="close">${ic('mdi:close')}</button></div>
       ${ordering ? `<div class="ordhint">${ic("mdi:information-outline")}<span>${tr('Drag rows by their grip or use the arrows, then tap ✓ to save the order.')}</span></div>` : ''}

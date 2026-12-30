@@ -2076,6 +2076,8 @@ try {
     out.lists = box().querySelector('ins')?.textContent === 'Another one' && box().querySelectorAll('li').length === 1 && low() <= 500 && low() > 480;
     sc.scrollTop = 200; await wait(80); out.stays = low() <= 500 && low() > 480; sc.scrollTop = 1e6; await wait(80); out.end = low() < 200; // past the editor: at its end, off the preview
     E._undo(); out.undone = box().hidden;
+    E._config.title = 'T'; E._config.house = { ...E._config.house, wall_height: 2.2 }; E._emit(); if (!E._chOpen) box().querySelector('button').click(); out.two = box().querySelectorAll('[data-chx]').length === 2; // one taken back, the other stays; Undo brings it back
+    [...box().querySelectorAll('li')].find(l => /title/.test(l.textContent)).querySelector('[data-chx]').click(); out.discard = E._config.title === c0.title && E._config.house.wall_height === 2.2 && box().querySelectorAll('li').length === 1; E._undo(); out.back = E._config.title === 'T'; E._undo(); out.clear = box().hidden;
     dlg.dispatchEvent(new CustomEvent('dialog-closed', { bubbles: true, composed: true, detail: { dialog: 'hui-dialog-edit-card' } }));
     home.insertBefore(E, next); dlg.remove(); E._was = null; E._first = was; E._chOpen = false; E.setConfig(c0); E._render(); await wait(300);
     return Object.values(out).every(Boolean) || JSON.stringify(out);
@@ -3275,15 +3277,35 @@ try {
   check('…clearing the words removes them', await p.evaluate(() => !('open_states' in editor._config.panels.security.entrances[0]) && 'closed_states' in editor._config.panels.security.entrances[0]));
   await p.evaluate(() => { editor._config.panels.security.entrances = [{ entity: 'switch.gate_relay', sensor: 'binary_sensor.gate' }]; editor._render(); });
   check('…no word fields with only a contact sensor', await p.evaluate(() => !editor.querySelector('ha-form input[name=open_states]')));
-  // a car: the exact state of its sensor that means parked (only once a sensor is linked)
+  // digital twins: a piece has no link of its own; its twin has the sensors, by type, and is placed from Furniture
   await p.evaluate(() => { editor._step = 'rooms'; const r = editor._config.house.rooms[0]; r.furniture = [...(r.furniture || []), { type: 'car', x: 2, z: 2 }];
     editor._sel = 0; editor._mode = 'furniture'; editor._fsel = r.furniture.length - 1; editor._render(); });
-  check('a car with no sensor has no parked state field', await p.evaluate(() => !editor.querySelector('ha-form input[name=parked_state]')));
-  await p.evaluate(() => { const i = [...editor.querySelectorAll('ha-form input[name=entities]')].pop(); i.value = 'sensor.gate_cam_gate_state'; i.dispatchEvent(new Event('change')); });
-  await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=parked_state]'); i.value = ' In bay '; i.dispatchEvent(new Event('change')); });
-  check('…once linked, the state that means parked is stored', await p.evaluate(() => { const r = editor._config.house.rooms[0]; return r.furniture[r.furniture.length - 1].parked_state === 'In bay'; }));
-  await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=parked_state]'); i.value = ''; i.dispatchEvent(new Event('change')); });
-  check('…and cleared again', await p.evaluate(() => { const r = editor._config.house.rooms[0], f = r.furniture[r.furniture.length - 1]; return !('parked_state' in f) && f.entity === 'sensor.gate_cam_gate_state'; }));
+  check('a piece has no link field; a digital twin can be made of it', await p.evaluate(() => !editor.querySelector('.sh-piece ha-form input[name=entities]') && !!editor.querySelector('[data-twgo]')));
+  await p.evaluate(() => editor.querySelector('[data-twgo]').click());
+  const setIn = (n, v) => p.evaluate(([n, v]) => { const i = editor.querySelector(`.sh-twin ha-form input[name=${n}]`); i.value = v; i.dispatchEvent(new Event('change')); }, [n, v]);
+  await setIn('state', 'sensor.gate_cam_gate_state'); await setIn('parked_state', ' In bay ');
+  check('…it opens in Digital twins, with its type’s sensors', await p.evaluate(() => { const T = editor._config.house.twins, r = editor._config.house.rooms[0], f = r.furniture[r.furniture.length - 1], w = T.find(x => x.id === f.twin); return (editor._step === 'twins' && w?.type === 'car' && w.sensors.state === 'sensor.gate_cam_gate_state' && w.parked_state === 'In bay' && !('entity' in f)) || JSON.stringify([T, f]); }));
+  await setIn('parked_state', '');
+  check('…and cleared again', await p.evaluate(() => { const w = editor._config.house.twins.at(-1); return !('parked_state' in w) && w.sensors.state === 'sensor.gate_cam_gate_state'; }));
+  { const r = await p.evaluate(async () => {
+    const out = {}, V = () => editor._tview, wait = ms => new Promise(r => setTimeout(r, ms)); for (let i = 0; i < 100 && !V()?._three?.cars?.length; i++) await wait(100);
+    const go = async k => { editor.querySelector(`[data-try=${k}]`).click(); for (let i = 0; i < 30 && V()?._three?.cars?.[0]?.t !== (k === 'away' ? 0 : 1); i++) await wait(100); return V()._three.cars[0].t; };
+    const real = JSON.stringify(editor._hass.states), calls = [], cs = editor._hass.callService; editor._hass.callService = (...a) => { calls.push(a); return Promise.resolve(); };
+    out.away = await go('away') === 0; out.here = await go('here') === 1; V()._selectFurn(0); V().more('x'); await V()._hass.callService('switch', 'turn_on', {});
+    out.safe = !calls.length && JSON.stringify(editor._hass.states) === real && Object.keys(V()._hass.states).every(id => id.includes('sweet_home_try')); editor._hass.callService = cs;
+    // a light with its state and its switch apart; not placed yet, then put on the plan from Furniture
+    editor.querySelector('[data-twadd]').click(); editor.querySelector('[data-twnew=lamp]').click(); const w = editor._config.house.twins.at(-1);
+    out.fields = ['state', 'switch', 'name', 'more'].every(n => editor.querySelector(`.sh-twin ha-form input[name=${n}]`)); out.stopped = V()?._config.house.rooms[0].furniture[0].type === 'lamp';
+    w.sensors = { state: 'binary_sensor.gate', switch: 'light.kitchen' }; editor._emit(); editor._render(); editor.querySelector('[data-twplace]').click(); out.placing = editor._step === 'rooms' && editor._place === 'lamp' && !editor._tview;
+    const n = editor._config.house.rooms[0].furniture.length; editor._addPiece(0, editor._place, 1, 1, editor._placeTw); editor._place = null; editor._emit(); editor._render();
+    const f = editor._config.house.rooms[0].furniture[n]; out.placed = f.twin === w.id && !f.entity && editor.querySelector('.sh-twrow').textContent.includes(':');
+    // a config with links of the older way: twins when it opens, nothing sent until something changes, one line in the changes
+    const E = document.createElement('sweet-home-card-editor'), D = document.createElement('hui-dialog-edit-card'); let sent = null; E.solo = true; E.addEventListener('config-changed', e => { sent = e.detail.config; });
+    E.setConfig({ type: 'custom:sweet-home-3d-card', house: { rooms: [{ name: 'A', rects: [[0, 0, 4, 4]], furniture: [{ type: 'lamp', x: 1, z: 1, entity: 'light.kitchen' }, { type: 'sofa', x: 2, z: 3 }] }] } }); E.hass = editor._hass; D.appendChild(E); document.body.appendChild(D); await wait(100);
+    const F = () => E._config.house.rooms[0].furniture[0]; out.quiet = sent === null && F().twin && !F().entity && E.querySelector('.sh-changes').hidden;
+    E._config.house.wall_height = 2; E._emit(); out.said = E._changes().length === 2 && !!E._changes()[0].said && sent.house.twins[0].sensors.state === 'light.kitchen'; D.remove();
+    editor._config.house.rooms[0].furniture.splice(n); delete editor._config.house.twins; return Object.values(out).every(Boolean) || JSON.stringify(out); });
+  check('digital twins: tried in 3D without touching the real device, placed from Furniture, older links turned into twins', r === true, r); }
   await p.evaluate(() => { const r = editor._config.house.rooms[0]; r.furniture.pop(); if (!r.furniture.length) delete r.furniture; editor._fsel = null; editor._mode = 'shape'; editor._emit(); editor._step = 'panels'; editor._render(); });
   await openPanels();
   await p.evaluate(() => { editor._step = 'rooms'; editor._render(); });
@@ -3841,7 +3863,7 @@ try {
     const vh = R.getElementById('viewport').getBoundingClientRect().height, ch = card.getBoundingClientRect().height;
     out.fills = card.getAttribute('layout') === 'grid' && vh > 150 && vh < 300 && Math.abs(R.querySelector('.sh-card').getBoundingClientRect().height - ch) < 2;
     card.layout = undefined; card.style.cssText = '';
-    out.steps = [...editor.querySelectorAll('[data-step]')].map(b => b.dataset.step).join() === 'rooms,look';
+    out.steps = [...editor.querySelectorAll('[data-step]')].map(b => b.dataset.step).join() === 'rooms,twins,look';
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
     const h = editor.querySelector('ha-form input[name=height]'); out.field = !!h && !editor.querySelector('ha-form select[name=start_tab]');
     h.value = '360'; h.dispatchEvent(new Event('change')); out.saved = editor._config.height === 360;

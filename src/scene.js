@@ -1,7 +1,7 @@
 // Sweet Home — the Three.js scene: the house in 3D (walls, rooms, furniture, lights, doors, labels, camera)
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { doorColor, doorMaterial, grain, grainUV, isStone, pieceColor, pieceMaterial, topColor, wallTable } from './doormat.js';
-import { toColor, lineOf, inPoly, clipBox, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions, groupParts } from './model.js';
+import { toColor, lineOf, inPoly, clipBox, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions, groupParts, carSensor } from './model.js';
 import { t as tr } from './i18n.js';
 import { plantParts } from './plants.js';
 import { outerWalls, bulbsAlong, treeSpot, BULB_COLORS } from './christmas.js';
@@ -1189,7 +1189,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             const at = (u, v) => ew ? [x + sg * v, z + u] : [x + u, z + sg * v];
             const lb = (u, v, a, dp, h, col, y = 0, o) => { const [px, pz] = at(u, v); return box(rm, px, pz, ew ? dp : a, ew ? a : dp, h, col, y, o); };
             const lc = (u, v, r, h, col, y = 0, o) => { const [px, pz] = at(u, v); return cyl(rm, px, pz, r, h, col, y, o); };
-            const white = C(f.color, 0xf8fafc), chrome = { r: 0.25, m: 0.8 }, ent = f.entities[0] || null;
+            const white = C(f.color, 0xf8fafc), chrome = { r: 0.25, m: 0.8 }, ent = f.entities.find(e => e !== f.door_sensor) || null;
             if (f.type === 'toilet') {
               lb(0, -Dp / 2 + 0.1, A * 0.92, 0.2, 0.4, white, 0.38, { r: 0.3 }); // tank
               lb(0, -Dp / 2 + 0.11, A * 0.95, 0.22, 0.03, white, 0.78, { r: 0.3 }); // its lid
@@ -1250,13 +1250,14 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
           case 'fridge': case 'freezer': case 'dishwasher': case 'dryer': case 'oven': case 'cooktop': case 'hood': case 'airfryer': case 'coffee': case 'kettle': {
             // kitchen and laundry appliances (appliances.js): a group built facing south, turned to its `facing`
             const [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), ang = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[f.facing] ?? 0;
+            const shut = [].concat(f.door_sensor || []), busy = f.entities.filter(e => !shut.includes(e)); // its door's sensor says nothing about it running
             const A = buildAppliance(T, M, f, { wallH: WALL_H, color: C(f.color, APPLIANCE_COLOR[f.type]) });
             A.g.position.set(gx, 0, gz); A.g.rotation.y = ang; this._at().add(A.g);
             for (const m of A.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
             const spot = (u, v) => [gx + u * Math.cos(ang) + v * Math.sin(ang), gz - u * Math.sin(ang) + v * Math.cos(ang)], ents = f.entities;
-            if (A.drum) this.washers.push({ drum: A.drum, ents, sp: 0 });
+            if (A.drum) this.washers.push({ drum: A.drum, ents: busy, sp: 0 });
             // a hood: its light follows its light entity, when it has one, and its steam the rest (the fan)
-            const own = f.type === 'hood' ? ents.filter(e => e.startsWith('light.')) : [], rest = ents.filter(e => !own.includes(e));
+            const own = f.type === 'hood' ? ents.filter(e => e.startsWith('light.')) : [], rest = busy.filter(e => !own.includes(e));
             if (ents.length && A.steam) {
               const s = A.steam, mat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }), [sx, sz] = spot(s.x, s.z);
               const puffs = [0, 1, 2, 3].map(k => { const m = new T.Mesh(new T.SphereGeometry(0.16 + 0.04 * (k % 3), 12, 10), mat); m.position.set(sx + (k % 3 - 1) * 0.12 * s.size, s.y, sz + (k % 2 - 0.5) * 0.12 * s.size); m.visible = false; this._at().add(m); return m; });
@@ -1268,7 +1269,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             }
             if (ents.length && (A.glow.length || A.door)) {
               const l = A.light, pool = l && floorGlow(N(f.x, 0), N(f.z, 0), l.r, l.color, l.y); if (pool) { [pool.position.x, pool.position.z] = spot(l.x, l.z); pool.material.map = this._softSpot(); }
-              this.appls.push({ scr, type: f.type, glow: A.glow, door: A.door, pool, poolDoor: !!l?.door, ents: own.length ? own : ents, t: 0, a: 0, openT: 0, o: 0 });
+              this.appls.push({ scr, type: f.type, glow: A.glow, door: A.door, pool, poolDoor: !!l?.door, ents: own.length ? own : ents, busy: own.length ? own : busy, t: 0, a: 0, openT: 0, o: 0 });
             }
             break;
           }
@@ -1324,13 +1325,20 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             this.acs.push({ ent: f.entities.find(e => e.startsWith('climate.')) || f.entities[0] || null, unit, pts, life, cx, cz, dx, dz, y, cas: st === 'cassette', on: 0, onT: 0 });
             break;
           }
-          case 'lamp': { // floor lamp: the shade glows (in the light's colour) while its light is on
+          case 'lamp': { // floor lamp, or one on the ceiling (`style: ceiling`): the shade glows (in the light's colour) while its light is on
             const x = N(f.x, 0), z = N(f.z, 0), hh = N(f.h, 1.5), sc = N(f.size, 1), metal = C(f.color, 0x334155);
+            if (f.style === 'ceiling') {
+              const y = N(f.y, WALL_H - 0.07), mat = new T.MeshStandardMaterial({ color: C(f.shade, 0xf5e6c8), emissive: 0xffc27a, emissiveIntensity: 0, roughness: 0.6 });
+              cyl(rm, x, z, 0.23 * sc, 0.025, metal, y + 0.045, { r: 0.4, m: 0.4 });
+              const m = add(rm, new T.CylinderGeometry(0.21 * sc, 0.18 * sc, 0.055, 36), mat, x, y + 0.02, z);
+              this.lamps.push({ m, glow: floorGlow(x, z, 1.25 * sc, 0xffc27a), ents: f.entities, t: 0, col: new T.Color(0xffc27a) });
+              break;
+            }
             cyl(rm, x, z, 0.16 * sc, 0.03, metal, 0, { r: 0.4, m: 0.5 });
             cyl(rm, x, z, 0.018, hh - 0.25 * sc, metal, 0.03, { r: 0.4, m: 0.5 });
             const mat = new T.MeshStandardMaterial({ color: C(f.shade, 0xf5e6c8), emissive: 0xffc27a, emissiveIntensity: 0, roughness: 0.8, side: T.DoubleSide });
             const m = add(rm, new T.CylinderGeometry(0.12 * sc, 0.2 * sc, 0.25 * sc, 24, 1, true), mat, x, hh - 0.125 * sc, z);
-            this.lamps.push({ m, glow: floorGlow(x, z, 0.9 * sc, 0xffc27a), entity: f.entities[0] || null, t: 0, col: new T.Color(0xffc27a) });
+            this.lamps.push({ m, glow: floorGlow(x, z, 0.9 * sc, 0xffc27a), ents: f.entities, t: 0, col: new T.Color(0xffc27a) });
             break;
           }
           case 'fan': { // ceiling fan: the blades turn while the fan is on
@@ -1498,7 +1506,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             car.userData.live = true;
             // what its sensors tell (sensorart.js): doors, windows, boot, bonnet, sunroof, and the cable to its charger
             if (f.doors || f.windows || f.boot || f.bonnet || f.sunroof || f.plug || f.charging) {
-              const S = { kind: 'car', f, rl: f.level ?? 0, t: 0, parked: () => this.card.carParked(f.entities[0], f.parked_state), parts: buildCarLive(T, car, { L, Wd, belt, top, F0, F1, B0, B1, axle, Ra, low, angle: f.door_angle }, { body, glass }) };
+              const S = { kind: 'car', f, rl: f.level ?? 0, t: 0, parked: () => this.card.carParked(carSensor(f), f.parked_state), parts: buildCarLive(T, car, { L, Wd, belt, top, F0, F1, B0, B1, axle, Ra, low, angle: f.door_angle }, { body, glass }) };
               if (f.wallbox && (f.plug || f.charging)) {
                 const [qx, qz] = this.w(f.wallbox[0], f.wallbox[1]), sd = f.port_side === 'left' ? -1 : 1, px = sd * (Wd / 2 + 0.03), pz = axle + 0.02, wy = N(f.wallbox[2], 1);
                 const port = [bx + px * Math.cos(ang) + pz * Math.sin(ang), 0.92, bz - px * Math.sin(ang) + pz * Math.cos(ang)], out = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] }[f.wallbox[3]] || (ang % Math.PI ? [0, Math.sign(bz - qz) || 1] : [Math.sign(bx - qx) || 1, 0]);
@@ -1506,7 +1514,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
               }
               this.sens.push(S);
             }
-            this.cars.push({ g: car, entity: f.entities[0] || null, state: f.parked_state, t: 1, c: null, slide: 0, dir: [Math.sin(ang), Math.cos(ang)], base: [bx, bz] });
+            this.cars.push({ g: car, entity: carSensor(f), state: f.parked_state, t: 1, c: null, slide: 0, dir: [Math.sin(ang), Math.cos(ang)], base: [bx, bz] });
             break;
           }
           case 'tree': { // trunk and a round crown
@@ -2305,7 +2313,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     // washing machines turn their drum while they run (a plug that draws power, a status that is not idle); showers steam
     const anyRuns = ids => (ids.some(id => runs(id, c.s(id))) ? 1 : 0);
     for (const W of this.washers || []) W.on = anyRuns(W.ents);
-    for (const A of this.appls || []) { A.t = A.onState ? (A.ents.some(id => c.v(id) === A.onState) ? 1 : 0) : anyRuns(A.ents); A.openT = A.door && A.ents.some(id => doorOpen(id, c.s(id))) ? 1 : 0; if (A.scr) this._ovenFace(A.scr, ovenTemp(A.ents, id => c.s(id))); }
+    for (const A of this.appls || []) { A.t = A.onState ? (A.ents.some(id => c.v(id) === A.onState) ? 1 : 0) : anyRuns(A.busy || A.ents); A.openT = A.door && A.ents.some(id => doorOpen(id, c.s(id))) ? 1 : 0; if (A.scr) this._ovenFace(A.scr, ovenTemp(A.ents, id => c.s(id))); }
     for (const F of this.fires || []) F.S = c._fireOf(F.f);
     for (const H of this.heats || []) H.t = heatOfAll(H.ents, id => c.s(id));
     for (const S of this.sens || []) syncSensor(S, id => c.s(id));
@@ -2317,8 +2325,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     }
     // lamps glow in their light's colour and brightness, fans turn at their speed, device dots light up
     for (const L of this.lamps || []) {
-      const st = c.s(L.entity), on = st?.state === 'on';
-      L.t = on ? lvlOf(L.entity) : 0;
+      // the first sensor that answers says whether it is on; its brightness and colour are the light's, among them
+      const id = (L.ents || [L.entity]).find(e => !BAD.includes(c.v(e) ?? '')) ?? null, on = c.v(id) === 'on', li = (L.ents || []).find(e => e?.startsWith('light.') && c.v(e) === 'on') ?? id, st = c.s(li);
+      L.t = on ? lvlOf(li) : 0;
       const rc = st?.attributes.rgb_color; if (rc?.length === 3) L.col.copy(srgb(rc)); else L.col.setRGB(1, 0.76, 0.48);
     }
     // blinds: how far down (0 open … 1 closed); robot vacuums: what they are doing
@@ -2333,7 +2342,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     // furniture badges: a dot; the entity's icon while it is on, its room is open or the pointer is over it
     for (const P of this.fpieces || []) {
       if (!P.el) continue;
-      const car = P.f.type === 'car', parked = car && c.carParked(ids0(P), P.f.parked_state);
+      const car = P.f.type === 'car', parked = car && c.carParked(carSensor(P.f), P.f.parked_state);
       const ids = P.f.entities, act = car ? parked : P.f.type === 'tv' ? !!tvSource(ids, c._hass?.states || {}, c._hass?.entities || {}, runs) : P.f.on_state != null ? ids.some(id => c.v(id) === stateWanted(P.f.on_state)) : ids.some(id => c.on(id) || (id.startsWith('climate.') && c.climOn(id))), na = ids.every(id => BAD.includes(c.v(id) ?? ''));
       const cam = P.f.type === 'camera' && !!c.cameraOf(P.f), big = act || cam || this.sel === P.f.room || this.hoverF === P.idx; // a camera with a picture to show: always its icon
       const st = c.s(ids[0]), icon = P.f.icon || (cam ? 'mdi:cctv' : null) || (car ? (parked ? 'mdi:car' : 'mdi:car-off') : st ? st.attributes.icon || domIcon(ids[0].split('.')[0], st.state, st.attributes) : furnIcon(P.f));

@@ -5,6 +5,7 @@
  * Nothing here is specific to one house: every entity is either configured or discovered.
  */
 
+import { expandTwins } from './twins.js';
 import { hexColor } from './surfaces.js';
 import { zbConfig } from './zigbee.js';
 import { doorMaterial } from './doormat.js';
@@ -202,6 +203,9 @@ export function roleOf(R, id) {
 export const roomIdOf = (rc, i, R) => String(rc.id || slug(rc.area || rc.name || R?.areas?.[rc.area]?.name || `Room ${i + 1}`));
 // entities one furniture piece is linked to (`entity`, `entities`, or a charger's plug)
 export const furnEntities = f => arr(f.entities ?? f.entity ?? (f.type === 'charger' ? f.plug : null)).map(e => (typeof e === 'string' ? e : e?.entity || e?.id)).filter(Boolean);
+
+// the sensor that says whether a car is parked (null: none, always there): its twin's (`parked`), else the first linked one
+export const carSensor = f => (f.parked !== undefined ? f.parked || null : f.entities[0] || null);
 
 // furniture types: [name, icon] (the card's popup and the card editor's palette)
 export const FURN_TYPES = { bed: ['Bed', 'mdi:bed'], sofa: ['Sofa', 'mdi:sofa'], table: ['Table', 'mdi:table-furniture'], chair: ['Chair', 'mdi:chair-rolling'],
@@ -872,7 +876,8 @@ export function cleanConfig(cfg) {
   const H = c.house = { ...c.house };
   const objs = k => { if (H[k] !== undefined) H[k] = arr(H[k]).filter(isObj); };
   const segs = k => { if (Array.isArray(H[k])) H[k] = H[k].filter(segOk); else if (H[k] !== undefined && H[k] !== 'none' && H[k] !== 'auto') delete H[k]; };
-  objs('doors'); objs('lock_badges'); objs('door_info'); objs('levels'); objs('furniture'); objs('roofs');
+  objs('doors'); objs('lock_badges'); objs('door_info'); objs('levels'); objs('furniture'); objs('roofs'); objs('twins');
+  if (H.twins) { const ids = new Set(); H.twins = H.twins.filter(t => t.id != null && typeof t.type === 'string' && !ids.has(String(t.id)) && ids.add(String(t.id))).map(t => (t.sensors === undefined || isObj(t.sensors) ? t : { ...t, sensors: {} })); if (!H.twins.length) delete H.twins; }
   segs('openings'); segs('windows');
   if (H.walls !== undefined) H.walls = arr(H.walls).filter(segOk);
   if (H.extra_walls !== undefined) H.extra_walls = arr(H.extra_walls).filter(w => segOk(w) || (isObj(w) && ptOk(w.from) && ptOk(w.to)));
@@ -896,7 +901,7 @@ export function cleanConfig(cfg) {
 
 const MODE_ICON = { scene: 'mdi:palette', script: 'mdi:script-text-play', automation: 'mdi:robot', input_boolean: 'mdi:toggle-switch-outline', switch: 'mdi:toggle-switch-outline', light: 'mdi:lightbulb', fan: 'mdi:fan', input_button: 'mdi:gesture-tap-button', button: 'mdi:gesture-tap-button' };
 export function buildModel(cfg = {}, hass) {
-  cfg = cleanConfig(cfg);
+  cfg = expandTwins(cleanConfig(cfg)); // a piece with a digital twin gets its links (twins.js)
   const R = registry(hass, cfg.device_cards !== false), ownNames = dashNames(cfg); // the names given on this dashboard (names.js)
   const house = cfg.house || {};
   const states = R.states;

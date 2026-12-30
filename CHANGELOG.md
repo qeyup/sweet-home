@@ -5,8 +5,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ## Unreleased
 
+### Added
+- Digital twins (`house.twins`): each device is defined once, with its type and the sensors that change its state (a light: its state and its switch), in a new step of the editor that draws it in 3D and tries its states without touching the real device. They are placed on the plan from Furniture, where pieces are no longer linked to entities one by one. Pieces linked the older way keep working, and become twins when the editor opens. A lamp can hang from the ceiling (`style: ceiling`).
+
 ### Fixed
-- Editor: before saving, a bar over Home Assistant's Save button counts the changes made since the editor was opened; tapped, it lists each one, old value → new value.
+- Editor: before saving, a bar over Home Assistant's Save button counts the changes made since the editor was opened; tapped, it lists each one, old value → new value, with a button to discard only that one.
+- 3D view: an appliance's open door no longer counts as the appliance running, when its digital twin has a door sensor.
 - Christmas decorations are off unless `christmas` is set in YAML; the editor no longer has the option.
 - Editor: a roof with `own_floor` is in the list of floors, with its solar panels: tap them to link their sensors, drag them, add more, rename the roof. The preview shows the roof meanwhile, and the attic's plan no longer mixes them with its furniture.
 - `facade`: walls and windows are cut clean, showing the brick or colour in the section, with no dark top or coping laid over them; the walls to a garden or a yard have the facade too.

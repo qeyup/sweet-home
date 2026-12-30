@@ -27,7 +27,8 @@ import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUn
 import { streamPaths, tidy } from '../src/camlive.js';
 import { tvSource, cameraRoles, cameraOf, turnOf, reading, carLive } from '../src/sensorart.js';
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
-import { configChanges, valueText } from '../src/changes.js';
+import { configChanges, discardChange, valueText } from '../src/changes.js';
+import { linkTwins, twinLinks, withTwin, newTwin, triesOf, tryTwin, TWIN_TYPES } from '../src/twins.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { heatOf, heatOfAll, pipeRuns } from '../src/heatart.js';
 import { dashNames, setDashName, oneName } from '../src/names.js';
@@ -2404,6 +2405,25 @@ test('walls that meet: their ends are cut to fit at any angle', () => {
   const [, w] = out([[[0, 0, 4, 0]], [[2, 0, 2, 3], 0.1]]); assert.ok(has(w, [1.95, 0.1]) && !w.some(p => p[1] < -0.001)); // against the side of one
 });
 
+test('digital twins: linked pieces turn into twins and draw the same; a twin tells a piece its links', () => {
+  const states = { 'light.a': { state: 'on', attributes: {} }, 'binary_sensor.fridge_door': { state: 'off', attributes: { device_class: 'door' } } }, at = id => states[id]?.attributes;
+  const F = [{ type: 'floorheat', x: 1, z: 1, entity: 'climate.down' }, { type: 'floorheat', x: 6, z: 1, entity: 'climate.down' }, { type: 'lamp', x: 2, z: 2, name: 'Lamp', entity: 'light.a' }, { type: 'fridge', x: 3, z: 1, entity: 'binary_sensor.fridge_door' }, { type: 'sofa', x: 2, z: 3 },
+    { type: 'car', x: 3, z: 3, entities: ['binary_sensor.plug', 'lock.car'], plug: 'binary_sensor.plug', parked_state: 'on', doors: { front_left: 'binary_sensor.fl' } }, { type: 'camera', x: 1, z: 0, entities: ['binary_sensor.yard_motion', 'binary_sensor.yard_person'], stream: 'yard' },
+    { type: 'group', x: 1, z: 1, entity: 'switch.block', on_state: 'off', parts: [{ type: 'box' }] }, { type: 'charger', x: 1, z: 2, plug: 'switch.p' }];
+  const cfg = { house: { rooms: [{ name: 'A', rects: [[0, 0, 9, 4]], furniture: F }] } }, was = JSON.stringify(cfg), { config, n } = linkTwins(cfg, at), T = config.house.twins;
+  assert.equal(JSON.stringify(cfg), was); assert.equal(n, 8); assert.equal(T.length, 7); // one thermostat heats two places
+  assert.ok(config.house.rooms[0].furniture.every(f => f.type === 'sofa' ? !f.twin : f.twin && !f.entity && !f.entities && !f.plug));
+  assert.equal(T.find(x => x.type === 'fridge').sensors.door, 'binary_sensor.fridge_door');
+  const hass = { states, entities: {}, devices: {}, areas: {}, floors: {} }, a = buildModel(cfg, hass).furniture, b = buildModel(config, hass).furniture;
+  a.forEach((f, i) => { for (const k of ['type', 'name', 'x', 'z', 'entities', 'plug', 'parked_state', 'on_state', 'stream', 'doors', 'parts']) assert.deepEqual(b[i][k], f[k], `${f.type} ${k}`); });
+  assert.equal(linkTwins(config, at).config, config); // once
+  assert.deepEqual(twinLinks({ type: 'lamp', sensors: { switch: 'switch.s', state: 'binary_sensor.b' } }).entities, ['binary_sensor.b', 'switch.s']); // its state first
+  assert.equal(withTwin({ type: 'car', twin: 'c' }, [{ id: 'c', type: 'car', sensors: { plug: 'binary_sensor.p' } }]).parked, false); // plugged in says nothing about being there
+  assert.deepEqual(cleanConfig({ house: { twins: [{ id: 'a', type: 'tv' }, { id: 'a', type: 'pc' }, 3, { type: 'tv' }] } }).house.twins, [{ id: 'a', type: 'tv' }]);
+  for (const k of TWIN_TYPES) { const w = newTwin(k, []); for (const [s] of triesOf(w)) { const { twin, states } = tryTwin(w, s); assert.ok(Object.keys(states).every(id => id.includes('.sweet_home_try_')), k); assert.ok(twinLinks(twin)); } }
+  const boiler = { id: 'b', type: 'group', on_state: 'off', sensors: { state: 'switch.block' } }; assert.equal(tryTwin(boiler, 'on').states['switch.sweet_home_try_state'].state, 'off'); assert.equal(tryTwin(boiler, 'off').states['switch.sweet_home_try_state'].state, 'on');
+});
+
 test('editor: the changes to save, old value and new, things in a list told apart wherever they are', () => {
   const room = (name, furniture, more = {}) => ({ name, rects: [[0, 0, 4, 3]], furniture, ...more });
   const a = { title: 'A', house: { rooms: [room('Salon', [{ type: 'sofa', x: 1, z: 1 }, { type: 'sofa', x: 3, z: 1 }, { type: 'tv', x: 2, z: 0 }]), room('Bath', [])] } };
@@ -2417,4 +2437,9 @@ test('editor: the changes to save, old value and new, things in a list told apar
   assert.deepEqual(go(b => { b.house.rooms.reverse(); }), ['house/rooms order']);
   assert.deepEqual(go(b => { delete b.house.rooms[0].furniture; }).length, 3);
   assert.equal(valueText('x'.repeat(200)).length, 140);
+  // each one taken back on its own: that one is gone, the others stay; all of them: as it was
+  const b = structuredClone(a); b.title = 'B'; b.look = { x: 1 }; b.house.rooms[0].furniture.splice(1, 1); b.house.rooms[0].furniture[0].x = 9; b.house.rooms[0].furniture.push({ type: 'pc', x: 1 }); delete b.house.rooms[0].rects; b.house.rooms[1].furniture = [{ type: 'bed' }]; b.house.rooms.reverse();
+  const L = configChanges(a, b), key = c => JSON.stringify([c.path, c.from, c.order ? 0 : c.to]); assert.ok(L.length >= 7);
+  L.forEach(c => { const rest = configChanges(a, discardChange(b, c)); assert.equal(rest.length, L.length - 1, key(c)); });
+  for (const last of [0, -1]) { let o = b, n = 0; while (configChanges(a, o).length && n++ < 30) o = discardChange(o, configChanges(a, o).at(last)); assert.deepEqual(o, a); }
 });

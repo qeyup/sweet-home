@@ -288,7 +288,7 @@ export class SweetHomeCard extends HTMLElement {
     this._unmountCams(); if (this._visH) { document.removeEventListener('visibilitychange', this._visH); this._visH = null; }
     if (this._three) this._three.pause();
     // while the dashboard or this card is being edited: the 3D view is kept for the card that replaces this one
-    if (this._three && (this._previewProp || this._editModeProp || window.__sweetHomeEditor?.isConnected) && this.$('viewport')) {
+    if (this._three && !this.constructor.ALONE && (this._previewProp || this._editModeProp || window.__sweetHomeEditor?.isConnected) && this.$('viewport')) {
       if (SHARED && SHARED.scene !== this._three) dropShared();
       setShared({ scene: this._three, vp: this.$('viewport'), owner: this, mode: this._mode, level: this._level, sel: this._sel, tab: this._tab, timer: setTimeout(dropShared, 5000) });
       this._three = null; this._gaveAway = true;
@@ -1707,6 +1707,38 @@ export class SweetHome3DCard extends SweetHomeCard {
     if (over > 0 && over < 200) { set(`${Math.max(200, h - over)}px`); if (document.scrollingElement.scrollHeight - window.innerHeight >= over) set(`${h}px`); } // no help: the space is not the card's
   }
 }
+// one digital twin on its own, in the card editor (its Digital twins step): the same 3D view with nothing around it. It is
+// fed states of its own (twins.js `tryTwin`), and a tap on it does nothing, so no real device is ever touched from here.
+export class SweetHomeTwinView extends SweetHome3DCard {
+  static TYPE = 'sweet-home-twin-view';
+  static ALONE = true; // its 3D view is not handed to another card, nor taken from one
+  _isEditing() { return false; }
+  _onlyNow() { return null; }
+  _syncHold() {}
+  _followRoof() {}
+  _loadEPrefs() {}
+  _loadHistory() {}
+  _loadETotals() {}
+  _select() {}
+  _selectFurn() {}
+  _openInfo() {}
+  _openCam() {}
+  _hintShow() {}
+  more() {}
+  constructor() { super(); this._solid = true; } // nothing is seen through
+  _build(...a) {
+    super._build(...a);
+    const s = document.createElement('style'); s.textContent = '.stage-top,.labels,.legend,.hint,.lvls,.zoomb,.eflow,.foot,.sver,.foldnote,#pickrow{display:none!important}.viewport{border:0!important}'; this.shadowRoot.appendChild(s);
+  }
+  // `look`: { angle, down, radius, height } of the camera: from the front, a little to one side
+  async _init3d() {
+    await super._init3d(); const S = this._three, L = this.look; if (!S || !L || S._framed) return; S._framed = true;
+    for (const R of Object.values(S.rooms)) for (const m of [R.lamp, ...(R.cl || []).map(x => x.lamp)]) if (m) m.scale.setScalar(0); // no room ball: only the device
+    for (const o of [S.goal, S.orbit]) { o.theta = L.angle; o.phi = L.down; o.radius = L.radius; o.target.set(0, L.height, L.z || 0); } S._dirty = true; S._wake?.();
+  }
+  stop() { const S = this._three; this._three = null; this._initN = (this._initN || 0) + 1; clearTimeout(this._rbT); this.remove(); if (S) try { S.pause(); S.renderer?.dispose(); S.ro?.disconnect(); S.io?.disconnect(); } catch (e) { /* gone */ } }
+}
+if (!customElements.get('sweet-home-twin-view')) customElements.define('sweet-home-twin-view', SweetHomeTwinView);
 if (!customElements.get('sweet-home-card')) customElements.define('sweet-home-card', SweetHomeCard);
 if (!customElements.get('sweet-home-3d-card')) customElements.define('sweet-home-3d-card', SweetHome3DCard);
 window.customCards = window.customCards || [];
