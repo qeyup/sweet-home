@@ -700,6 +700,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const wallMat = new T.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.85 });
     const capMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
     const facade = this.facade = MODEL.facade && facadeMaterial(T, MODEL.facade, toColor);
+    // where the walls of the house are cut: brick (or the facade's colour) on the outer ones, glass on their windows
+    const brickCap = facade ? facade.clone() : null, glassCap = facade ? new T.MeshStandardMaterial({ color: 0xa9dcff, transparent: true, opacity: 0.7, roughness: 0.1, emissive: 0x3b82f6, emissiveIntensity: 0.12 }) : null;
     const glassMat = new T.MeshPhysicalMaterial({ color: 0x9ad7ff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.15 });
     const frameMat = new T.MeshStandardMaterial({ color: 0x5b6472, roughness: 0.5, metalness: 0.4 });
     const winMat = this.winMat = MODEL.frames != null ? new T.MeshStandardMaterial({ color: toColor(MODEL.frames, 0xffffff), roughness: 0.55 }) : frameMat; // the windows' frames
@@ -708,11 +710,11 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const add = (mat, x1, z1, x2, z2, y0, h, thick, cast = true, over = thick, side = 0) => {
       const at = side ? (join?.t ?? 0) / 2 + 0.005 : 0, across = side < 0 ? [-at - thick / 2, -at + thick / 2] : [at - thick / 2, at + thick / 2];
       const len = Math.hypot(x2 - x1, z2 - z1), g = join && (over || side) ? wallSolid(T, wallOutline([x1, z1, x2, z2], join.t, join.meets, { from: across[0], to: across[1], free: over / 2 }), h) : new T.BoxGeometry(len + over, h, thick), u0 = ((x1 + x2) * (x2 - x1) + (z1 + z2) * (z2 - z1)) / 2 / (len || 1);
-      if (mat === facade) metreUV(g, h, u0, y0);
-      const m = new T.Mesh(g, mat); if (mat === facade) m.userData.uv = [u0, y0];
+      const brick = mat === facade || mat === brickCap; if (facade && brick) metreUV(g, h, u0, y0);
+      const m = new T.Mesh(g, mat); if (facade && brick) m.userData.uv = [u0, y0];
       const [cx, cz] = this.w((x1 + x2) / 2, (z1 + z2) / 2);
       m.position.set(cx, y0 + h / 2, cz); m.rotation.y = -Math.atan2(z2 - z1, x2 - x1); m.castShadow = cast; m.receiveShadow = true; this._at().add(m); cur?.push(m); yard?.push(m);
-      if (cut) { m.userData.y0 = y0; m.userData.h = h; m.userData.cap = mat === capMat || mat === kerbMat; cut.push(m); }
+      if (cut) { m.userData.y0 = y0; m.userData.h = h; m.userData.cap = [capMat, brickCap, glassCap, kerbMat].includes(mat); cut.push(m); }
       return m;
     };
     // `wall_fade: ghost`: the same walls keep their height and turn almost clear instead (`wall_opacity`, 0.1)
@@ -724,7 +726,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const fade = this.card?._config?.wall_fade === true; let cur = null; this.fadeWalls = [];
     // an outer wall has no room on one of its sides: it is drawn thicker
     const inOne = R => (x, z, l) => R.some(r => r.level === l && (r.poly ? inPoly(x, z, r.poly) : r.rects.some(([a, b, c, d]) => x > a && x < c && z > b && z < d)));
-    const inside = inOne(ROOMS), indoor = inOne(MODEL.allRooms || ROOMS); // one room shown alone: its walls stay as they are in the whole house
+    const inside = inOne(ROOMS), indoor = inOne(MODEL.allRooms || ROOMS), housed = inOne((MODEL.allRooms || ROOMS).filter(r => !r.outdoor)); // one room shown alone: its walls stay as they are in the whole house
     const fenceMat = new T.MeshStandardMaterial({ color: 0x6b4f35, roughness: 0.85 }), boardMat = new T.MeshStandardMaterial({ color: 0x9a7552, roughness: 0.9 });
     const kerbMat = new T.MeshStandardMaterial({ color: 0xaeb6c0, roughness: 0.95 });
     const glassWall = new T.MeshPhysicalMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.08, depthWrite: false });
@@ -757,7 +759,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       cut = cutaway && (!type || type === 'w' || type === 'win' || gw) ? [] : null;
       const dn = this.ghostOp != null && outer && !o ? 0.02 : 0; // what is under a wall that can turn clear stops 2 cm short: the wall reaches down to it
       // the facade: a thin skin on the outside of an outer wall
-      const inP = facade && outer && indoor(mx + nx, mz + nz, lvl ?? 0), skin = facade && outer && (!type || type === 'w' || type === 'win') && inP !== indoor(mx - nx, mz - nz, lvl ?? 0)
+      const inP = facade && housed(mx + nx, mz + nz, lvl ?? 0), face = facade && !o && (!type || type === 'w' || type === 'win') && inP !== housed(mx - nx, mz - nz, lvl ?? 0); // also the walls to a garden or a yard
+      const skin = face
         ? (y0, h) => add(facade, x1, z1, x2, z2, y0 || -dn, y0 ? h : h + dn, 0.02, false, type === 'win' ? 0 : t + 0.02, inP ? -1 : 1) : () => {};
       if (type === 'half') { // a low wall (kitchen bar, stair rail): `height`, else about two thirds of the wall
         const h = Math.min(WALL_H, o?.h ?? Math.max(0.5, WALL_H * 0.62));
@@ -799,11 +802,11 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         if (low) add(winMat, x1, z1, x2, z2, sill, 0.04, t + 0.02, true, 0);
         add(glassMat, x1, z1, x2, z2, low, top - low, 0.04, false);
         if (top < WALL_H - 0.02) { add(winMat, x1, z1, x2, z2, top - 0.04, 0.04, t + 0.02, true, 0); add(wallMat, x1, z1, x2, z2, top, WALL_H - top, t); skin(top, WALL_H - top); }
-        add(capMat, x1, z1, x2, z2, WALL_H, 0.04, t);
+        if (face && top > WALL_H - 0.02) add(glassCap, x1, z1, x2, z2, WALL_H, 0.04, 0.06, false, 0); else add(face ? brickCap : capMat, x1, z1, x2, z2, WALL_H, 0.04, t);
       } else {
         const h = o?.h ? Math.min(WALL_H, o.h) : eave ?? WALL_H;
         add(wallMat, x1, z1, x2, z2, -dn, h + dn, t, true, over); if (!o) skin(0, h);
-        add(capMat, x1, z1, x2, z2, h, 0.04, t + 0.005, false, over);
+        add(face ? brickCap : capMat, x1, z1, x2, z2, h, 0.04, t + 0.005, false, over);
       }
       if (cur?.length) { // its own materials, so it can fade alone; `out`: the side away from the rooms
         const inN = inside(mx + nx, mz + nz, lvl ?? 0), out = [inN ? -nx / 0.3 : nx / 0.3, inN ? -nz / 0.3 : nz / 0.3];
@@ -826,7 +829,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       this._cl = R.own ?? R.level; const A = buildRoof(T, R, (x, z) => this.w(x, z), toColor(R.color, 0x9a5540), facade, toColor(MODEL.frames, 0x334155), under(R)); this._at().add(A.g); return A;
     });
     // a roof on a floor of its own: the attic keeps its end walls, as high as any wall and cut along the slopes
-    this.gables3 = (MODEL.roofs || []).filter(R => R.own != null && WALL_H > R.eave + 0.05).map(R => { this._cl = R.level; const A = buildGables(T, R, (x, z) => this.w(x, z), WALL_H, facade, capMat); this._at().add(A.g); return A; });
+    this.gables3 = (MODEL.roofs || []).filter(R => R.own != null && WALL_H > R.eave + 0.05).map(R => { this._cl = R.level; const A = buildGables(T, R, (x, z) => this.w(x, z), WALL_H, facade, brickCap || capMat); this._at().add(A.g); return A; });
   }
 
   _ovenFace(S, txt) {
