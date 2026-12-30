@@ -12,7 +12,7 @@ export class RenameTools {
   // changed. They are saved together with ✓ (Done); an empty field goes back to the entity's own name.
   // every entity of a room that its rename view lists (none: the room popup gets no pencil)
   _roomRnIds(r) {
-    return [...new Set([...(r.lights || []), r.climate, r.temp, r.hum, ...(r.motion || []), ...(r.doors || []), ...(r.locks || []), ...(r.plugs || []).map(p => p.id), r.fan, r.media, ...(r.entities || []).map(e => e.id), ...(r.furnEnts || [])].filter(id => id && this.s(id)))];
+    return [...new Set([...(r.lights || []), r.climate, r.temp, r.hum, ...(r.readings || []).map(x => x[1]), ...(r.motion || []), ...(r.doors || []), ...(r.locks || []), ...(r.plugs || []).map(p => p.id), r.fan, r.media, ...(r.entities || []).map(e => e.id), ...(r.furnEnts || [])].filter(id => id && this.s(id)))];
   }
   _rRename(r) {
     const ids = this._roomRnIds(r);

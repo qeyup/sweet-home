@@ -68,11 +68,11 @@ The dashboard is generated for you until you take control of it:
           partition, a kitchen half wall, a glass screen, a garden fence or a curved garden wall. Tap one to set its kind
           (wall, half wall, glass, fence or trellis fence), height and bend, or drag it to move it. Doors, gates and openings cut
           separate walls too.
-      - **Devices**: what each room shows in its popup. Devices in the room's area are found on their own. Remove
-        what you don't want (appliances too: ✕, and *Back to what the area has* undoes it), add other devices from the area, or add any entity. Edit a name to rename the entity on this
-        dashboard (Home Assistant is not changed). Set how each light is drawn (ceiling
-        light, spots, LED strip, TV backlight), with or without colors. For an LED strip, pick the walls it runs along and
-        whether it stops where a wall is missing. A list shows devices that are in no room yet.
+      - **Sensors**: what tells how the room is, always the same list: temperature, humidity, light level, motion and
+        presence, people detected, CO₂, air quality and noise. The sensors in the room's area are picked on their own;
+        type to pick another, or clear the field if the room has none. They show in the room's popup. Lights, TVs and
+        other devices are placed as digital twins; the ones in the room's area still show in its popup and light up in
+        3D. `room_devices: true` in the card's YAML adds the full device list here, with where each light hangs.
       - **Furniture**: find a piece by name with the search box (other words work too: *fridge*, *couch*, *hob*), or in
         its group: Furniture, Kitchen & appliances, Bathroom & laundry, Lights & devices, Garden & car. A room starts on its own
         group. Pick the piece, then tap the plan to place it. Small appliances (a kettle, a coffee machine, a cooktop) put on a

@@ -2151,9 +2151,9 @@ try {
           n++; const gap = b.top - a.bottom, min = q.tagName === 'HA-FORM' ? 20 : 8; if (gap < min) bad.push(`${step}/${mode || ''}: ${f.textContent.trim().slice(0, 24)} ${Math.round(gap)}`);
         }
       };
-      await look('panels'); await look('look'); await look('rooms', 'entities');
+      await look('panels'); await look('look'); editor._config.room_devices = true; await look('rooms', 'entities');
       const any = editor.querySelector('.sh-anyslot'), under = any && editor.querySelector('[data-free]').getBoundingClientRect().top - any.lastElementChild.getBoundingClientRect().bottom;
-      [editor._step, editor._mode, editor._sel, editor._dsel] = keep; editor._panOpen?.clear(); editor._freeOpen = false; editor._render(); await wait(50);
+      delete editor._config.room_devices; [editor._step, editor._mode, editor._sel, editor._dsel] = keep; editor._panOpen?.clear(); editor._freeOpen = false; editor._render(); await wait(50);
       return (n > 8 && !bad.length && under >= 12) || JSON.stringify({ n, bad, under });
     }); check('the editor leaves space between its fields', r === true, r); }
   { // a door's Material: saved, the picker follows its colour; a colour stays when the material changes; Default removes it
@@ -2246,9 +2246,9 @@ try {
     const keep = await p.evaluate(() => { editor._goLevel(0); editor._sel = 0; editor._mode = 'shape'; editor._stool = 'rect'; editor._render(); return JSON.stringify(editor._config.house.rooms); });
     check('Rooms step: no setup guide once there are rooms', await p.evaluate(() => !editor.querySelector('.sh-prog, .sh-guide')));
     check('…floors, undo / redo and grid share one toolbar row', await p.evaluate(() => { const t = editor.querySelector('.sh-rtools'); return !!t && !!t.querySelector('.sh-lvseg [data-lv="0"].on') && !!t.querySelector('[data-addlv]') && !!t.querySelector('[data-undo]') && !!t.querySelector('[data-grid]'); }));
-    check('…room cards show a status line (shape, devices, furniture), an Add room card, and Devices mode', await p.evaluate(() => {
-      const c = editor.querySelector('.sh-rc[data-room="0"]'); return !!c && c.classList.contains('on') && /Shape ✓ · \d+ devices?/.test(c.querySelector('small').textContent) && !!editor.querySelector('.sh-rc.add [data-add]')
-        && editor.querySelector('[data-mode=entities]').textContent.trim() === 'Devices';
+    check('…room cards show a status line (shape, sensors, furniture), an Add room card, and Sensors mode', await p.evaluate(() => {
+      const c = editor.querySelector('.sh-rc[data-room="0"]'); return !!c && c.classList.contains('on') && /Shape ✓ · \d+ sensors?/.test(c.querySelector('small').textContent) && !!editor.querySelector('.sh-rc.add [data-add]')
+        && editor.querySelector('[data-mode=entities]').textContent.trim() === 'Sensors';
     }));
     check('…a room without a shape says so on its card, in amber', await p.evaluate(() => { const r = editor._config.house.rooms[0], k = r.rects, kp = r.points; delete r.rects; delete r.points; editor._render(); const s = editor.querySelector('.sh-rc[data-room="0"] small'); const ok = s.classList.contains('warn') && s.textContent === 'No shape yet'; if (k) r.rects = k; if (kp) r.points = kp; editor._render(); return ok; }));
     const room0 = () => p.evaluate(() => editor._config.house.rooms[0]);
@@ -2347,6 +2347,18 @@ try {
     await p.evaluate(([k, dk]) => { editor._config.house.rooms = JSON.parse(k); editor._config.house.doors = JSON.parse(dk); editor._goLevel(0); editor._sel = 0; editor._emit(); editor._render(); }, [keep, keepDoors]);
   }
   await p.evaluate(() => { editor._goLevel(0); editor._sel = 0; editor._mode = 'entities'; editor._render(); });
+  { const r = await p.evaluate(async () => { // Sensors: always the same list; the area's are picked; emptied, set and back to the area's
+      const keep = JSON.stringify(editor._config), H = editor._hass, out = {}, R = () => editor._config.house.rooms[0]; delete R().temperature; delete R().motion;
+      editor.hass = { ...H, states: { ...H.states, 'sensor.lux1': { entity_id: 'sensor.lux1', state: '182', attributes: { device_class: 'illuminance', unit_of_measurement: 'lx', friendly_name: 'Lux' } } } }; editor._render();
+      const rows = () => [...editor.querySelectorAll('[data-sensor]')], row = k => editor.querySelector(`[data-sensor=${k}]`), set = (k, v) => { row(k).querySelector('ha-form').dispatchEvent(new CustomEvent('value-changed', { detail: { value: { [k]: v } } })); };
+      out.list = rows().map(x => x.dataset.sensor).join() === 'temperature,humidity,illuminance,motion,count,co2,air,noise'; out.only = !editor.querySelector('.sh-anyslot, [data-role], [data-lfx], [data-aps]');
+      const f = row('temperature').querySelector('ha-form'), had = f.data.temperature; out.found = !!had && /found in area/.test(row('temperature').textContent); out.empty = /no sensor/.test(row('co2').textContent) && row('co2').querySelector('ha-form').data.co2 === '';
+      set('temperature', undefined); out.off = R().temperature === null && /no sensor/.test(row('temperature').textContent); set('temperature', had); out.auto = !('temperature' in R());
+      set('illuminance', 'sensor.lux1'); out.lux = R().illuminance === 'sensor.lux1'; set('motion', []); out.many = Array.isArray(R().motion) || !('motion' in R());
+      R().plugs = ['switch.gone']; editor._render(); editor.querySelector('[data-off="switch.gone"]').click(); out.gone = !('plugs' in R());
+      const m = (await import('/src/model.js')).buildModel({ ...editor._config }, editor._hass).rooms[0]; out.model = JSON.stringify(m.readings) === '[["illuminance","sensor.lux1"]]' && m.lights.length > 0 || JSON.stringify([m.readings, m.lights]);
+      editor._config = JSON.parse(keep); editor.hass = H; editor._config.room_devices = true; editor._emit(); editor._render(); return Object.values(out).every(x => x === true) || JSON.stringify(out);
+    }); check('Rooms → Sensors: the same list for every room, each with its sensor or empty; the room\'s lights stay', r === true, r); }
   check('editor: a room\'s people sensors: any count, on / off or phone sensor is added to People Detected, and removed', await p.evaluate(async () => {
     const r0 = JSON.stringify(editor._config.house.rooms[0]), R = () => editor._config.house.rooms[0], add = v => { const i = editor.querySelector('.sh-anyslot input[name=people]'); i.value = v; i.dispatchEvent(new Event('change')); };
     add('binary_sensor.x_person'); add('sensor.x_area'); const got = JSON.stringify(R().count), shown = editor.querySelectorAll('[data-role=count] .sh-ent').length;
@@ -2398,6 +2410,7 @@ try {
   check('renaming in the editor list: a name on this dashboard only', await p.evaluate(() => editor._config.house.rooms[0].names?.['light.living_room'] === 'Ceiling strip' && !(window.ws || []).some(m => m.type === 'config/entity_registry/update')));
   await p.evaluate(() => { const i = editor.querySelector('[data-rename="script.movie_night"]'); i.value = 'Cinema'; i.dispatchEvent(new Event('change')); });
   check('renaming an entity Home Assistant can\'t rename: a name in this card', await p.evaluate(() => editor._config.house.rooms[0].names?.['script.movie_night'] === 'Cinema'));
+  await p.evaluate(() => { delete editor._config.room_devices; });
   await p.evaluate(() => settle());
   await p.evaluate(() => card._select('living_room')); await p.waitForTimeout(200);
   check('the popup uses the card name', await p.evaluate(() => card.shadowRoot.getElementById('drawer').textContent.includes('Cinema')));

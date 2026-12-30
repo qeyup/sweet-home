@@ -539,7 +539,7 @@ export class SweetHomeCard extends HTMLElement {
     }
 
     const all = (...a) => a.flat(Infinity).filter(Boolean);
-    const roomEnts = ROOMS.map(r => [r.temp, r.temp2, r.hum, r.lights, r.motion, r.climate, r.count, r.fan, r.locks, r.doors, (r.doors || []).map(d => DOOR_INFO[d]?.timeout), (r.plugs || []).map(p => [p.id, p.power]), r.media, (r.entities || []).map(e => e.id), r.furnEnts, MODEL.deviceCards ? (r.appliances || []).map(a => a.ids) : []]);
+    const roomEnts = ROOMS.map(r => [r.temp, r.temp2, r.hum, (r.readings || []).map(x => x[1]), r.lights, r.motion, r.climate, r.count, r.fan, r.locks, r.doors, (r.doors || []).map(d => DOOR_INFO[d]?.timeout), (r.plugs || []).map(p => [p.id, p.power]), r.media, (r.entities || []).map(e => e.id), r.furnEnts, MODEL.deviceCards ? (r.appliances || []).map(a => a.ids) : []]);
     const acEnts = E.acs.map(a => [a.id, a.power, this._acExtras(a.id)]);
     const glanceEnts = all(E.alarm, E.doors.map(d => d.id), E.locks.map(l => l.id), roomEnts, acEnts, E.energy.grid, E.energy.solar,
       E.water.tank, E.car.charging, E.car.parking, E.car.lock, E.car.doors, E.car.boot, E.music.players, E.cameras.map(c => [c.person, c.car]), (E.media.tvs || []).map(x => x.id), E.lab.cpu, E.lab.status);

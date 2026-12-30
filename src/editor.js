@@ -36,7 +36,7 @@ import { DEV_KINDS, PIECE_KINDS, devName, rootOf } from './devcard.js';
 import { PIECE_GROUPS, groupPieces, groupsOnce, groupFor, findPieces } from './palette.js';
 import { DOOR_MATERIALS, PIECE_MATERIALS, doorColor, doorMaterial, pieceColor, pieceMaterial, topColor, TOPPED, wallTable } from './doormat.js';
 import { FLOOR_SURFACES, SURFACE_COLORS, hexColor, surfacePic } from './surfaces.js';
-import { roomFloor, movePiece, groupParts, buildModel, registry, roomWords, roomIcon, findArea, discoverRoom, roomAppliances, roleOf, SINGLE_ROLES, roomIdOf, garageOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, GARDEN_FX, SURFACES, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, tabCards, ownTab, cardsOff, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
+import { roomFloor, movePiece, groupParts, buildModel, registry, roomWords, roomIcon, findArea, discoverRoom, READINGS, roomAppliances, roleOf, SINGLE_ROLES, roomIdOf, garageOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, GARDEN_FX, SURFACES, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, tabCards, ownTab, cardsOff, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
 
 // the full card's themes (`theme`), and what each looks like (the Theme dropdown's help)
 const THEMES = [['classic', 'Classic'], ['terracotta', 'Terracotta'], ['winter', 'Winter'], ['frieren', 'Frieren'], ['carbon', 'Carbon'], ['home-assistant', 'Home Assistant']];
@@ -75,7 +75,7 @@ const roomBox = r => { const { poly, rects } = shapeOf(r), xs = [], zs = []; for
 const WALL_TYPES = [['wall', 'Wall'], ['half', 'Half wall'], ['glass', 'Glass'], ['fence', 'Fence'], ['trellis', 'Trellis fence']];
 
 const STEPS = [['rooms', 'Rooms', 'mdi:floor-plan'], ['twins', 'Digital twins', 'mdi:cube-scan'], ['panels', 'Tabs & panels', 'mdi:view-dashboard-outline'], ['look', 'Look & access', 'mdi:palette-outline']];
-const MODES = [['shape', 'Shape', 'mdi:vector-square'], ['entities', 'Devices', 'mdi:lightbulb-group-outline'], ['furniture', 'Furniture', 'mdi:sofa-outline'], ['doors', 'Doors & windows', 'mdi:door'], ['twins', 'Digital twins', 'mdi:cube-scan']];
+const MODES = [['shape', 'Shape', 'mdi:vector-square'], ['entities', 'Sensors', 'mdi:thermometer'], ['furniture', 'Furniture', 'mdi:sofa-outline'], ['doors', 'Doors & windows', 'mdi:door'], ['twins', 'Digital twins', 'mdi:cube-scan']];
 const PANELS = [ // in the order of the tabs they are on (PANEL_TAB)
   ['glance', 'At a glance', 'A card of tiles in the Home tab’s side column: alarm, locks, temperatures, power, cameras, TV (the header’s chips: Look & access → Header chips)'],
   ['modes', 'Modes', 'One-tap buttons on the Home tab: guests, holiday, scenes, scripts'],
@@ -119,6 +119,18 @@ const ROLES = [
   ['plugs', 'Plugs', 'plugs', 'mdi:power-socket-eu'], ['fan', 'Fan', 'fan', 'mdi:fan'], ['media', 'TV / media player', 'media', 'mdi:television'],
   ['count', 'People Detected', 'count', 'mdi:account-multiple'],
   ['entities', 'Other', 'entities', 'mdi:dots-horizontal-circle-outline'],
+];
+// a room's own sensors (Rooms → Sensors): [YAML key, title, key in the discovered set, icon, what its field offers, several]
+const dcOf = (...device_class) => [{ domain: 'sensor', device_class }];
+const SENSORS = [
+  ['temperature', 'Temperature', 'temp', 'mdi:thermometer', [...dcOf('temperature'), { domain: 'weather' }]],
+  ['humidity', 'Humidity', 'hum', 'mdi:water-percent', [...dcOf('humidity'), { domain: 'weather' }]],
+  ['illuminance', 'Light level', 'illuminance', 'mdi:brightness-5', dcOf(...READINGS.illuminance)],
+  ['motion', 'Motion & presence', 'motion', 'mdi:motion-sensor', [{ domain: 'binary_sensor', device_class: ['motion', 'occupancy', 'presence'] }], true],
+  ['count', 'People Detected', 'count', 'mdi:account-multiple', [{ domain: ['sensor', 'binary_sensor', 'input_number', 'input_boolean', 'device_tracker', 'person'] }], true],
+  ['co2', 'CO₂', 'co2', 'mdi:molecule-co2', dcOf(...READINGS.co2)],
+  ['air', 'Air quality', 'air', 'mdi:air-filter', dcOf(...READINGS.air)],
+  ['noise', 'Noise', 'noise', 'mdi:volume-high', dcOf(...READINGS.noise)],
 ];
 const LIGHT_FX = [['', 'Ceiling light'], ['pendant', 'Hanging light'], ['spots', 'Spots'], ['strip', 'LED strip'], ['tv', 'TV backlight'], ['pedestal', 'Garden pedestal'], ['wall', 'Wall lantern'], ['uplight', 'In-ground uplight']];
 // entities worth offering in the "not in any room" list
@@ -758,6 +770,7 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-guide li.done>ha-icon{color:var(--success-color,#43a047)}.sh-guide li b{display:block}.sh-guide li .sh-row{margin-top:6px}
       .sh-role{border-top:1px solid var(--divider-color);padding-top:12px}.sh-role+.sh-role{margin-top:6px}
       .sh-role h4{margin:0 0 6px;font-size:13px;display:flex;align-items:center;gap:6px;font-weight:600}.sh-role h4 ha-icon{--mdc-icon-size:18px;color:var(--secondary-text-color)}
+      .sh-sens{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:4px 20px}.sh-sens .sh-role{margin:0;min-width:0}.sh-sens .none h4{color:var(--secondary-text-color)}
       .sh-role h4 small{font-weight:400;color:var(--secondary-text-color)}.sh-role h4 a{font-weight:400;font-size:12px;color:var(--primary-color);cursor:pointer;margin-left:auto}
       .sh-ent{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:var(--secondary-background-color);margin-bottom:6px;flex-wrap:wrap;font-size:13px}
       .sh-namebox{display:flex;align-items:center;gap:6px;border:1px solid var(--divider-color);border-radius:8px;background:var(--card-background-color);padding:0 8px;margin-bottom:3px;cursor:text}
@@ -1040,7 +1053,7 @@ class SweetHomeCardEditor extends HTMLElement {
         : r.points ? t('Drag the corners of {0} to reshape it, drag inside it to move it. Pick a ready-made shape below to start over.', rn)
         : t('Drag on an empty part of the grid to draw {0} (one square = {1} m). Drag again to add another rectangle (L-shapes). Drag a rectangle to move it, its corner dots to resize it. Tap another room to switch.', rn, this._grid),
       entities: this._lpick ? t(this._lkind(r, this._lpick) === 'strip' ? 'Drag on the plan along where {0} runs. Drag an end to make it longer or shorter, or the middle to move it.' : this._lkind(r, this._lpick) === 'spots' ? 'Tap the plan to add a spot of {0}, drag a spot to move it, tap it again to remove it.' : 'Tap the plan where {0} hangs, or drag it.', this._lname(r, this._lpick))
-        : t("What {0} shows in its popup. Devices in its Home Assistant area are found on their own; remove what you don't want or add anything else.", rn),
+        : t("The sensors that tell how {0} is. Those in its Home Assistant area are picked on their own; leave empty what it does not have. Lights, TVs and other devices go in Digital twins.", rn),
       twins: this._place ? t('Tap the plan where it goes: {0}.', this._placeName()) : t('Pick a digital twin, then tap the plan to place it. Drag it to move it.'),
       furniture: this._place ? t('Tap the plan where it goes: {0}.', this._placeName()) : t('Pick a piece below, then tap the plan to place it. Drag a piece to move it and its corner dot to resize it.'),
       doors: t({ door: 'Drag along a wall to add a door. Pick its contact sensor to make it swing open in 3D.', gate: 'Drag along a fence or an outer wall to add a gate. Pick its sensor to make it swing open in 3D.', garage: 'Drag along a wall of the garage to add its garage door. Pick its sensor or cover to make it roll up in 3D.', window: 'Drag along an outer wall to add a window.', opening: 'Drag along a wall between two rooms to open it (no wall, no doorway).', badge: 'Tap where a small lock badge should float.' }[this._dtool]),
@@ -1049,7 +1062,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const svg = body.querySelector('.sh-plan');
     if (svg) { svg.setAttribute('tabindex', '0'); svg.setAttribute('aria-label', 'Floor plan'); this._bounds(); this._drawPlan(svg); this._planInput(svg); }
     const box = body.querySelector('.sh-mode');
-    if (roof) this._mRoof(box); else ({ shape: () => this._mShape(box, r), entities: () => this._mEntities(box, r), furniture: () => this._mFurniture(box, r), doors: () => this._mDoors(box), twins: () => this._mTwins(box, r) })[this._mode]();
+    if (roof) this._mRoof(box); else ({ shape: () => this._mShape(box, r), entities: () => this._mSensors(box, r), furniture: () => this._mFurniture(box, r), doors: () => this._mDoors(box), twins: () => this._mTwins(box, r) })[this._mode]();
   }
   // what a room card says under its name: its shape, devices and furniture, or what needs a look (from Things to check)
   _roomStatus(r, i, probs) {
@@ -1057,10 +1070,9 @@ class SweetHomeCardEditor extends HTMLElement {
     const n = probs.filter(([j]) => j === i).length;
     if (n) return [t(n > 1 ? '{0} things to check' : '{0} thing to check', n), true];
     const R = this._reg, area = this._areaOf(r), found = area ? discoverRoom(R, area) : {}, ids = new Set();
-    for (const [key, , fkey] of ROLES) for (const id of this._roleList(r, key, fkey, found)[0]) ids.add(id);
-    for (const a of this._roomAps(r, found).shown) ids.add(a.device); // an appliance counts once
+    for (const [key, , fkey] of SENSORS) for (const id of this._roleList(r, key, fkey, found)[0]) ids.add(id);
     const o = this._roofs(), f = arr(r.furniture).filter(p => !this._pieceOnRoof(r, p, o)).length;
-    return [[r.outdoor ? t('Outdoor') : t('Shape ✓'), ids.size ? t(ids.size > 1 ? '{0} devices' : '{0} device', ids.size) : t('No devices'), ...(f ? [t(f > 1 ? '{0} pieces' : '{0} piece', f)] : [])].join(' · '), false];
+    return [[r.outdoor ? t('Outdoor') : t('Shape ✓'), ids.size ? t(ids.size > 1 ? '{0} sensors' : '{0} sensor', ids.size) : t('No sensors'), ...(f ? [t(f > 1 ? '{0} pieces' : '{0} piece', f)] : [])].join(' · '), false];
   }
   _pickRoom(i) { this._roof = false; if (i !== this._sel) { this._sel = i; this._rsel = null; this._fsel = null; this._lpick = null; } this._render(); }
 
@@ -1175,8 +1187,8 @@ class SweetHomeCardEditor extends HTMLElement {
         this._freeAreas().length ? [['wizard', 'mdi:map-marker-path', 'Add my rooms one by one', true], ...(!rooms.length ? [['import', 'mdi:import', 'Add all my areas']] : [])] : []],
       ['Draw each room', 'In Shape mode, move and resize the squares into your floor plan. Draw more rectangles for L-shaped rooms.', rooms.length > 0 && rooms.every(hasShape),
         [['go-shape', 'mdi:vector-square', 'Open Shape']]],
-      ['Check each room’s devices', 'Devices mode shows what every room found in its area. Remove extras, add what is missing.', false,
-        [['go-ent', 'mdi:lightbulb-group-outline', 'Open Devices']]],
+      ['Check each room’s sensors', 'Sensors mode shows the temperature, humidity, presence… of every room. Pick the sensors that are missing.', false,
+        [['go-ent', 'mdi:thermometer', 'Open Sensors']]],
       ['Add furniture', 'Suggest a set from the room names, then move pieces and link lamps, TVs or fans to their entities.', rooms.some(r => Array.isArray(r.furniture) && r.furniture.length) || !!H.auto_furniture,
         [['suggest-all', 'mdi:auto-fix', 'Suggest furniture for all rooms', true], ['go-furn', 'mdi:sofa-outline', 'Open Furniture']]],
       ['Try it', 'The preview next to this editor updates as you go: tap a room or a piece there to see its popup.', false, []],
@@ -1209,7 +1221,7 @@ class SweetHomeCardEditor extends HTMLElement {
       if (area && !this._hass.areas?.[area]) out.push([i, `${nm} is linked to an area that no longer exists (${area}).`]);
       const first = area && !whole ? areas.indexOf(area) : -1;
       if (first >= 0 && first < i) out.push([i, `${nm} and ${this._roomName(rooms[first], first)} are both linked to the area ${this._hass.areas?.[area]?.name || area}: its devices show in both. Link one of them to another area, or to none.`]);
-      for (const [key] of ROLES) {
+      for (const key of new Set([...ROLES, ...SENSORS].map(x => x[0]))) {
         if (r[key] === undefined || r[key] === null) continue;
         for (const e of arr(r[key])) {
           const id = entityId(e); if (!id) continue;
@@ -1949,6 +1961,32 @@ class SweetHomeCardEditor extends HTMLElement {
     const ex = was.filter(x => ![dev, D.name_by_user, D.name].includes(x)); if (!show) ex.push(dev);
     delete r.appliances; if (ex.length) r.exclude_appliances = ex; else delete r.exclude_appliances;
     this._emit(); this._render();
+  }
+  // Sensors: always the same list, what a room can measure, each with a field for its sensor (empty: it has none)
+  _mSensors(box, r) {
+    const area = this._areaOf(r), found = area ? discoverRoom(this._reg, area) : {}, one = v => (v == null ? '' : entityId(v) || '');
+    box.innerHTML = '<div class="sh-sens"></div><div class="sh-gone"></div><div class="sh-devs"></div>'; const list = box.firstElementChild;
+    for (const [key, title, fkey, icon, filter, many] of SENSORS) {
+      const auto = many ? arr(found[fkey]) : one(found[fkey]), row = document.createElement('div'); row.className = 'sh-role'; row.dataset.sensor = key;
+      row.innerHTML = `<h4><ha-icon icon="${icon}"></ha-icon>${t(title)}<small></small></h4>`;
+      const say = () => { const [ids, own] = this._roleList(r, key, fkey, found); row.classList.toggle('none', !ids.length); row.querySelector('small').textContent = !ids.length ? t('no sensor') : own ? '' : t('found in area'); };
+      row.appendChild(this._form([{ name: key, selector: { entity: { filter, ...(many ? { multiple: true } : {}) } } }], { [key]: many ? this._roleList(r, key, fkey, found)[0] : this._roleList(r, key, fkey, found)[0][0] || '' }, v => {
+        const x = many ? arr(v[key]).filter(Boolean) : v[key] || '';
+        if (many ? x.join() === auto.join() : x === auto) delete r[key]; // what the area has: it keeps following it
+        else r[key] = many ? x.map(id => this._keepObj(r, key, id)) : x || null;
+        this._emit(); say();
+      }));
+      const F = row.lastElementChild; F.computeLabel = () => ''; F.setAttribute('aria-label', t(title)); // its title is the line above
+      say(); list.appendChild(row);
+    }
+    // a device set for this room that is not in Home Assistant any more (Things to check leads here): take it off
+    const gone = ROLES.filter(([k]) => !SENSORS.some(s => s[0] === k)).flatMap(([k]) => arr(r[k]).map(entityId).filter(id => id && !this._hass.states[id]).map(id => [k, id])), g = box.querySelector('.sh-gone');
+    g.innerHTML = gone.map(([k, id]) => `<div class="sh-ent bad"><span class="nm">${esc(id)}<small>${t('not found')}</small></span><button class="sh-x" data-off="${esc(id)}" data-key="${k}" title="${t('Remove')}" aria-label="${t('Remove')}: ${esc(id)}"><ha-icon icon="mdi:close"></ha-icon></button></div>`).join('');
+    g.querySelectorAll('[data-off]').forEach(b => b.addEventListener('click', () => {
+      const { off: id, key: k } = b.dataset, left = arr(r[k]).filter(e => entityId(e) !== id); if (left.length) r[k] = left; else delete r[k];
+      if (k === 'lights') this._lightOpt(r, id, null); this._emit(); this._render();
+    }));
+    if (this._config?.room_devices === true) this._mEntities(box.querySelector('.sh-devs'), r); // YAML only: the room's lights, plugs… and where its lights hang
   }
   _mEntities(box, r) {
     const R = this._reg, area = this._areaOf(r), found = area ? discoverRoom(R, area) : {};
@@ -3103,7 +3141,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const R = this._reg, rooms = this._rooms, H = this._H;
     const areas = new Set(rooms.map(r => this._areaOf(r)).filter(Boolean)), used = new Set();
     for (const r of rooms) {
-      for (const [key] of ROLES) for (const e of arr(r[key])) used.add(entityId(e));
+      for (const [key] of [...ROLES, ...SENSORS]) for (const e of arr(r[key])) used.add(entityId(e));
       for (const f of arr(r.furniture)) furnEntities(this._full(f)).forEach(e => used.add(e));
     }
     for (const w of this._twins) furnEntities(withTwin({ type: w.type, twin: w.id }, [w])).forEach(e => used.add(e));

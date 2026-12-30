@@ -141,6 +141,8 @@ export function findArea(R, want) {
   }
   return null;
 }
+// what else a room can measure, one sensor each: the room setting and the device classes that fit, best first
+export const READINGS = { illuminance: ['illuminance'], co2: ['carbon_dioxide'], air: ['aqi', 'pm25', 'pm10', 'volatile_organic_compounds', 'volatile_organic_compounds_parts'], noise: ['sound_pressure'] };
 export function discoverRoom(R, areaId) {
   const all = R.byArea[areaId] || [];
   // an appliance keeps its own entities (its card shows them): a fridge's thermometer is not the room's, its door not a door of
@@ -159,6 +161,7 @@ export function discoverRoom(R, areaId) {
     lights: ids.filter(id => d(id) === 'light'),
     temp: temps[0] || null,
     hum: hums[0] || null,
+    ...Object.fromEntries(Object.entries(READINGS).map(([k, dcs]) => [k, dcs.map(c => ids.find(id => d(id) === 'sensor' && R.dc(id) === c)).find(Boolean) || null])),
     motion: ids.filter(id => d(id) === 'binary_sensor' && ['motion', 'occupancy', 'presence'].includes(R.dc(id))),
     doors: ids.filter(id => d(id) === 'binary_sensor' && ['door', 'garage_door', 'opening'].includes(R.dc(id))),
     climate: ids.find(id => d(id) === 'climate') || null,
@@ -937,6 +940,7 @@ export function buildModel(cfg = {}, hass) {
       noWalls: rc.walls === false || garage === 'open' || undefined, anchor: rc.anchor || undefined,
       lights: arr(pick('lights')), temp: pick('temperature', 'temp') || null, temp2: (rc.temperature && !rc.outdoor && found.temp !== rc.temperature && found.temp) || undefined, // the area's own thermometer, for when the one given has no data
       hum: pick('humidity', 'hum') || null,
+      readings: Object.keys(READINGS).map(k => [k, pick(k)]).filter(([, id]) => typeof id === 'string' && id), // light level, CO₂, air quality, noise
       motion: arr(pick('motion')), doors: arr(pick('doors')), locks: arr(pick('locks')),
       climate: pick('climate') || null, fan: pick('fan') || null, 
       // people in the room (people.js): one sensor or several; not set: the counts found in the area, unless they have a row of their own (`entities`)

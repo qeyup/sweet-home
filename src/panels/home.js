@@ -224,7 +224,7 @@ export class HomePanels {
     const r = ROOM[this._sel]; if (!r) return '';
     if (this._naming === r.id && this._editing) return this._rRename(r);
     const grouped = this._config?.area_devices === true, dev = grouped && this._devNames(r);
-    const t = r.temp ? this.n(r.temp) : null, h = r.hum ? this.n(r.hum) : null;
+    const t = r.temp ? this.n(r.temp) : null, h = r.hum ? this.n(r.hum) : null, reads = (r.readings || []).filter(([, id]) => this.s(id));
     const lights = (r.lights || []).filter(l => this.s(l)).map(l => {
       const st = this.s(l); const on = st.state === 'on';
       const simple = r.simpleLights?.includes(l);
@@ -284,7 +284,7 @@ export class HomePanels {
     if (r.media && this.s(r.media)) devs.push([r.media, `<div class="mrow ${this.v(r.media) === 'playing' ? 'on' : ''}" data-act="more" data-id="${r.media}">${ic('mdi:television-play')}<span>${esc(tc(this.s(r.media).attributes.app_name || this.s(r.media).attributes.friendly_name || 'TV'))}</span><b>${esc(tr(pretty(this.v(r.media))))}</b></div>`]);
     // furniture with entities: the piece tapped in 3D comes first, highlighted
     // (an entity that already has its own row above — a light, a door, the TV… — is not repeated under Furniture / Other)
-    const shown = new Set([...(r.lights || []), ...(r.locks || []), ...(r.doors || []), ...(r.motion || []), ...(r.plugs || []).map(p => p.id), r.climate, r.fan, r.media, r.temp, r.hum, ...r.count].filter(Boolean));
+    const shown = new Set([...(r.lights || []), ...(r.locks || []), ...(r.doors || []), ...(r.motion || []), ...(r.plugs || []).map(p => p.id), r.climate, r.fan, r.media, r.temp, r.hum, ...r.count, ...(r.readings || []).map(x => x[1])].filter(Boolean));
     // the appliances: a row each, that opens its card (panels/device.js); its entities are not repeated under Furniture
     const apList = this._apList(r), apIds = new Set(apList.map(a => a.f?.idx)), aps = apList.map(a => [a.main, this._apRow(a)]);
     const pieces = FURN.filter(f => f.room === r.id && f.entities?.length && !apIds.has(f.idx));
@@ -328,15 +328,16 @@ export class HomePanels {
     };
     // `area_devices`: everything in the room and its Home Assistant area by device, each one a block that folds
     const byDev = grouped ? this._devBlocks(r, { rich: new Map([...lights, ...(ac ? [[r.climate, ac]] : []), ...aps.filter(p => !(r.areaIds || []).some(id => id !== p[0] && dev.of(id) && dev.of(id) === dev.of(p[0])))]),
-      ids: [...(r.areaIds || []), ...shown, ...pieces.flatMap(f => f.entities), ...(r.entities || []).map(e => e.id), ...apList.flatMap(a => [a.main, ...(a.ids || [])])].filter(id => id && id !== r.temp && id !== r.hum || (r.areaIds || []).includes(id)),
+      ids: [...(r.areaIds || []), ...shown, ...pieces.flatMap(f => f.entities), ...(r.entities || []).map(e => e.id), ...apList.flatMap(a => [a.main, ...(a.ids || [])])].filter(id => id && id !== r.temp && id !== r.hum && !reads.some(x => x[1] === id) || (r.areaIds || []).includes(id)),
       opt: id => { const f = pieces.find(f => f.type === 'car' && carSensor(f) === id), e = (r.entities || []).find(e => e.id === id); return { ...(e?.icon ? { icon: e.icon } : {}), ...(f ? carVal(f, id) : {}) }; }, dev }) : '';
-    const empty = !byDev && !lights.length && !motion.length && !ac && !extra.length && !devs.length && t == null && !entry.length && !plugs.length && !pieces.length && !other.length && !sensors.length && !aps.length;
+    const empty = !byDev && !lights.length && !motion.length && !ac && !extra.length && !devs.length && t == null && !entry.length && !plugs.length && !reads.length && !pieces.length && !other.length && !sensors.length && !aps.length;
     return `<div class="dh">${ic(r.icon)}<h3>${esc(r.name)}</h3>${this._hass?.user?.is_admin && this._editing && !grouped ? `<button class="ibtn edit-only ${ordering ? 'on' : ''}" data-act="reorder" title="${tr(ordering ? 'Save the order' : 'Reorder')}" aria-label="${tr(ordering ? 'Save the order' : 'Reorder')}">${ic(ordering ? 'mdi:check' : 'mdi:swap-vertical')}</button>` : ''}${this._hass?.user?.is_admin && this._editing && !ordering && this._roomRnIds(r).length ? `<button class="ibtn edit-only" data-act="names" title="${tr('Rename devices')}" aria-label="${tr('Rename devices')}">${ic('mdi:pencil-outline')}</button>` : ''}<button class="ibtn" data-act="close">${ic('mdi:close')}</button></div>
       ${ordering ? `<div class="ordhint">${ic("mdi:information-outline")}<span>${tr('Drag rows by their grip or use the arrows, then tap ✓ to save the order.')}</span></div>` : ''}
       ${focus && !ordering ? piece(focus, focus.entities, 'focus') : ''}
-      ${!ordering && (t != null || h != null) ? `<div class="dstats">
+      ${!ordering && (t != null || h != null || reads.length) ? `<div class="dstats">
         ${t != null ? `<div data-act="more" data-id="${r.temp}"><b style="color:${rgb(tempRGB(t))}">${t.toFixed(1)}°</b><span>${tr('Temperature')}</span></div>` : ''}
         ${h != null ? `<div data-act="more" data-id="${r.hum}"><b class="blue">${Math.round(h)}%</b><span>${tr('Humidity')}</span></div>` : ''}
+        ${reads.map(([k, id]) => `<div data-act="more" data-id="${id}"><b>${this.f(id, k === 'illuminance' || k === 'co2' ? 0 : 1)}</b><span>${tr({ illuminance: 'Light level', co2: 'CO₂', air: 'Air quality', noise: 'Noise' }[k])}</span></div>`).join('')}
       </div>` : ''}
       ${grouped ? byDev : `${ordering ? '' : ac}
       ${!ordering && lights.length > 1 && this._allLightsOn(r) ? this._allLightsHead(r) + fold('l', sorted(lights).map(p => p[1])) : sec('Lights', 'l', lights)}
