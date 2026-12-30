@@ -6,7 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Added
-- Digital twins (`house.twins`): each device is defined once, with its type and the sensors that change its state (a light: its state and its switch), in a new step of the editor that draws it in 3D and tries its states without touching the real device. They are placed on the plan from Furniture, where pieces are no longer linked to entities one by one. Pieces linked the older way keep working, and become twins when the editor opens. A lamp can hang from the ceiling (`style: ceiling`).
+- Digital twins (`house.twins`): each device is defined once, with its type and the sensors that change its state (a light: its state and its switch), in a new step of the editor that draws it in 3D and tries its states without touching the real device. They are placed on the plan from Rooms, where pieces are no longer linked to entities one by one. Pieces linked the older way keep working, and become twins when the editor opens. A lamp can hang from the ceiling (`style: ceiling`). A tap on one opens its card, whose content and layout can be chosen in the editor or in YAML (`card`). Rooms has a Digital twins tab with the ones not placed yet.
 
 ### Fixed
 - Editor: before saving, a bar over Home Assistant's Save button counts the changes made since the editor was opened; tapped, it lists each one, old value → new value, with a button to discard only that one.

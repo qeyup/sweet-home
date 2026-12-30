@@ -95,6 +95,21 @@ export function expandTwins(cfg) {
   return { ...cfg, house: { ...H, ...(H.furniture ? { furniture: L(H.furniture) } : {}), ...(Array.isArray(H.rooms) ? { rooms: H.rooms.map(r => (Array.isArray(r?.furniture) ? { ...r, furniture: L(r.furniture) } : r)) } : {}) } };
 }
 
+/* ---------- what its card shows (twincard.js draws it) ---------- */
+export const SHOW_AS = [['row', 'Row'], ['big', 'Large value'], ['graph', 'Graph'], ['bar', 'Bar']];
+// the entities of a twin, its own sensors first, then the rest of their devices (not the hidden ones, settings nor diagnostics)
+export function twinIds(w, H) {
+  const own = rolesOfTwin(w.type).flatMap(r => arr(w.sensors?.[r.k])).map(idOf).filter(Boolean), E = H?.entities || {}, D = new Set(own.map(id => E[id]?.device_id).filter(Boolean));
+  return [...new Set([...own, ...(D.size ? Object.keys(E).filter(id => D.has(E[id].device_id) && !E[id].hidden && !E[id].entity_category) : [])])].filter(id => H?.states?.[id]);
+}
+export const autoItems = (w, H) => twinIds(w, H).map(entity => ({ entity, ...(domOf(entity) === 'camera' ? { full: true } : {}) }));
+const cleanItem = x => (typeof x === 'string' ? { entity: x } : !isObj(x) ? null : x.heading != null ? { heading: String(x.heading) } : isObj(x.card) ? { ...x } : x.type ? { card: x } : typeof x.entity === 'string' && x.entity ? x : null);
+// → { auto, title, columns, items }
+export function cardOfTwin(w, H) {
+  const c = isObj(w?.card) ? w.card : null, items = c && Array.isArray(c.items) ? c.items.map(cleanItem).filter(Boolean) : null;
+  return { auto: !items, title: c?.title ? String(c.title) : '', columns: Math.min(3, Math.max(1, Math.round(Number(c?.columns) || 1))), items: items || autoItems(w, H) };
+}
+
 /* ---------- linked pieces into twins ---------- */
 const slug = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
 export function freeId(name, twins) { const b = slug(name) || 'twin', has = new Set(arr(twins).map(t => String(t.id))); let id = b; for (let n = 2; has.has(id); n++) id = `${b}_${n}`; return id; }

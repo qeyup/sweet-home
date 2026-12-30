@@ -32,7 +32,7 @@ The [card editor](../editor.md) draws all of this for you. Everything on this pa
 | `door_info` | Names and timeout sensors for doors in the room popup (`entity`, `name`, `timeout`) |
 | `lock_badges` | Small 3D badges for locks: `lock`, `x`, `z`, `y`, `axis`, `level`, `name` (shown above the badge; default the lock's name), `label: false` (no name). Tap the name for the lock's details; while the dashboard is edited, its pencil renames the badge (this dashboard only). |
 | `furniture` | Furniture anywhere in the house (the same pieces as in rooms) |
-| `twins` | Digital twins: `id`, `type` (a furniture type), `name`, `sensors` (by what they tell). A piece shows one with `twin: <id>`, in place of `entity` / `entities`. A light: `sensors: { state: binary_sensor.lamp, switch: switch.lamp }`; a TV: `media`, `power`; an appliance: `state`, `power`, `door`, `temperature`; a camera: `camera`, `motion`, `person`, `dog`, `cat`; `more`: others shown when it is tapped |
+| `twins` | Digital twins: `id`, `type` (a furniture type), `name`, `sensors` (by what they tell). A piece shows one with `twin: <id>`, in place of `entity` / `entities`. A light: `sensors: { state: binary_sensor.lamp, switch: switch.lamp }`; a TV: `media`, `power`; an appliance: `state`, `power`, `door`, `temperature`; a camera: `camera`, `motion`, `person`, `dog`, `cat`; `more`: others shown when it is tapped `card`: what a tap on it opens (see [A twin's card](#a-twins-card)) |
 | `type: gltf`, `url`, `scale`, `rotation`, `offset`, `mesh_rooms` | Use your own 3D file instead of the drawn walls. See [examples/gltf.yaml](../../examples/gltf.yaml). |
 
 Coordinates are in metres. **x** runs to the east (right) and **z** to the south (down the screen). The plan is
@@ -120,6 +120,37 @@ Each item of `house.rooms`:
   lights_switch: false                   # with the top-level lights_switch on: no All on / All off button in this
                                          # room's pop-up (or, in edit mode, the eye by Lights in the room)
 ```
+
+
+## A twin's card
+
+A tap on a digital twin opens its card. Without `card` it lists the twin's sensors and the other entities of their device (a camera opens its
+live picture and an appliance its device card, as always). With `card.items` it shows what you choose:
+
+```yaml
+house:
+  twins:
+    - id: pc
+      type: pc
+      name: PC
+      sensors: { power: sensor.pc_power }
+      card:
+        title: Tower            # empty: the twin's name
+        columns: 2              # 1 (default), 2 or 3
+        items:
+          - entity: sensor.pc_power
+            show: graph         # row (default), big, graph (hours: 24) or bar (min: 0, max: 100)
+            full: true          # the whole width
+          - entity: switch.pc_plug
+            name: Plug
+            icon: mdi:power-socket-eu
+          - light.desk          # an entity alone is a row
+          - heading: Comfort
+          - type: thermostat    # any Home Assistant card; { card: {…}, full: false } to have it in one column
+            entity: climate.attic
+```
+
+A row has the controls of its entity (a switch, a thermostat's target, a cover's buttons); a tap on its name opens Home Assistant's details.
 
 ## Furniture
 

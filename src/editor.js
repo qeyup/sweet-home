@@ -29,7 +29,7 @@ import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, kioskTile, KIO
 import { NET_SIZE, panelsOf, onRoof, panelsOnRoof } from './netart.js';
 import { roofOf } from './roofart.js';
 import { configChanges, discardChange, valueText } from './changes.js';
-import { TWIN_KINDS, TWIN_TYPES, kindOfTwin, rolesOfTwin, newTwin, twinFrom, twinsOf, withTwin, linkTwins, freeId, linkKeys, triesOf, tryTwin, tryHouse } from './twins.js';
+import { autoItems, cardOfTwin, SHOW_AS, TWIN_KINDS, TWIN_TYPES, kindOfTwin, rolesOfTwin, newTwin, twinFrom, twinsOf, withTwin, linkTwins, freeId, linkKeys, triesOf, tryTwin, tryHouse } from './twins.js';
 import { APPLIANCES, COUNTERTOP, DEFAULT_STYLE, applianceBox, applianceSize } from './appliances.js';
 import { FUELS, fuelOf } from './fireart.js';
 import { DEV_KINDS, PIECE_KINDS, devName, rootOf } from './devcard.js';
@@ -75,7 +75,7 @@ const roomBox = r => { const { poly, rects } = shapeOf(r), xs = [], zs = []; for
 const WALL_TYPES = [['wall', 'Wall'], ['half', 'Half wall'], ['glass', 'Glass'], ['fence', 'Fence'], ['trellis', 'Trellis fence']];
 
 const STEPS = [['rooms', 'Rooms', 'mdi:floor-plan'], ['twins', 'Digital twins', 'mdi:cube-scan'], ['panels', 'Tabs & panels', 'mdi:view-dashboard-outline'], ['look', 'Look & access', 'mdi:palette-outline']];
-const MODES = [['shape', 'Shape', 'mdi:vector-square'], ['entities', 'Devices', 'mdi:lightbulb-group-outline'], ['furniture', 'Furniture', 'mdi:sofa-outline'], ['doors', 'Doors & windows', 'mdi:door']];
+const MODES = [['shape', 'Shape', 'mdi:vector-square'], ['entities', 'Devices', 'mdi:lightbulb-group-outline'], ['furniture', 'Furniture', 'mdi:sofa-outline'], ['doors', 'Doors & windows', 'mdi:door'], ['twins', 'Digital twins', 'mdi:cube-scan']];
 const PANELS = [ // in the order of the tabs they are on (PANEL_TAB)
   ['glance', 'At a glance', 'A card of tiles in the Home tab’s side column: alarm, locks, temperatures, power, cameras, TV (the header’s chips: Look & access → Header chips)'],
   ['modes', 'Modes', 'One-tap buttons on the Home tab: guests, holiday, scenes, scripts'],
@@ -390,7 +390,7 @@ class SweetHomeCardEditor extends HTMLElement {
   }
   _deleteSelected(e) {
     const r = this._rooms[this._sel]; if (!r) return;
-    if (this._mode === 'furniture' && this._fsel != null && Array.isArray(r.furniture)) { e.preventDefault(); r.furniture.splice(this._fsel, 1); this._fsel = null; }
+    if (this._furn && this._fsel != null && Array.isArray(r.furniture)) { e.preventDefault(); r.furniture.splice(this._fsel, 1); this._fsel = null; }
     else if (this._mode === 'shape' && this._stool === 'draw' && this._draft?.length) { e.preventDefault(); this._draft.pop(); this._render(); return; }
     else if (this._mode === 'shape' && this._stool === 'wall' && this._wsel != null) { e.preventDefault(); this._H.extra_walls.splice(this._wsel, 1); if (!this._H.extra_walls.length) delete this._H.extra_walls; this._wsel = null; }
     else if (this._mode === 'shape' && r.points && this._psel != null) { e.preventDefault(); if (r.points.length > 3) r.points.splice(this._psel, 1); this._psel = null; }
@@ -465,7 +465,7 @@ class SweetHomeCardEditor extends HTMLElement {
       <div><div class="sh-esec"><small>${esc(t('On the roof ({0})', L.length))}</small></div>
         <div class="sh-sugg">${L.map(([i, k, f]) => `<button class="sh-chip" data-rpick="${i}|${k}" aria-pressed="${!!cur && cur[2] === f}" style="${cur && cur[2] === f ? 'border-color:var(--primary-color)' : ''}"><ha-icon icon="${esc(f.icon || FURN_TYPES.solar[1])}"></ha-icon>${esc(this._full(f).name || t(FURN_TYPES.solar[0]))}${furnEntities(this._full(f)).length ? ` <span class="sh-tag">${t('linked')}</span>` : ''}</button>`).join('')}
         <button class="sh-chip" data-rpal aria-pressed="${on}" style="${on ? 'border-color:var(--primary-color)' : ''}"><ha-icon icon="mdi:plus"></ha-icon>${t(FURN_TYPES.solar[0])}</button></div></div></div>`;
-    this._twinChips(box.querySelector('.sh-twpl'), this._twins.filter(w => w.type === 'solar'));
+    this._twinChips(box.querySelector('.sh-twpl'), this._twins.filter(w => w.type === 'solar' && !this._twAt(w).length));
     box.querySelectorAll('[data-rpick]').forEach(b => b.addEventListener('click', () => { [this._sel, this._fsel] = b.dataset.rpick.split('|').map(Number); this._place = null; this._render(); }));
     box.querySelector('[data-rpal]').addEventListener('click', () => { this._place = on ? null : 'solar'; this._placeTw = null; this._fsel = null; this._render(); this._showPlan(); });
     const slot = box.querySelector('.sh-piece'); if (cur) this._pieceForm(slot, this._rooms[cur[0]], cur[2]); else slot.remove();
@@ -792,7 +792,7 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-col{display:flex;align-items:center;gap:8px;font-size:13px}.sh-col .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.sh-col .sw{width:22px;height:22px;flex:none;border-radius:6px;border:1px solid var(--divider-color)}
       .sh-chand{width:100%;box-sizing:border-box}.sh-col input,.sh-chand{direction:ltr}.sh-chand,.sh-col input{font:inherit;font-family:monospace;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
       .sh-col input{width:92px}
-      .sh-tag.new{background:var(--warning-color,#ffa600);color:#111}.sh-twin:empty{display:none}.sh-twin{display:flex;flex-direction:column;gap:10px;border:1px solid var(--primary-color);border-radius:12px;padding:10px 12px}.sh-tw3d{height:230px;border-radius:12px;overflow:hidden;background:var(--secondary-background-color)}.sh-tw3d>*{display:block;height:100%}.sh-twf{display:flex;flex-direction:column;gap:10px}.sh-twrow{align-items:center;margin-bottom:8px;font-size:13px}.sh-twrow:empty{display:none}.sh-twadd{align-self:flex-start}.sh-twadd[disabled]{opacity:.45;cursor:default}.sh-twty{display:flex;flex-direction:column;gap:4px;font-size:14px}.sh-twty small{font-size:13px;color:var(--secondary-text-color)}.sh-twty>span{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}.sh-twlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px}.sh-twit{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border:1px solid var(--divider-color);border-radius:12px;background:none;color:var(--primary-text-color);font:inherit;text-align:start;cursor:pointer}.sh-twit>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}.sh-twit b{font-size:14px;font-weight:600}.sh-twit small{color:var(--secondary-text-color);font-size:12px}.sh-twit>ha-icon:last-child{color:var(--secondary-text-color)}
+      .sh-tag.new{background:var(--warning-color,#ffa600);color:#111}.sh-twin:empty{display:none}.sh-twin{display:flex;flex-direction:column;gap:10px;border:1px solid var(--primary-color);border-radius:12px;padding:10px 12px}.sh-tw3d{height:230px;border-radius:12px;overflow:hidden;background:var(--secondary-background-color)}.sh-tw3d>*{display:block;height:100%}.sh-twf{display:flex;flex-direction:column;gap:10px}.sh-twrow{align-items:center;margin-bottom:8px;font-size:13px}.sh-twrow:empty{display:none}.sh-twc,.sh-twcf,.sh-twi{display:flex;flex-direction:column;gap:10px}.sh-twi{gap:6px}.sh-twi summary{display:flex;align-items:center;gap:6px}.sh-twi .nm{flex:1;min-width:0;overflow-wrap:anywhere}.sh-twi .f{padding-top:8px}.sh-twi .sh-btn.ic[disabled]{opacity:.35}.sh-twadd{align-self:flex-start}.sh-twadd[disabled]{opacity:.45;cursor:default}.sh-twty{display:flex;flex-direction:column;gap:4px;font-size:14px}.sh-twty small{font-size:13px;color:var(--secondary-text-color)}.sh-twty>span{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}.sh-twlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px}.sh-twit{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border:1px solid var(--divider-color);border-radius:12px;background:none;color:var(--primary-text-color);font:inherit;text-align:start;cursor:pointer}.sh-twit>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}.sh-twit b{font-size:14px;font-weight:600}.sh-twit small{color:var(--secondary-text-color);font-size:12px}.sh-twit>ha-icon:last-child{color:var(--secondary-text-color)}
       .sh-tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--divider-color);color:var(--secondary-text-color)}
     </style>
     <div class="sh-ed sh-root" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}">
@@ -815,10 +815,10 @@ class SweetHomeCardEditor extends HTMLElement {
   // where a twin is placed: [[room index, piece index]]
   _twAt(w) { return this._rooms.flatMap((r, i) => (Array.isArray(r.furniture) ? r.furniture : []).map((f, k) => [i, k, f]).filter(([, , f]) => f.twin === w.id)); }
   _placeName() { const w = this._placeTw && this._twins.find(x => x.id === this._placeTw); return w ? this._twName(w) : t(FURN_TYPES[this._place][0]); }
-  // Furniture: the twins to place, the ones not on the plan yet first
+  // the twins that can be placed: tapped, the next tap on the plan puts it there
   _twinChips(slot, list) {
-    const at = new Map(list.map(w => [w, [...new Set(this._twAt(w).map(([i]) => this._roomName(this._rooms[i], i)))]])), L = [...list].sort((a, b) => (at.get(a).length > 0) - (at.get(b).length > 0));
-    slot.innerHTML = `<div class="sh-esec"><small>${esc(t('Digital twins'))}</small></div><div class="sh-sugg">${L.map(w => { const on = this._place && this._placeTw === w.id, R = at.get(w); return `<button class="sh-chip" data-ptwin="${esc(w.id)}" aria-pressed="${!!on}" style="${on ? 'border-color:var(--primary-color)' : ''}"><ha-icon icon="${esc(this._twIcon(w))}"></ha-icon>${esc(this._twName(w))} <span class="sh-tag${R.length ? '' : ' new'}">${esc(R.length ? R.slice(0, 2).join(', ') + (R.length > 2 ? '…' : '') : t('not placed'))}</span></button>`; }).join('')}
+    const L = [...list].sort((a, b) => this._twName(a).localeCompare(this._twName(b)));
+    slot.innerHTML = `<div class="sh-esec"><small>${esc(t('Not on the plan yet'))}</small></div>${L.length ? '' : `<div class="sh-hint">${t('All your digital twins are on the plan.')}</div>`}<div class="sh-sugg">${L.map(w => { const on = this._place && this._placeTw === w.id; return `<button class="sh-chip" data-ptwin="${esc(w.id)}" aria-pressed="${!!on}" style="${on ? 'border-color:var(--primary-color)' : ''}"><ha-icon icon="${esc(this._twIcon(w))}"></ha-icon>${esc(this._twName(w))}</button>`; }).join('')}
       <button class="sh-chip" data-gotwins><ha-icon icon="mdi:plus"></ha-icon>${t('New digital twin')}</button></div>`;
     slot.querySelectorAll('[data-ptwin]').forEach(b => b.addEventListener('click', () => {
       const w = this._twins.find(x => x.id === b.dataset.ptwin), on = this._place && this._placeTw === w.id; this._place = on ? null : w.type; this._placeTw = on ? null : w.id; this._fsel = null; this._render(); this._showPlan();
@@ -841,13 +841,13 @@ class SweetHomeCardEditor extends HTMLElement {
     const L = this._twins, w = L.find(x => x.id === this._tw) || null, one = !!(w || this._twNew), undo = `<button class="sh-btn ic" data-undo title="${t('Undo')} (Ctrl+Z)" aria-label="${t('Undo')}"><ha-icon icon="mdi:undo"></ha-icon></button><button class="sh-btn ic" data-redo title="${t('Redo')} (Ctrl+Shift+Z)" aria-label="${t('Redo')}"><ha-icon icon="mdi:redo"></ha-icon></button>`;
     const go = (id, fresh = null) => { this._tw = id; this._twNew = fresh; this._render(); this.querySelector('.sh-steps')?.scrollIntoView({ block: 'start' }); };
     if (one) {
-      body.innerHTML = `<div class="sh-ed"><div class="sh-rtools sh-twback"><button class="sh-btn" data-twback><ha-icon icon="mdi:${isRTL() ? 'arrow-right' : 'arrow-left'}"></ha-icon>${t('Digital twins')}</button><span style="flex:1"></span>${undo}</div><div class="sh-twin"></div></div>`;
+      body.innerHTML = `<div class="sh-ed"><div class="sh-rtools sh-twback"><button class="sh-btn" data-twback><ha-icon icon="mdi:${isRTL() ? 'arrow-right' : 'arrow-left'}"></ha-icon>${t('Digital twins')}</button><span style="flex:1"></span>${undo}</div><div class="sh-twin"></div>${w ? '<div class="sh-twc"></div>' : ''}</div>`;
       body.querySelector('[data-twback]').addEventListener('click', () => { const id = this._tw; go(null); if (id != null) this.querySelector(`[data-tw="${CSS.escape(String(id))}"]`)?.scrollIntoView({ block: 'center' }); });
-      if (w) this._twinForm(body.querySelector('.sh-twin'), w); else this._twinFresh(body.querySelector('.sh-twin'));
+      if (w) this._twinForm(body.querySelector('.sh-twin'), w), this._twinCard(body.querySelector('.sh-twc'), w); else this._twinFresh(body.querySelector('.sh-twin'));
     } else {
       const rows = L.map(x => [x, this._twName(x), [...new Set(this._twAt(x).map(([i]) => this._roomName(this._rooms[i], i)))]]).sort((a, b) => a[1].localeCompare(b[1]));
       body.innerHTML = `<div class="sh-ed"><div class="sh-rtools"><b style="flex:1">${t('Digital twins')} (${L.length})</b>${undo}</div>
-        <div class="sh-hint">${t('Each device of your home: what it is and the sensors that change its state. Then place it on the plan in Rooms → Furniture.')}</div>
+        <div class="sh-hint">${t('Each device of your home: what it is and the sensors that change its state. Then place it on the plan in Rooms → Digital twins.')}</div>
         <button class="sh-btn sh-twadd" data-twadd><ha-icon icon="mdi:plus"></ha-icon>${t('New digital twin')}</button>
         <div class="sh-twlist">${rows.map(([x, n, R]) => { const k = t(this._twKind(x)); return `<button class="sh-twit" data-tw="${esc(x.id)}"><ha-icon icon="${esc(this._twIcon(x))}"></ha-icon><span><b>${esc(n)}</b><small>${esc([k === n ? '' : k, R.slice(0, 2).join(', ') + (R.length > 2 ? '…' : '')].filter(Boolean).join(' · '))}${R.length ? '' : ` <span class="sh-tag new">${t('not placed')}</span>`}</small></span><ha-icon icon="mdi:chevron-${isRTL() ? 'left' : 'right'}"></ha-icon></button>`; }).join('')}</div></div>`;
       body.querySelector('[data-twadd]').addEventListener('click', () => go(null, {}));
@@ -889,7 +889,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const set = (v, typing) => {
       const s = { ...(w.sensors || {}) }; for (const r of roles) if (r.k in v) { const x = r.many ? arr(v[r.k]).filter(Boolean) : v[r.k]; if (r.many ? x.length : x) s[r.k] = x; else delete s[r.k]; } w.sensors = s;
       for (const [k, , kind] of opts) if (k in v) { const x = kind === 'text' ? String(v[k] ?? '').trim() : v[k]; if (x === '' || x == null || x === false) delete w[k]; else w[k] = x; }
-      this._emit(typing); draw();
+      this._emit(typing); draw(); this._twcShow?.();
     };
     const field = r => ({ name: r.k, selector: { entity: { ...(r.many ? { multiple: true } : {}), ...(r.d ? { filter: { domain: r.d } } : {}) } } }), fields = (into, list) => into.appendChild(this._form(list.map(field), Object.fromEntries(list.map(r => [r.k, val(r)])), set, Object.fromEntries(list.map(r => [r.k, r.label])), true));
     const box = slot.querySelector('.sh-twf'), main = roles.filter(r => !r.fold && r.k !== 'more'), rest = roles.filter(r => r.fold || r.k === 'more');
@@ -898,11 +898,60 @@ class SweetHomeCardEditor extends HTMLElement {
     const more = document.createElement('details'); more.className = 'sh-box'; more.open = !!this._twMore; more.innerHTML = `<summary>${t('More sensors')}<small>${rest.filter(r => arr(val(r)).filter(Boolean).length).length || ''}</small></summary>`; more.addEventListener('toggle', () => { this._twMore = more.open; }); fields(more, rest); box.appendChild(more);
     slot.querySelector('[data-twdel]').addEventListener('click', () => { for (const [, , f] of this._twAt(w)) { delete f.twin; if (w.look) for (const [k, v] of Object.entries(w.look)) f[k] ??= clone(v); if (w.name) f.name ??= w.name; } this._H.twins = this._twins.filter(x => x !== w); this._tw = null; this._emit(); this._render(); this.querySelector('.sh-steps')?.scrollIntoView({ block: 'start' }); }); // what was placed stays as plain furniture
     slot.querySelector('[data-twplace]').addEventListener('click', () => {
-      this._step = 'rooms'; this._mode = 'furniture'; this._lpick = null; this._wiz = null; this._place = null; this._placeTw = null; this._fsel = null;
+      this._step = 'rooms'; this._mode = at.length ? 'furniture' : 'twins'; this._lpick = null; this._wiz = null; this._place = null; this._placeTw = null; this._fsel = null;
       if (at.length) { const [i, k, f] = at[0]; this._lvl = this._lvOf(this._rooms[i]); this._sel = i; this._fsel = k; this._roof = this._pieceOnRoof(this._rooms[i], f); } else { this._place = w.type; this._placeTw = w.id; this._roof = false; }
       this._render(); (this.querySelector('.sh-modehint') || this).scrollIntoView({ block: 'start' });
     });
-    draw(); this._twNow = () => { if (this._try == null && slot.isConnected && this._tview) this._twinView(slot.querySelector('.sh-tw3d'), w, at[0]?.[2]); }; // "Now" follows the real sensors
+    draw(); this._twNow = () => { if (this._try == null && slot.isConnected && this._tview) this._twinView(slot.querySelector('.sh-tw3d'), w, at[0]?.[2]); if (slot.isConnected) this._twcShow?.(); }; // "Now" follows the real sensors
+  }
+  // the card a tap on it opens: as it will look, then what it shows and how. `card` in its config; without it, the automatic one
+  _twinCard(box, w) {
+    const H = this._hass, C = () => cardOfTwin(w, H), own = !C().auto, ap = !own && (w.type === 'camera' ? !!w.sensors?.camera : !!PIECE_KINDS[w.type] && this._config?.device_cards !== false), L = own ? w.card.items : [], yaml = own && this._twYaml;
+    box.innerHTML = `<div class="sh-esec"><small>${t('Its card, when you tap it')}</small></div>
+      ${ap ? `<div class="sh-hint">${t(w.type === 'camera' ? 'A tap opens its live picture. Customize it to open a card of yours instead.' : 'A tap opens its appliance card. Customize it to open a card of yours instead.')}</div>` : '<div class="sh-twpv"></div>'}
+      ${own ? `<div class="sh-row"><div class="sh-chips" role="group" style="flex:1"><button data-twy="0" class="${yaml ? '' : 'on'}" aria-pressed="${!yaml}">${t('Form')}</button><button data-twy="1" class="${yaml ? 'on' : ''}" aria-pressed="${!!yaml}">YAML</button></div><button data-twauto><ha-icon icon="mdi:restore"></ha-icon>${t('Back to automatic')}</button></div><div class="sh-twcf"></div>`
+      : `<button class="sh-btn sh-twadd" data-twown><ha-icon icon="mdi:tune-variant"></ha-icon>${t('Customize')}</button>`}`;
+    const pv = box.querySelector('.sh-twpv'), at = this._twAt(w)[0]; let el = null;
+    if (pv) {
+      el = document.createElement('sweet-home-twin-card'); const c = this._config, dark = !c.theme?.startsWith?.('home') && (c.appearance || 'dark') === 'dark';
+      const show = this._twcShow = () => { el.data = { twin: w, name: this._twName(w), icon: this._twIcon(w), room: at ? this._roomName(this._rooms[at[0]], at[0]) : '', look: dark ? 'dark' : 'ha', api: {} }; el.hass = this._hass; }; pv.appendChild(el); show();
+    } else this._twcShow = null;
+    const save = (typing, again) => { if (w.card && !yaml) { const { title, columns, items, ...o } = w.card; for (const k of Object.keys(w.card)) delete w.card[k]; Object.assign(w.card, title ? { title } : {}, columns ? { columns } : {}, o, { items }); } this._emit(typing); if (again) this._twinCard(box, w); else this._twcShow?.(); };
+    box.querySelector('[data-twown]')?.addEventListener('click', () => { w.card = { items: autoItems(w, H) }; this._twOpen = null; save(false, true); });
+    box.querySelector('[data-twauto]')?.addEventListener('click', () => { delete w.card; this._twYaml = false; save(false, true); });
+    box.querySelectorAll('[data-twy]').forEach(b => b.addEventListener('click', () => { this._twYaml = b.dataset.twy === '1'; this._twinCard(box, w); }));
+    const cf = box.querySelector('.sh-twcf'); if (!cf) return;
+    if (yaml) { cf.appendChild(this._form([{ name: 'yaml', selector: { object: {} } }], { yaml: w.card }, v => { if (v.yaml && typeof v.yaml === 'object' && !Array.isArray(v.yaml)) { w.card = { ...v.yaml, items: arr(v.yaml.items) }; save(true); } }, { yaml: 'The card, in YAML' }, true)); return; }
+    cf.appendChild(this._form([{ name: 'title', selector: { text: {} } }, { name: 'columns', selector: { select: { mode: 'dropdown', options: ['1', '2', '3'].map(value => ({ value, label: value })) } } }], { title: w.card.title || '', columns: String(w.card.columns || 1) }, v => {
+      if (v.title) w.card.title = v.title; else delete w.card.title; if (Number(v.columns) > 1) w.card.columns = Number(v.columns); else delete w.card.columns; save(true); }, { title: 'Title', columns: 'Columns' }, true));
+    // its items: each folds; up and down, out, and its own settings
+    const name = x => (typeof x === 'string' ? this._reg.name(x) : x.heading != null ? x.heading || t('Heading') : x.card ? String(x.card.type || t('Home Assistant card')) : x.name || (x.entity ? (H.states[x.entity] ? this._reg.name(x.entity) : x.entity) : t('Entity')));
+    const list = document.createElement('div'); list.className = 'sh-twi'; cf.appendChild(list);
+    L.forEach((x0, i) => {
+      const d = document.createElement('details'); d.className = 'sh-box'; d.open = this._twOpen === i; const B = (k, icon, n, off) => `<button class="sh-btn ic" data-${k} aria-label="${esc(t(n))}" title="${esc(t(n))}" ${off ? 'disabled' : ''}><ha-icon icon="${icon}"></ha-icon></button>`;
+      d.innerHTML = `<summary><span class="nm">${esc(name(x0))}</span>${B('iup', 'mdi:arrow-up', 'Move up', !i)}${B('idn', 'mdi:arrow-down', 'Move down', i === L.length - 1)}${B('idel', 'mdi:close', 'Remove')}</summary><div class="f"></div>`;
+      const go = (k, f) => d.querySelector(`[data-${k}]`).addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); f(); this._twOpen = null; save(false, true); });
+      go('iup', () => L.splice(i - 1, 0, L.splice(i, 1)[0])); go('idn', () => L.splice(i + 1, 0, L.splice(i, 1)[0])); go('idel', () => L.splice(i, 1));
+      const fill = () => {
+        const f = d.querySelector('.f'); if (!d.open || f.firstChild) return; const x = typeof L[i] === 'string' ? { entity: L[i] } : L[i], put = o => { for (const k of Object.keys(o)) if (o[k] === '' || o[k] == null || o[k] === false) delete o[k]; L[i] = o; d.querySelector('.nm').textContent = name(o); save(true); };
+        const lab = { entity: 'Entity', name: 'Name', icon: 'Icon', show: 'Show as', full: 'Full width', min: 'Minimum', max: 'Maximum', hours: 'Hours', heading: 'Heading', card: 'Home Assistant card, in YAML' };
+        if (x.heading != null) f.replaceChildren(this._form([{ name: 'heading', selector: { text: {} } }], { heading: x.heading }, v => { L[i] = { heading: v.heading || '' }; d.querySelector('.nm').textContent = name(L[i]); save(true); }, lab, true));
+        else if (x.card || x.type) f.replaceChildren(this._form([{ name: 'card', selector: { object: {} } }], { card: x.card || x }, v => { if (v.card && typeof v.card === 'object') { L[i] = { ...(x.card ? x : {}), card: v.card }; d.querySelector('.nm').textContent = name(L[i]); save(true); } }, lab, true));
+        else {
+          const draw = () => { const y = L[i].entity !== undefined ? L[i] : x, n = o => ({ number: { mode: 'box', step: 'any', ...o } });
+            f.replaceChildren(this._form([{ name: 'entity', selector: { entity: {} } }, { name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }, { name: 'show', selector: { select: { mode: 'dropdown', options: SHOW_AS.map(([value, label]) => ({ value, label })) } } }, { name: 'full', selector: { boolean: {} } },
+              ...(y.show === 'bar' ? [{ name: 'min', selector: n({}) }, { name: 'max', selector: n({}) }] : y.show === 'graph' ? [{ name: 'hours', selector: n({ min: 1, max: 168, step: 1 }) }] : [])],
+            { entity: y.entity || '', name: y.name || '', icon: y.icon || '', show: y.show || 'row', full: !!y.full, ...(y.show === 'bar' ? { min: y.min ?? 0, max: y.max ?? 100 } : y.show === 'graph' ? { hours: y.hours ?? 24 } : {}) }, v => {
+              const was = y.show || 'row', o = { ...y, ...v, entity: v.entity || '' }; if (o.show === 'row') delete o.show; if (o.show !== 'bar' || o.min === 0) delete o.min; if (o.show !== 'bar' || o.max === 100) delete o.max; if (o.show !== 'graph' || o.hours === 24) delete o.hours;
+              put(o); if ((o.show || 'row') !== was) draw(); }, lab, true)); };
+          draw();
+        }
+      };
+      d.addEventListener('toggle', () => { if (d.open) this._twOpen = i; else if (this._twOpen === i) this._twOpen = null; fill(); }); fill(); list.appendChild(d);
+    });
+    const add = document.createElement('div'); add.className = 'sh-row'; add.innerHTML = [['entity', 'mdi:plus', 'Entity'], ['heading', 'mdi:format-title', 'Heading'], ['card', 'mdi:card-plus-outline', 'Home Assistant card']].map(([k, i, n]) => `<button data-iadd="${k}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('');
+    add.querySelectorAll('[data-iadd]').forEach(b => b.addEventListener('click', () => { L.push({ entity: { entity: '' }, heading: { heading: t('Heading') }, card: { card: { type: 'tile', entity: Object.values(w.sensors || {}).flat()[0] || '' } } }[b.dataset.iadd]); this._twOpen = L.length - 1; save(false, true); }));
+    cf.appendChild(add);
   }
   // the 3D picture of a twin: the card's own 3D view with only this piece, in a state made up for it (twins.js `tryTwin`)
   _twinView(slot, w, placed) {
@@ -996,14 +1045,15 @@ class SweetHomeCardEditor extends HTMLElement {
         : t('Drag on an empty part of the grid to draw {0} (one square = {1} m). Drag again to add another rectangle (L-shapes). Drag a rectangle to move it, its corner dots to resize it. Tap another room to switch.', rn, this._grid),
       entities: this._lpick ? t(this._lkind(r, this._lpick) === 'strip' ? 'Drag on the plan along where {0} runs. Drag an end to make it longer or shorter, or the middle to move it.' : this._lkind(r, this._lpick) === 'spots' ? 'Tap the plan to add a spot of {0}, drag a spot to move it, tap it again to remove it.' : 'Tap the plan where {0} hangs, or drag it.', this._lname(r, this._lpick))
         : t("What {0} shows in its popup. Devices in its Home Assistant area are found on their own; remove what you don't want or add anything else.", rn),
-      furniture: this._place ? t('Tap the plan where it goes: {0}.', this._placeName()) : t('Pick a digital twin or a piece below, then tap the plan to place it. Drag a piece to move it and its corner dot to resize it.'),
+      twins: this._place ? t('Tap the plan where it goes: {0}.', this._placeName()) : t('Pick a digital twin, then tap the plan to place it. Drag it to move it.'),
+      furniture: this._place ? t('Tap the plan where it goes: {0}.', this._placeName()) : t('Pick a piece below, then tap the plan to place it. Drag a piece to move it and its corner dot to resize it.'),
       doors: t({ door: 'Drag along a wall to add a door. Pick its contact sensor to make it swing open in 3D.', gate: 'Drag along a fence or an outer wall to add a gate. Pick its sensor to make it swing open in 3D.', garage: 'Drag along a wall of the garage to add its garage door. Pick its sensor or cover to make it roll up in 3D.', window: 'Drag along an outer wall to add a window.', opening: 'Drag along a wall between two rooms to open it (no wall, no doorway).', badge: 'Tap where a small lock badge should float.' }[this._dtool]),
     }[this._mode];
     if (roof) hint.textContent = this._place ? t('Tap the plan where it goes: {0}.', this._placeName()) : t('The roof and the solar panels on it. Drag the panels to move them; their sensors are in Digital twins.');
     const svg = body.querySelector('.sh-plan');
     if (svg) { svg.setAttribute('tabindex', '0'); svg.setAttribute('aria-label', 'Floor plan'); this._bounds(); this._drawPlan(svg); this._planInput(svg); }
     const box = body.querySelector('.sh-mode');
-    if (roof) this._mRoof(box); else ({ shape: () => this._mShape(box, r), entities: () => this._mEntities(box, r), furniture: () => this._mFurniture(box, r), doors: () => this._mDoors(box) })[this._mode]();
+    if (roof) this._mRoof(box); else ({ shape: () => this._mShape(box, r), entities: () => this._mEntities(box, r), furniture: () => this._mFurniture(box, r), doors: () => this._mDoors(box), twins: () => this._mTwins(box, r) })[this._mode]();
   }
   // what a room card says under its name: its shape, devices and furniture, or what needs a look (from Things to check)
   _roomStatus(r, i, probs) {
@@ -1282,10 +1332,10 @@ class SweetHomeCardEditor extends HTMLElement {
     for (const [x1, z1, x2, z2, t] of wl) h += `<line x1="${X(x1)}" y1="${Z(z1)}" x2="${X(x2)}" y2="${Z(z2)}" stroke="${t === 'win' ? '#38bdf8' : 'var(--primary-text-color)'}" stroke-opacity="${t === 'win' ? 0.9 : 0.55}" stroke-width="${t === 'win' ? 5 : 4}" ${t === 'rail' || t === 'kerb' ? 'stroke-dasharray="6 6"' : ''} stroke-linecap="round" pointer-events="none"/>`;
     h = before + own(h);
     // furniture
-    const fur = this._mode === 'furniture' || this._mode === 'doors', roofs = this._roofs();
+    const fur = this._furn || this._mode === 'doors', roofs = this._roofs();
     rooms.forEach((r, i) => this._onLv(r) && mine(r) && arr(r.furniture).forEach((f, k) => {
       if (this._pieceOnRoof(r, f, roofs)) return; // on the roof: its own floor shows it
-      const fp = footprint(f), on = i === this._sel && k === this._fsel && this._mode === 'furniture', linked = furnEntities(this._full(f)).length;
+      const fp = footprint(f), on = i === this._sel && k === this._fsel && this._furn, linked = furnEntities(this._full(f)).length;
       const st = `fill="${linked ? 'var(--primary-color)' : 'var(--primary-text-color)'}" fill-opacity="${on ? 0.5 : fur ? (linked ? 0.32 : 0.16) : 0.08}" stroke="${on ? 'var(--primary-color)' : 'var(--primary-text-color)'}" stroke-opacity="${fur ? 0.7 : 0.25}" stroke-width="${on ? 3 : 1}" ${f.type === 'fan' ? 'stroke-dasharray="5 4"' : ''}`;
       if (f.type === 'sprinkler') h += `<circle cx="${X(fp.circle[0])}" cy="${Z(fp.circle[1])}" r="${N(f.radius, 2) * S}" fill="#38bdf8" fill-opacity=".08" stroke="#38bdf8" stroke-opacity=".5" stroke-dasharray="4 4" pointer-events="none"/>`;
       if (fp.circle) h += `<circle cx="${X(fp.circle[0])}" cy="${Z(fp.circle[1])}" r="${fp.circle[2] * S}" ${st}/>`;
@@ -1371,7 +1421,7 @@ class SweetHomeCardEditor extends HTMLElement {
     if (this._mode === 'shape' && this._stool === 'draw') return []; // drawing: the old corners don't get in the way
     if (this._mode === 'shape' && r.points) return r.points.map(p => [p[0], p[1]]);
     if (this._mode === 'shape' && this._rsel != null) { const q = r.rects?.[this._rsel]; if (q) return [[q[0], q[1]], [q[2], q[1]], [q[0], q[3]], [q[2], q[3]]]; }
-    if (this._mode === 'furniture' && this._fsel != null) {
+    if (this._furn && this._fsel != null) {
       const f = arr(r.furniture)[this._fsel]; if (!f) return [];
       const fp = footprint(f), b = fpBox(fp);
       if (fp.circle || ['chair', 'charger'].includes(f.type) || (f.type === 'solar' && f.panels)) return [];
@@ -1456,7 +1506,7 @@ class SweetHomeCardEditor extends HTMLElement {
         },
       };
     }
-    if (this._mode === 'furniture') {
+    if (this._furn) {
       // placing a new piece: it goes into the room under the tap
       if (this._place) return { end: (moved, m) => { const i = this._roomAt(m) ?? this._sel; this._addPiece(i, this._place, snap(m[0]), snap(m[1]), this._placeTw);
         if (this._roof && !this._pieceOnRoof(rooms[i], rooms[i].furniture[this._fsel])) { rooms[i].furniture.splice(this._fsel, 1); this._fsel = null; return false; } // beside the roof: tap again
@@ -3138,6 +3188,13 @@ class SweetHomeCardEditor extends HTMLElement {
     if (dx || dz) movePiece(f, r2(dx), r2(dz));
   }
   // Top to bottom: the piece picked on the plan and its settings, the list to add from (search, groups), what is in the room
+  get _furn() { return this._mode === 'furniture' || this._mode === 'twins'; } // pieces are picked, moved and placed on the plan
+  // Rooms → Digital twins: the ones that are nowhere on the plan yet, to put in a room; the one just placed is under them, to adjust
+  _mTwins(box, r) {
+    const roof = this._roofs().length, L = this._twins.filter(w => !this._twAt(w).length), here = L.filter(w => !(w.type === 'solar' && roof)), f = arr(r.furniture)[this._fsel];
+    box.innerHTML = `<div class="sh-ed"><div class="sh-twpl"></div>${here.length < L.length ? `<div class="sh-hint">${t('Solar panels go on the roof: pick Roof among the floors.')}</div>` : ''}<div class="sh-piece"></div></div>`;
+    this._twinChips(box.querySelector('.sh-twpl'), here); if (f) this._pieceForm(box.querySelector('.sh-piece'), r, f); else box.querySelector('.sh-piece').remove();
+  }
   _mFurniture(box, r) {
     const auto = !Array.isArray(r.furniture) && this._H.auto_furniture && r.furniture !== false;
     const list = arr(Array.isArray(r.furniture) ? r.furniture : []);
@@ -3149,7 +3206,6 @@ class SweetHomeCardEditor extends HTMLElement {
     box.innerHTML = `<div class="sh-ed">
       ${auto ? '<div class="sh-hint">This room uses automatic furniture (from its name). Placing, moving or suggesting a piece turns it into pieces you can change.</div>' : ''}
       <div class="sh-piece"></div>
-      <div class="sh-twpl"></div>
       <div class="sh-add">${head(t('Add a piece'))}
         <div class="sh-search"><ha-icon icon="mdi:magnify"></ha-icon><input type="search" data-palq value="${esc(this._palQ)}" placeholder="${esc(t('Find a piece: fridge, sofa, lamp…'))}" aria-label="${esc(t('Find a piece: fridge, sofa, lamp…'))}"></div>
         <div class="sh-chips" role="group" aria-label="${esc(t('Groups'))}">${[...PIECE_GROUPS, ['all', 'All', 'mdi:view-grid-outline']].map(([k, n, i]) => `<button data-palg="${k}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>
@@ -3161,7 +3217,6 @@ class SweetHomeCardEditor extends HTMLElement {
         ${nHere ? `<button data-clear class="del"><ha-icon icon="mdi:delete-sweep-outline"></ha-icon>${t('Remove all')}</button>` : ''}
         ${r.furniture === false ? '' : `<button data-none><ha-icon icon="mdi:cancel"></ha-icon>${t('No furniture')}</button>`}</div></div>
     </div>`;
-    this._twinChips(box.querySelector('.sh-twpl'), this._twins.filter(w => !(w.type === 'solar' && this._roofs().length)));
     // the list: what the search finds, else the group picked (All: every group under its name). Typing redraws only this.
     const pals = box.querySelector('.sh-pals'), grid = ks => `<div class="sh-pal">${ks.map(tile).join('')}</div>`;
     const draw = () => {

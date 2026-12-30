@@ -100,7 +100,7 @@ The dashboard is generated for you until you take control of it:
    2. **Digital twins**: each device of the home, once: what it is (a light, a TV, a camera, a boiler…) and the sensors that
       change its state. The step opens on the list of them, with a button to make a new one; tap one for its name and its type (chosen when it is made, then fixed),
       then its sensors and actuators, and last its 3D view. The card's preview is hidden while this step is open. It is drawn in 3D, with buttons to try its states: only the picture changes, the real device is not
-      touched (*Now* shows what its sensors say). Place it from Rooms → **Furniture**; the same one can be placed in several rooms.
+      touched (*Now* shows what its sensors say). **Its card, when you tap it** shows the card a tap opens: by itself, its sensors and the rest of their device; **Customize** sets its title, its columns and its items (a row, a large value, a graph, a bar, a heading or any Home Assistant card), in a form or in YAML. Place it from Rooms → **Digital twins**, which lists the ones that are not on the plan yet; *Duplicate* a placed one to have it in another room too.
       Pieces linked to entities before this become twins when the editor opens, and are saved with your next change.
    3. **Tabs & panels**: one group per tab, in the order of the tab bar. **↑ / ↓** on a tab moves it, and each panel sits
       under the tab it shows on, with a badge for what Home Assistant has for it (*Found*, *Nothing found*, *Automatic* or

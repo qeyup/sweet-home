@@ -28,7 +28,7 @@ import { streamPaths, tidy } from '../src/camlive.js';
 import { tvSource, cameraRoles, cameraOf, turnOf, reading, carLive } from '../src/sensorart.js';
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { configChanges, discardChange, valueText } from '../src/changes.js';
-import { linkTwins, twinLinks, withTwin, newTwin, triesOf, tryTwin, TWIN_TYPES } from '../src/twins.js';
+import { cardOfTwin, linkTwins, twinLinks, withTwin, newTwin, triesOf, tryTwin, TWIN_TYPES } from '../src/twins.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { heatOf, heatOfAll, pipeRuns } from '../src/heatart.js';
 import { dashNames, setDashName, oneName } from '../src/names.js';
@@ -2424,6 +2424,16 @@ test('digital twins: linked pieces turn into twins and draw the same; a twin tel
   const boiler = { id: 'b', type: 'group', on_state: 'off', sensors: { state: 'switch.block' } }; assert.equal(tryTwin(boiler, 'on').states['switch.sweet_home_try_state'].state, 'off'); assert.equal(tryTwin(boiler, 'off').states['switch.sweet_home_try_state'].state, 'on');
 });
 
+test('a digital twin\u2019s card: its sensors and their device by itself, or the items of its `card`; what is not an item is left out', () => {
+  const st = (id, a = {}) => [id, { entity_id: id, state: '1', attributes: a }], H = { states: Object.fromEntries(['sensor.pc_w', 'switch.pc', 'sensor.pc_kwh', 'sensor.pc_rssi', 'light.x'].map(x => st(x))),
+    entities: { 'sensor.pc_w': { device_id: 'd' }, 'switch.pc': { device_id: 'd' }, 'sensor.pc_kwh': { device_id: 'd' }, 'sensor.pc_rssi': { device_id: 'd', entity_category: 'diagnostic' }, 'light.x': { device_id: 'x' } } };
+  const w = { id: 'pc', type: 'pc', sensors: { power: 'sensor.pc_w', more: ['sensor.gone'] } };
+  assert.deepEqual(cardOfTwin(w, H), { auto: true, title: '', columns: 1, items: [{ entity: 'sensor.pc_w' }, { entity: 'switch.pc' }, { entity: 'sensor.pc_kwh' }] });
+  const c = cardOfTwin({ ...w, card: { title: 'Tower', columns: 7, items: ['switch.pc', { entity: 'sensor.pc_w', show: 'graph' }, { heading: 'More' }, { type: 'tile', entity: 'light.x' }, { card: { type: 'gauge' }, full: false }, { type: 'custom:my-card', entity: 'light.x' }, { type: 'gauge' }, null, 5, {}] } }, H);
+  assert.equal(c.auto, false); assert.equal(c.title, 'Tower'); assert.equal(c.columns, 3);
+  assert.deepEqual(c.items, [{ entity: 'switch.pc' }, { entity: 'sensor.pc_w', show: 'graph' }, { heading: 'More' }, { card: { type: 'tile', entity: 'light.x' } }, { card: { type: 'gauge' }, full: false }, { card: { type: 'custom:my-card', entity: 'light.x' } }, { card: { type: 'gauge' } }]);
+  for (const card of ['x', 5, [], {}, { items: 'x' }]) assert.equal(cardOfTwin({ ...w, card }, H).auto, true, JSON.stringify(card));
+});
 test('editor: the changes to save, old value and new, things in a list told apart wherever they are', () => {
   const room = (name, furniture, more = {}) => ({ name, rects: [[0, 0, 4, 3]], furniture, ...more });
   const a = { title: 'A', house: { rooms: [room('Salon', [{ type: 'sofa', x: 1, z: 1 }, { type: 'sofa', x: 3, z: 1 }, { type: 'tv', x: 2, z: 0 }]), room('Bath', [])] } };

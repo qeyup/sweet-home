@@ -218,7 +218,7 @@ export const TOGGLE_DOMAINS = ['light', 'switch', 'fan', 'input_boolean', 'siren
 // binary sensor wording by device class: [on, off]
 export const BIN_LABEL = { door: ['Open', 'Closed'], window: ['Open', 'Closed'], garage_door: ['Open', 'Closed'], opening: ['Open', 'Closed'], motion: ['Detected', 'Clear'],
   occupancy: ['Detected', 'Clear'], presence: ['At home', 'Away'], moisture: ['Wet', 'Dry'], smoke: ['Smoke', 'Clear'], gas: ['Gas', 'Clear'], battery: ['Low', 'Normal'],
-  plug: ['Plugged in', 'Unplugged'], power: ['Power', 'No power'], problem: ['Problem', 'OK'], connectivity: ['Connected', 'Disconnected'], lock: ['Unlocked', 'Locked'], vibration: ['Vibration', 'Still'] };
+  plug: ['Plugged in', 'Unplugged'], power: ['Power', 'No power'], problem: ['Problem', 'OK'], connectivity: ['Connected', 'Disconnected'], battery_charging: ['Charging', 'Not charging'], lock: ['Unlocked', 'Locked'], vibration: ['Vibration', 'Still'] };
 export const DOM_ICON = { light: ['mdi:lightbulb-on', 'mdi:lightbulb-outline'], switch: ['mdi:toggle-switch', 'mdi:toggle-switch-off-outline'], fan: ['mdi:fan', 'mdi:fan-off'],
   input_boolean: ['mdi:toggle-switch', 'mdi:toggle-switch-off-outline'], cover: ['mdi:window-shutter-open', 'mdi:window-shutter'], valve: ['mdi:valve-open', 'mdi:valve-closed'],
   media_player: ['mdi:cast-connected', 'mdi:cast'], climate: ['mdi:thermostat', 'mdi:thermostat'], lock: ['mdi:lock-open-variant', 'mdi:lock'], script: ['mdi:script-text-play', 'mdi:script-text'],

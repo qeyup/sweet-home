@@ -12,7 +12,9 @@ import MARCELLUS_EXT from './fonts/marcellus-latin-ext-400-normal.woff2';
 import MARCELLUS from './fonts/marcellus-latin-400-normal.woff2'; // Marcellus, the Frieren theme's titles and clock (SIL Open Font License 1.1, see src/fonts/OFL-Marcellus.txt)
 import { buildModel, cleanConfig, movePiece, tabLabels, tabBadge, ownCardIds, tabCards, cardsOff } from './model.js';
 import { t as tr, setLang, isRTL, uiLang } from './i18n.js';
-import { VERSION, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
+import { VERSION, furnName, furnIcon, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
+import './twincard.js';
+import { twinsOf, cardOfTwin } from './twins.js';
 import { onlyRoom } from './oneroom.js';
 import { dashNames } from './names.js';
 import { HouseScene } from './scene.js';
@@ -825,6 +827,7 @@ export class SweetHomeCard extends HTMLElement {
   }
   _renderInfo() {
     const box = this.$('sheet')?.querySelector('.sheet'); if (!box || !this._info) return;
+    if (this._info.startsWith('tw:')) { this._twinSheet(box); return; }
     // title and sub are plain text (entity, TV and show names among them): escaped here, never passed in as HTML
     const head = (icon, title, sub) => `<div class="sh-h">${ic(icon)}<div><b>${esc(title)}</b><span>${esc(sub)}</span></div><button class="ibtn" data-act="sheetclose" aria-label="Close">${ic('mdi:close')}</button></div>`;
     let html;
@@ -1551,6 +1554,20 @@ export class SweetHomeCard extends HTMLElement {
     if (idx != null) { const f = FURN[idx]; if (!mesh || f?.type !== 'floorheat' || !ROOM[f.room]) return false; room = f.room; }
     return room == null || !!this._three?.hasBall?.(room);
   }
+  // the twin whose card a tap on this piece opens: one with a card of its own, or any that is not a camera (its live window) nor an
+  // appliance (its device card)
+  _twinOf(f) {
+    const w = f?.twin != null && twinsOf(this._config).find(x => String(x.id) === String(f.twin)); if (!w || !this._hass) return null;
+    if (cardOfTwin(w, this._hass).auto && ((f.type === 'camera' && this.cameraOf(f)) || this._apPiece(f))) return null; return w;
+  }
+  // its card, made once in the sheet and given each new state
+  _twinSheet(box) {
+    const idx = Number(this._info.slice(3)), f = FURN[idx], w = this._twinOf(f); if (!w) { this._closeSheet(); return; }
+    let e = box.querySelector('sweet-home-twin-card'); if (e) { e.hass = this._hass; return; }
+    e = document.createElement('sweet-home-twin-card');
+    e.data = { twin: w, name: f.name || w.name || furnName(f), icon: furnIcon(f), room: ROOM[f.room]?.name || '', api: { call: (d, s, x) => { this.haptic('light'); return this.call(d, s, x); }, more: id => this.more(id), cam: id => this._openCam(f, id), close: () => this._closeSheet() } };
+    e.hass = this._hass; box.replaceChildren(e);
+  }
   _selectFurn(idx) {
     const f = FURN[idx]; if (!f || !f.entities?.length) return;
     // a TV linked to one of the Media card's TVs: the Media tab opens on that TV (the room panel stays for the 3D-only card,
@@ -1559,6 +1576,7 @@ export class SweetHomeCard extends HTMLElement {
       const id = f.entities.find(e => (E.media.tvs || []).some(x => x.id === e));
       if (id) { this._tvPick(id, false); if (!this.constructor.SOLO && !this._secOff('media') && this._tabList().some(x => x[0] === 'media')) { this._setTab('media'); this._goCard('media'); return; } }
     }
+    if (this._twinOf(f)) { this._openInfo('tw:' + idx); return; } // a digital twin: its own card (twincard.js)
     if (f.type === 'camera') { const id = this.cameraOf(f); if (id) { this._openCam(f, id); return; } } // a camera: Home Assistant's own window with its live picture
     if (this._apPiece(f)) { this._openInfo('ap:' + idx); return; } // an appliance: its own card
     if (!f.room || !ROOM[f.room]) { this.more(f.entities[0]); return; }
