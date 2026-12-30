@@ -29,7 +29,7 @@ const part = (k, label, to) => ({ k, label, d: BS, own: true, to });
 const appliance = (...more) => ({ roles: [S(STATUS, RUN), ...more, POWER] });
 
 export const TWIN_KINDS = {
-  lamp: { label: 'Light', roles: [S('State (says if it is on)', ['light', ...ONOFF]), { k: 'switch', label: 'Switch (turns it on and off)', d: ['light', 'switch', 'input_boolean'] }] },
+  lamp: { label: 'Lamp', roles: [S('State (says if it is on)', ['light', ...ONOFF]), { k: 'switch', label: 'Switch (turns it on and off)', d: ['light', 'switch', 'input_boolean'] }] },
   tv: { roles: [{ k: 'media', label: 'Media player', d: ['media_player'] }, POWER] },
   camera: { roles: [{ k: 'camera', label: 'Camera (its picture)', d: ['camera'] }, seen('motion', 'Motion', /(^|_)(motion|movimiento)(_|$)/), seen('person', 'Sees a person', /(^|_)(person|persona|people|human)(_|$)/), seen('dog', 'Sees a dog', /(^|_)(dog|perro)(_|$)/), seen('cat', 'Sees a cat', /(^|_)(cat|gato)(_|$)/)], opts: [['stream', 'Name of its live stream in go2rtc (Frigate)', 'text']] },
   thermometer: { roles: [{ k: 'temperature', label: 'Temperature sensor or thermostat', d: ['sensor', 'climate', 'weather'] }, { k: 'humidity', label: 'Humidity sensor', d: ['sensor'], fit: (id, a) => a.device_class === 'humidity' || a.unit_of_measurement === '%' || /(humidity|humedad)/.test(id) }] },

@@ -1728,7 +1728,7 @@ export class SweetHomeTwinView extends SweetHome3DCard {
   constructor() { super(); this._solid = true; } // nothing is seen through
   _build(...a) {
     super._build(...a);
-    const s = document.createElement('style'); s.textContent = '.stage-top,.labels,.legend,.hint,.lvls,.zoomb,.eflow,.foot,.sver,.foldnote,#pickrow{display:none!important}.viewport{border:0!important}'; this.shadowRoot.appendChild(s);
+    const s = document.createElement('style'); s.textContent = '.stage-top,.labels,.legend,.hint,.lvls,.zoomb,.eflow,.foot,.sver,.foldnote,#pickrow{display:none!important}.stage{padding:0!important;margin:0!important;border:0!important}.viewport{border:0!important;margin:0!important}'; this.shadowRoot.appendChild(s);
   }
   // `look`: { angle, down, radius, height } of the camera: from the front, a little to one side
   async _init3d() {
