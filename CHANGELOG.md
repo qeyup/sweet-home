@@ -6,7 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
-- `facade`: the outer walls are cut in the facade's brick or colour and their windows in glass, instead of a dark top; the walls to a garden or a yard have the facade too.
+- `facade`: walls and windows are cut clean, the outer walls showing their brick or colour in the section, with no dark top or coping laid over them; the walls to a garden or a yard have the facade too.
 - Rooms: when the room's own `temperature` sensor has no data, an indoor room shows its area's other thermometer.
 - Rooms: `temperature` (and `humidity`) can be a weather entity, for a garden or a street: the room shows what it measures now.
 - 3D view: a TV that is on has a glow around it and its badge lit; it is also on when another player of the same device is, or a linked power sensor reads more than 5 W.

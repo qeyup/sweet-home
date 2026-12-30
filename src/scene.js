@@ -700,8 +700,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const wallMat = new T.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.85 });
     const capMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
     const facade = this.facade = MODEL.facade && facadeMaterial(T, MODEL.facade, toColor);
-    // where the walls of the house are cut: brick (or the facade's colour) on the outer ones, glass on their windows
-    const brickCap = facade ? facade.clone() : null, glassCap = facade ? new T.MeshStandardMaterial({ color: 0xa9dcff, transparent: true, opacity: 0.7, roughness: 0.1, emissive: 0x3b82f6, emissiveIntensity: 0.12 }) : null;
+    // with a facade the walls are cut clean: the section shows what they are made of (brick on the outer ones), level with their sides, no top laid over them
+    const brickCap = facade ? facade.clone() : null, CUT = facade ? 0.004 : 0.04;
     const glassMat = new T.MeshPhysicalMaterial({ color: 0x9ad7ff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.15 });
     const frameMat = new T.MeshStandardMaterial({ color: 0x5b6472, roughness: 0.5, metalness: 0.4 });
     const winMat = this.winMat = MODEL.frames != null ? new T.MeshStandardMaterial({ color: toColor(MODEL.frames, 0xffffff), roughness: 0.55 }) : frameMat; // the windows' frames
@@ -714,7 +714,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const m = new T.Mesh(g, mat); if (facade && brick) m.userData.uv = [u0, y0];
       const [cx, cz] = this.w((x1 + x2) / 2, (z1 + z2) / 2);
       m.position.set(cx, y0 + h / 2, cz); m.rotation.y = -Math.atan2(z2 - z1, x2 - x1); m.castShadow = cast; m.receiveShadow = true; this._at().add(m); cur?.push(m); yard?.push(m);
-      if (cut) { m.userData.y0 = y0; m.userData.h = h; m.userData.cap = [capMat, brickCap, glassCap, kerbMat].includes(mat); cut.push(m); }
+      if (cut) { m.userData.y0 = y0; m.userData.h = h; m.userData.cap = [capMat, brickCap, kerbMat].includes(mat); cut.push(m); }
       return m;
     };
     // `wall_fade: ghost`: the same walls keep their height and turn almost clear instead (`wall_opacity`, 0.1)
@@ -785,7 +785,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         const n = Math.max(1, Math.round(len / 0.16)); // the boards, about 10 cm wide with a 6 cm gap
         for (let i = 0; i < n; i++) add(boardMat, ...at((i + 0.5) * len / n, 0.1), 0.04, h - 0.04, 0.025, false, 0);
       } else if (gw) {
-        const h = Math.min(WALL_H, gw.h); add(facade || wallMat, x1, z1, x2, z2, Math.min(low, 0), base + h - Math.min(low, 0), 0.22); add(kerbMat, x1, z1, x2, z2, base + h, 0.05, 0.28);
+        const h = Math.min(WALL_H, gw.h); add(facade || wallMat, x1, z1, x2, z2, Math.min(low, 0), base + h - Math.min(low, 0) + (facade ? 0.05 : 0), 0.22); if (!facade) add(kerbMat, x1, z1, x2, z2, base + h, 0.05, 0.28);
       } else if (type === 'rail') {
         add(lvl > 0 ? wallMat : facade || wallMat, x1, z1, x2, z2, base ? low : 0, (base ? base - low : 0) + 0.18, 0.18);
         add(glassMat, x1, z1, x2, z2, base + 0.18, 0.72, 0.03, false);
@@ -802,11 +802,11 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         if (low) add(winMat, x1, z1, x2, z2, sill, 0.04, t + 0.02, true, 0);
         add(glassMat, x1, z1, x2, z2, low, top - low, 0.04, false);
         if (top < WALL_H - 0.02) { add(winMat, x1, z1, x2, z2, top - 0.04, 0.04, t + 0.02, true, 0); add(wallMat, x1, z1, x2, z2, top, WALL_H - top, t); skin(top, WALL_H - top); }
-        if (face && top > WALL_H - 0.02) add(glassCap, x1, z1, x2, z2, WALL_H, 0.04, 0.06, false, 0); else add(face ? brickCap : capMat, x1, z1, x2, z2, WALL_H, 0.04, t);
+        if (!facade || top < WALL_H - 0.02) add(face ? brickCap : capMat, x1, z1, x2, z2, WALL_H, CUT, t); // else the glass itself is cut
       } else {
         const h = o?.h ? Math.min(WALL_H, o.h) : eave ?? WALL_H;
         add(wallMat, x1, z1, x2, z2, -dn, h + dn, t, true, over); if (!o) skin(0, h);
-        add(face ? brickCap : capMat, x1, z1, x2, z2, h, 0.04, t + 0.005, false, over);
+        add(face ? brickCap : capMat, x1, z1, x2, z2, h, CUT, facade ? t : t + 0.005, false, over);
       }
       if (cur?.length) { // its own materials, so it can fade alone; `out`: the side away from the rooms
         const inN = inside(mx + nx, mz + nz, lvl ?? 0), out = [inN ? -nx / 0.3 : nx / 0.3, inN ? -nz / 0.3 : nz / 0.3];
