@@ -2065,6 +2065,22 @@ try {
     return (top > 100 && seen.every(x => Math.abs(x - top) <= 1) && !editor.style.minHeight) || JSON.stringify({ top, seen, mh: editor.style.minHeight });
   }); check('a redraw of the editor keeps the popup where it was scrolled (no jump)', r === true, r); }
   { const r = await p.evaluate(async () => {
+    // a roof with `own_floor` is a floor of the editor, with its solar panels; the attic's plan and list leave them to it
+    const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, E = editor, c0 = JSON.parse(JSON.stringify(E._config)), q = s => E.querySelector(s);
+    const room = (id, level, furniture) => ({ id, name: id, level, rects: [[0, 0, 8, 6]], furniture });
+    E.setConfig({ ...c0, house: { rooms: [room('low', 0, []), room('attic', 1, [{ type: 'pc', x: 2, z: 2 }, { type: 'solar', x: 4, z: 4.4 }, { type: 'solar', x: 1, z: 1, y: 0 }])], roofs: [{ from: [0, 0], to: [8, 6], own_floor: 'Top', level: 1 }] } });
+    E._step = 'rooms'; E._mode = 'furniture'; E._render(); await wait(50);
+    out.button = /^Top · 1$/.test(q('[data-rooflv]')?.textContent.trim() || '');
+    q('[data-lv="1"]').click(); out.attic = E.querySelectorAll('[data-pick]').length === 2 && E._pieceAt([4, 4.4], 0) === null && !E.roofOn;
+    q('[data-clear]').click(); const F = () => E._rooms[1].furniture; out.clearKeeps = F().length === 1 && F()[0].type === 'solar' && F()[0].y == null; q('[data-undo]').click();
+    q('[data-rooflv]').click(); out.roof = E.roofOn === true && E.onlyRoom === null && E._fsel === 1 && !!q('[data-roof]') && E.querySelectorAll('[data-panel]').length === 1 && !!q('.sh-piece ha-form') && !q('.sh-modes') && !q('[data-room]');
+    out.hit = JSON.stringify(E._pieceAt([4, 4.4], 0)) === '[1,1]' && E._pieceAt([2, 2], 0) === null;
+    const n = q('[data-lvname]'); n.value = 'Tiles'; n.dispatchEvent(new Event('change')); out.name = E._H.roofs[0].own_floor === 'Tiles' && /^Tiles/.test(q('[data-rooflv]').textContent.trim());
+    q('[data-lv="0"]').click(); out.leaves = !E.roofOn && !!q('[data-room]');
+    E.setConfig(c0); E._sel = 0; E._lvl = 0; E._mode = 'shape'; E._extraLv = []; E._render(); await wait(300); out.none = !q('[data-rooflv]');
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('a roof of its own is a floor in the editor, with its solar panels', r === true, r); }
+  { const r = await p.evaluate(async () => {
     // the editor in Home Assistant's popup: the dashboard's card behind it stops drawing its 3D view until the popup closes
     const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, home = editor.parentNode, next = editor.nextSibling;
     out.free = !card._three.held;

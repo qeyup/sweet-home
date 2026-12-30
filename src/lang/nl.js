@@ -776,6 +776,7 @@ export default {
   'Expand all': 'Alles uitklappen',
   'No device': 'Zonder apparaat',
   'Home Assistant has no area called “{0}”, so its devices can’t be listed here.': 'Home Assistant heeft geen ruimte met de naam ‘{0}’, dus de apparaten kunnen hier niet worden getoond.',
+  'The roof and the solar panels on it. Tap the panels to link their sensors, drag them to move them.': 'Het dak met de zonnepanelen. Tik op de panelen om hun sensoren te koppelen, sleep ze om ze te verplaatsen.', 'On the roof ({0})': 'Op het dak ({0})',
   'See-through walls and objects': 'Doorzichtige muren en objecten',
   'Whole floor': 'Hele verdieping',
   'Whole house': 'Hele huis',

@@ -27,7 +27,8 @@ import { screenTimeFlow } from './nodered.js';
 import { t, setLang, isRTL, uiLang, LANGS } from './i18n.js';
 import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
 import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, kioskTile, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
-import { NET_SIZE, panelsOf } from './netart.js';
+import { NET_SIZE, panelsOf, onRoof, panelsOnRoof } from './netart.js';
+import { roofOf } from './roofart.js';
 import { APPLIANCES, COUNTERTOP, DEFAULT_STYLE, applianceBox, applianceSize } from './appliances.js';
 import { FUELS, fuelOf } from './fireart.js';
 import { DEV_KINDS, PIECE_KINDS, devName, rootOf } from './devcard.js';
@@ -321,7 +322,7 @@ const segDist = ([px, pz], [x1, z1, x2, z2]) => {
 class SweetHomeCardEditor extends HTMLElement {
   constructor() {
     super();
-    this._step = 'rooms'; this._mode = 'shape'; this._sel = 0; this._grid = 0.5;
+    this._step = 'rooms'; this._mode = 'shape'; this._sel = 0; this._roof = false; this._grid = 0.5;
     this._rsel = null; this._fsel = null; this._place = null; this._dtool = 'door'; this._dsel = null; this._lvl = 0; this._extraLv = [];
     this._stool = 'rect'; this._psel = null; this._wsel = null;
     this._hist = []; this._fut = []; this._last = null; this._lastPush = 0;
@@ -416,28 +417,76 @@ class SweetHomeCardEditor extends HTMLElement {
       return { level: l, name: given || ha || (l === 0 ? 'Ground floor' : l < 0 ? 'Basement' : `Floor ${l}`), given: !!given };
     });
   }
+  /* ---------------- the roof (`own_floor`): a floor of its own over the attic, with the solar panels that lie on it ---------------- */
+  _roofs() { // as the model does: only over the top floor
+    const top = Math.max(0, ...this._rooms.map(r => this._lvOf(r)));
+    return arr(this._H.roofs).filter(f => f?.own_floor && f.shape !== 'lean_to' && f.from && f.to && (f.level == null || Number(f.level) === top)).map(f => ({ f, R: roofOf(f, undefined, undefined, top) })).filter(x => x.R);
+  }
+  _pieceOnRoof(r, f, roofs = this._roofs()) {
+    return !!f && f.type === 'solar' && f.y == null && roofs.some(({ R }) => this._lvOf(r) === R.level && (f.panels ? panelsOnRoof(R, { ...f, x: N(f.x, 0), z: N(f.z, 0) }) : onRoof(R, { x: N(f.x, 0), z: N(f.z, 0), w: N(f.w, 2.1), d: N(f.d, 1.25) })));
+  }
+  // the same with every one of its panels, so moving it leaves none in the air
+  _allOnRoof(r, f) { return this._pieceOnRoof(r, f) && (!f.panels || this._roofs().some(({ R }) => panelsOnRoof(R, { ...f, x: N(f.x, 0), z: N(f.z, 0) })?.list.length === panelsOf(f).length)); }
+  // is a piece on the plan shown now: the roof's own on the roof, the others on their floor
+  _pieceHere(r, f, roofs) { return this._pieceOnRoof(r, f, roofs) === !!this._roof; }
+  _roofPieces() { const o = this._roofs(); return o.length ? this._rooms.flatMap((r, i) => arr(r.furniture).map((f, k) => [i, k, f]).filter(([, , f]) => this._pieceOnRoof(r, f, o))) : []; }
+  _goRoof() {
+    const o = this._roofs()[0]; if (!o) return;
+    const one = this._roofPieces()[0]; this._goLevel(o.R.level, () => { this._roof = true; this._mode = 'furniture'; this._place = null; this._lpick = null; this._wiz = null; if (one) [this._sel, this._fsel] = one; });
+  }
+  _drawRoof(X, Z, S) {
+    let h = ''; const box = (R, a0, a1, b0, b1, st) => { const [x0, z0, x1, z1] = R.ridge === 'x' ? [a0, b0, a1, b1] : [b0, a0, b1, a1]; return `<rect x="${X(x0)}" y="${Z(z0)}" width="${r2((x1 - x0) * S)}" height="${r2((z1 - z0) * S)}" ${st}/>`; };
+    for (const { R } of this._roofs()) {
+      const e = R.half + R.overhang * Math.cos(R.pitch * Math.PI / 180), c = hexColor(R.color) || '#c2603f';
+      h += box(R, R.lo, R.hi, R.mid - e, R.mid + e, `data-roof fill="${c}" fill-opacity=".35" stroke="${c}" stroke-width="2.5"`) + box(R, R.lo, R.hi, R.mid, R.mid, `stroke="${c}" stroke-width="4"`);
+      for (const w of R.windows) h += box(R, w.a[0], w.a[1], ...[R.mid + w.s * w.d[0], R.mid + w.s * w.d[1]].sort((p, q) => p - q), 'fill="#38bdf8" fill-opacity=".35" stroke="#38bdf8" stroke-width="2" pointer-events="none"');
+    }
+    for (const [i, k, f] of this._roofPieces()) {
+      const on = i === this._sel && k === this._fsel, b = fpBox(footprint(f)), st = `fill="#1d4ed8" fill-opacity="${on ? 0.85 : 0.6}" stroke="${on ? 'var(--primary-color)' : '#cbd5e1'}" stroke-width="${on ? 3 : 1.2}"`;
+      const L = f.panels ? panelsOf(f).map(p => { const cz = 0.72, w = p.size[0], d = p.size[1] * cz; return [N(f.x, 0) + p.x - w / 2, N(f.z, 0) + p.z - d / 2, w, d]; }) : [[b[0], b[1], b[2] - b[0], b[3] - b[1]]];
+      h += L.map(([x, z, w, d]) => `<rect data-panel x="${X(x)}" y="${Z(z)}" width="${r2(w * S)}" height="${r2(d * S)}" rx="2" ${st}/>`).join('');
+      if (furnEntities(f).length) h += `<circle cx="${X(b[2])}" cy="${Z(b[1])}" r="5" fill="var(--primary-color)" stroke="var(--card-background-color)" stroke-width="1.5" pointer-events="none"/>`;
+    }
+    for (const [x, z] of this._handles()) h += `<circle cx="${X(x)}" cy="${Z(z)}" r="8" fill="var(--card-background-color)" stroke="var(--primary-color)" stroke-width="3"/>`;
+    return h;
+  }
+  // under the plan: the panels on the roof, the picked one's settings, and more panels
+  _mRoof(box) {
+    const L = this._roofPieces(), cur = L.find(([i, k]) => i === this._sel && k === this._fsel), on = this._place === 'solar';
+    box.innerHTML = `<div class="sh-ed"><div class="sh-piece"></div>
+      <div><div class="sh-esec"><small>${esc(t('On the roof ({0})', L.length))}</small></div>
+        <div class="sh-sugg">${L.map(([i, k, f]) => `<button class="sh-chip" data-rpick="${i}|${k}" aria-pressed="${!!cur && cur[2] === f}" style="${cur && cur[2] === f ? 'border-color:var(--primary-color)' : ''}"><ha-icon icon="${esc(f.icon || FURN_TYPES.solar[1])}"></ha-icon>${esc(f.name || t(FURN_TYPES.solar[0]))}${furnEntities(f).length ? ` <span class="sh-tag">${t('linked')}</span>` : ''}</button>`).join('')}
+        <button class="sh-chip" data-rpal aria-pressed="${on}" style="${on ? 'border-color:var(--primary-color)' : ''}"><ha-icon icon="mdi:plus"></ha-icon>${t(FURN_TYPES.solar[0])}</button></div></div></div>`;
+    box.querySelectorAll('[data-rpick]').forEach(b => b.addEventListener('click', () => { [this._sel, this._fsel] = b.dataset.rpick.split('|').map(Number); this._place = null; this._render(); }));
+    box.querySelector('[data-rpal]').addEventListener('click', () => { this._place = on ? null : 'solar'; this._fsel = null; this._render(); this._showPlan(); });
+    const slot = box.querySelector('.sh-piece'); if (cur) this._pieceForm(slot, this._rooms[cur[0]], cur[2]); else slot.remove();
+  }
   _floorBar(slot, nameSlot) {
+    const O = this._roofs(), roofName = O[0] && (typeof O[0].f.own_floor === 'string' ? O[0].f.own_floor : '');
     const L = this._levels(), cur = L.find(l => l.level === this._lvl);
     const nm = l => esc(l.given ? l.name : l.name.startsWith('Floor ') ? t('Floor {0}', l.level) : t(l.name));
     const bar = document.createElement('div'); bar.className = 'sh-seg sh-lvseg'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', t('Floor'));
-    bar.innerHTML = L.map(l => `<button data-lv="${l.level}" class="${l.level === this._lvl ? 'on' : ''}" aria-pressed="${l.level === this._lvl}">${nm(l)} · ${this._rooms.filter(r => this._lvOf(r) === l.level).length}</button>`).join('')
+    bar.innerHTML = L.map(l => `<button data-lv="${l.level}" class="${l.level === this._lvl && !this._roof ? 'on' : ''}" aria-pressed="${l.level === this._lvl && !this._roof}">${nm(l)} · ${this._rooms.filter(r => this._lvOf(r) === l.level).length}</button>`).join('')
+      + (O.length ? `<button data-rooflv class="${this._roof ? 'on' : ''}" aria-pressed="${!!this._roof}">${esc(roofName || t('Roof'))} · ${this._roofPieces().length}</button>` : '')
       + `<button data-addlv title="${t('Add a floor above')}"><ha-icon icon="mdi:plus"></ha-icon>${t('Floor')}</button>`;
-    if (L.length > 1 && nameSlot) nameSlot.innerHTML = `<div class="sh-row"><span class="sh-hint">${t('Name of this floor')}</span><input class="sh-search" style="flex:1;width:auto" data-lvname value="${esc(cur.given ? cur.name : '')}" placeholder="${esc(cur.name)}"></div>`;
+    if ((L.length > 1 || this._roof) && nameSlot) nameSlot.innerHTML = `<div class="sh-row"><span class="sh-hint">${t('Name of this floor')}</span><input class="sh-search" style="flex:1;width:auto" data-lvname value="${esc(this._roof ? roofName : cur.given ? cur.name : '')}" placeholder="${esc(this._roof ? t('Roof') : cur.name)}"></div>`;
     const q = s => bar.querySelector(s) || nameSlot?.querySelector(s);
     slot.appendChild(bar);
     bar.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => this._goLevel(Number(b.dataset.lv))));
+    bar.querySelector('[data-rooflv]')?.addEventListener('click', () => this._goRoof());
     bar.querySelector('[data-addlv]').addEventListener('click', () => { const l = Math.max(...L.map(x => x.level)) + 1; this._extraLv.push(l); this._goLevel(l); });
     q('[data-lvname]')?.addEventListener('change', e => {
+      if (this._roof) { O[0].f.own_floor = e.target.value.trim() || true; this._emit(); this._render(); return; }
       const H = this._H, v = e.target.value.trim(), list = arr(H.levels).filter(x => Number(x.level) !== this._lvl);
       if (v) list.push({ level: this._lvl, name: v });
       if (list.length) H.levels = list.sort((a, b) => a.level - b.level); else delete H.levels;
       this._emit(); this._render();
     });
   }
-  _goLevel(l) {
-    this._lvl = l; this._rsel = null; this._fsel = null; this._dsel = null;
+  _goLevel(l, then) {
+    this._roof = false; this._lvl = l; this._rsel = null; this._fsel = null; this._dsel = null;
     const i = this._rooms.findIndex(r => this._lvOf(r) === l); this._sel = i < 0 ? -1 : i;
-    this._render();
+    then?.(); this._render();
   }
 
   _form(schema, data, onChange, labels = {}, typing = false) {
@@ -503,8 +552,8 @@ class SweetHomeCardEditor extends HTMLElement {
     try { this._render0(); } finally { kept(); }
     // the preview follows the step (it folds its 3D view on Tabs & panels: card.js _syncHold)
     // and the room: only the one being edited, like the plan (card.js _onlyNow)
-    const r = this._step === 'rooms' ? this._onlyRoom() : null; this.onlyRoom = r ? this._sel : null;
-    const sent = `${this._step}|${this.onlyRoom ?? ''}`; if (sent !== this._stepSent) { this._stepSent = sent; window.dispatchEvent(new Event('sweet-home-editor')); }
+    const r = this._step === 'rooms' ? this._onlyRoom() : null; this.onlyRoom = r ? this._sel : null; this.roofOn = this._step === 'rooms' && !!this._roof; this.floorOn = this._lvl;
+    const sent = `${this._step}|${this.onlyRoom ?? ''}|${this.roofOn}`; if (sent !== this._stepSent) { this._stepSent = sent; window.dispatchEvent(new Event('sweet-home-editor')); }
   }
   _render0() {
     this._R = null; this._renderN = (this._renderN || 0) + 1;
@@ -688,7 +737,9 @@ class SweetHomeCardEditor extends HTMLElement {
       if (this._levelFollowsRoom) this._lvl = this._lvOf(rooms[this._sel]);
       else { const i = rooms.findIndex(x => this._onLv(x)); this._sel = i < 0 ? -1 : i; }
     }
-    this._levelFollowsRoom = false;
+    if (this._levelFollowsRoom || this._wiz || (this._roof && !this._roofs().length)) this._roof = false;
+    if (this._roof && this._mode !== 'furniture') this._mode = 'furniture';
+    this._levelFollowsRoom = false; const roof = !!this._roof;
     const r = rooms[this._sel];
     const here = rooms.map((x, i) => [x, i]).filter(([x]) => this._onLv(x));
     const probs = this._problems(), free = this._freeAreas().length;
@@ -697,13 +748,13 @@ class SweetHomeCardEditor extends HTMLElement {
       <div class="sh-rtools"><div class="sh-floors"></div><span style="flex:1"></span>
         <button class="sh-btn ic" data-undo title="${t('Undo')} (Ctrl+Z)" aria-label="${t('Undo')}"><ha-icon icon="mdi:undo"></ha-icon></button><button class="sh-btn ic" data-redo title="${t('Redo')} (Ctrl+Shift+Z)" aria-label="${t('Redo')}"><ha-icon icon="mdi:redo"></ha-icon></button>
         ${rooms.length ? `<button class="sh-btn" data-grid title="${t('Snap size')}">${t('Grid')} ${this._grid} m</button>` : ''}
-        ${rooms.length > 1 && r && (this._mode !== 'entities' || this._lpick) ? `<button class="sh-btn" data-planall><ha-icon icon="${this._planAll ? 'mdi:crop-free' : 'mdi:floor-plan'}"></ha-icon>${t(this._planAll ? 'Only this room' : 'Whole floor')}</button>` : ''}</div>
+        ${!roof && rooms.length > 1 && r && (this._mode !== 'entities' || this._lpick) ? `<button class="sh-btn" data-planall><ha-icon icon="${this._planAll ? 'mdi:crop-free' : 'mdi:floor-plan'}"></ha-icon>${t(this._planAll ? 'Only this room' : 'Whole floor')}</button>` : ''}</div>
       <div class="sh-lvname-slot"></div>
-      <div class="sh-rcards">${here.map(([x, i]) => { const [st, warn] = this._roomStatus(x, i, probs); return `<button data-room="${i}" class="sh-rc${i === this._sel ? ' on' : ''}" aria-pressed="${i === this._sel}"><b><i style="background:${COLORS[i % COLORS.length]}"></i><span>${esc(this._roomName(x, i))}</span></b><small class="${warn ? 'warn' : ''}">${esc(st)}</small></button>`; }).join('')}
-        <div class="sh-rc add"><button data-add><ha-icon icon="mdi:plus"></ha-icon>${t('Add room')}</button><small>${free && !this._wiz ? `<button class="lnk" data-wiz>${t('Room by room')}</button>` : ''}${free ? `${free && !this._wiz ? ' · ' : ''}<button class="lnk" data-import>${rooms.length ? t('Other areas ({0})', free) : t('All my areas ({0})', free)}</button>` : `<span>${t('Draw it on the plan')}</span>`} · <button class="lnk" data-addgarage>${t('Add a garage')}</button> · <button class="lnk" data-addgarden>${t('Add a garden')}</button></small></div></div>
+      ${roof ? '' : `<div class="sh-rcards">${here.map(([x, i]) => { const [st, warn] = this._roomStatus(x, i, probs); return `<button data-room="${i}" class="sh-rc${i === this._sel ? ' on' : ''}" aria-pressed="${i === this._sel}"><b><i style="background:${COLORS[i % COLORS.length]}"></i><span>${esc(this._roomName(x, i))}</span></b><small class="${warn ? 'warn' : ''}">${esc(st)}</small></button>`; }).join('')}
+        <div class="sh-rc add"><button data-add><ha-icon icon="mdi:plus"></ha-icon>${t('Add room')}</button><small>${free && !this._wiz ? `<button class="lnk" data-wiz>${t('Room by room')}</button>` : ''}${free ? `${free && !this._wiz ? ' · ' : ''}<button class="lnk" data-import>${rooms.length ? t('Other areas ({0})', free) : t('All my areas ({0})', free)}</button>` : `<span>${t('Draw it on the plan')}</span>`} · <button class="lnk" data-addgarage>${t('Add a garage')}</button> · <button class="lnk" data-addgarden>${t('Add a garden')}</button></small></div></div>`}
       <div class="sh-warn-slot"></div>
       ${rooms.length && !r ? `<div class="sh-hint">${t('No rooms on this floor yet: add one, or add your areas.')}</div>` : ''}
-      ${r ? `<div class="sh-modes">${MODES.map(([k, n, i]) => `<button data-mode="${k}" class="${this._mode === k ? 'on' : ''}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>` : ''}
+      ${r && !roof ? `<div class="sh-modes">${MODES.map(([k, n, i]) => `<button data-mode="${k}" class="${this._mode === k ? 'on' : ''}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>` : ''}
       ${r ? `<div class="sh-hint sh-modehint"></div>` : rooms.length ? '' : `<div class="sh-hint">${t('No rooms yet: the card builds a simple house from your Home Assistant areas on its own. Add rooms to draw your real floor plan.')}</div>`}
       ${r && this._mode === 'entities' && this._lpick ? `<div class="sh-row sh-lpick"><span class="sh-hint" style="flex:1">${esc(this._lmsg || '')}</span><button data-lpdone><ha-icon icon="mdi:check"></ha-icon>${t('Done')}</button></div>` : ''}
       ${r && (this._mode !== 'entities' || this._lpick) ? '<svg class="sh-plan"></svg>' : ''}
@@ -717,17 +768,17 @@ class SweetHomeCardEditor extends HTMLElement {
     this._syncUndo();
     body.querySelector('[data-planall]')?.addEventListener('click', () => { this._planAll = !this._planAll; store.set('sweet-home-plan-all', this._planAll ? '1' : '0'); this._render(); });
     body.querySelector('[data-grid]')?.addEventListener('click', () => { this._grid = this._grid === 0.5 ? 0.25 : this._grid === 0.25 ? 1 : 0.5; this._render(); });
-    body.querySelector('[data-add]').addEventListener('click', () => {
+    body.querySelector('[data-add]')?.addEventListener('click', () => {
       const nr = { name: `Room ${rooms.length + 1}`, rects: [] }; this._setLv(nr, this._lvl); rooms.push(nr); this._sel = rooms.length - 1; this._mode = 'shape'; this._rsel = null; this._emit(); this._render();
     });
     // a garage, ready made: 6 × 6 m (room for two cars) beside the rooms on this floor, with its garage door
-    body.querySelector('[data-addgarage]').addEventListener('click', () => {
+    body.querySelector('[data-addgarage]')?.addEventListener('click', () => {
       const bs = rooms.filter(x => this._lvOf(x) === this._lvl).map(roomBox).filter(Boolean), ox = bs.length ? Math.max(...bs.map(q => q[2])) : 0, oz = bs.length ? Math.min(...bs.map(q => q[1])) : 0;
       const nr = { name: t('Garage'), garage: 'building', rects: [[ox, oz, ox + 6, oz + 6]] }; this._setLv(nr, this._lvl); rooms.push(nr); this._setGarage(nr, 'building');
       this._sel = rooms.length - 1; this._mode = 'shape'; this._rsel = null; this._emit(); this._render();
     });
     // a garden, ready made: no walls of its own, outdoor, grass, a tree, a hedge and a table, along the front of the rooms on this floor
-    body.querySelector('[data-addgarden]').addEventListener('click', () => {
+    body.querySelector('[data-addgarden]')?.addEventListener('click', () => {
       const bs = rooms.filter(x => this._lvOf(x) === this._lvl).map(roomBox).filter(Boolean);
       const x0 = bs.length ? Math.min(...bs.map(q => q[0])) : 0, z0 = bs.length ? Math.max(...bs.map(q => q[3])) : 0, w = bs.length ? Math.max(6, Math.max(...bs.map(q => q[2])) - x0) : 8;
       const nr = { name: t('Garden'), walls: false, outdoor: true, floor: 'grass', rects: [[x0, z0, x0 + w, z0 + 5]] };
@@ -752,10 +803,11 @@ class SweetHomeCardEditor extends HTMLElement {
       furniture: this._place ? t('Tap the plan where it goes: {0}.', t(FURN_TYPES[this._place][0])) : t('Pick a piece below, then tap the plan to place it. Drag a piece to move it and its corner dot to resize it. Link it to an entity so it can be tapped in the 3D view.'),
       doors: t({ door: 'Drag along a wall to add a door. Pick its contact sensor to make it swing open in 3D.', gate: 'Drag along a fence or an outer wall to add a gate. Pick its sensor to make it swing open in 3D.', garage: 'Drag along a wall of the garage to add its garage door. Pick its sensor or cover to make it roll up in 3D.', window: 'Drag along an outer wall to add a window.', opening: 'Drag along a wall between two rooms to open it (no wall, no doorway).', badge: 'Tap where a small lock badge should float.' }[this._dtool]),
     }[this._mode];
+    if (roof) hint.textContent = this._place ? t('Tap the plan where it goes: {0}.', t(FURN_TYPES[this._place][0])) : t('The roof and the solar panels on it. Tap the panels to link their sensors, drag them to move them.');
     const svg = body.querySelector('.sh-plan');
     if (svg) { svg.setAttribute('tabindex', '0'); svg.setAttribute('aria-label', 'Floor plan'); this._bounds(); this._drawPlan(svg); this._planInput(svg); }
     const box = body.querySelector('.sh-mode');
-    ({ shape: () => this._mShape(box, r), entities: () => this._mEntities(box, r), furniture: () => this._mFurniture(box, r), doors: () => this._mDoors(box) })[this._mode]();
+    if (roof) this._mRoof(box); else ({ shape: () => this._mShape(box, r), entities: () => this._mEntities(box, r), furniture: () => this._mFurniture(box, r), doors: () => this._mDoors(box) })[this._mode]();
   }
   // what a room card says under its name: its shape, devices and furniture, or what needs a look (from Things to check)
   _roomStatus(r, i, probs) {
@@ -765,10 +817,10 @@ class SweetHomeCardEditor extends HTMLElement {
     const R = this._reg, area = this._areaOf(r), found = area ? discoverRoom(R, area) : {}, ids = new Set();
     for (const [key, , fkey] of ROLES) for (const id of this._roleList(r, key, fkey, found)[0]) ids.add(id);
     for (const a of this._roomAps(r, found).shown) ids.add(a.device); // an appliance counts once
-    const f = arr(r.furniture).length;
+    const o = this._roofs(), f = arr(r.furniture).filter(p => !this._pieceOnRoof(r, p, o)).length;
     return [[r.outdoor ? t('Outdoor') : t('Shape ✓'), ids.size ? t(ids.size > 1 ? '{0} devices' : '{0} device', ids.size) : t('No devices'), ...(f ? [t(f > 1 ? '{0} pieces' : '{0} piece', f)] : [])].join(' · '), false];
   }
-  _pickRoom(i) { if (i !== this._sel) { this._sel = i; this._rsel = null; this._fsel = null; this._lpick = null; } this._render(); }
+  _pickRoom(i) { this._roof = false; if (i !== this._sel) { this._sel = i; this._rsel = null; this._fsel = null; this._lpick = null; } this._render(); }
 
   // areas that are not linked to a room yet
   _freeAreas() {
@@ -965,7 +1017,7 @@ class SweetHomeCardEditor extends HTMLElement {
   }
   // the room the plan shows alone: the one being edited. null: the whole floor (asked for, a new room to draw, the walls of one being drawn, or a door or wall picked elsewhere)
   _onlyRoom() {
-    const r = this._rooms[this._sel], H = this._H; if (this._planAll || this._wiz || !r || this._rooms.length < 2 || !this._onLv(r) || !roomBox(r)) return null;
+    const r = this._rooms[this._sel], H = this._H; if (this._roof || this._planAll || this._wiz || !r || this._rooms.length < 2 || !this._onLv(r) || !roomBox(r)) return null;
     if (this._mode === 'shape' && this._stool === 'draw') return null;
     const w = this._mode === 'shape' && this._stool === 'wall' ? arr(H.extra_walls)[this._wsel] : null; if (w && !extraWalls([w]).some(q => this._inRoom(r, q, true))) return null;
     const d = this._mode === 'doors' && this._dsel, o = d && arr({ door: H.doors, opening: H.openings, window: H.windows, badge: H.lock_badges }[d.k])[d.i];
@@ -982,6 +1034,10 @@ class SweetHomeCardEditor extends HTMLElement {
     if (this._wiz) { const [x0, z0] = this._wizSpot(this._lvl), [ww, wd] = this._wizDims(); xs.push(x0, x0 + ww); zs.push(z0, z0 + wd + 1); } // the next room's preview fits too
     this._B = { minX: Math.min(...xs) - 1, minZ: Math.min(...zs) - 1, maxX: Math.max(...xs) + 2, maxZ: Math.max(...zs) + 2, S: 40 };
     const one = this._only = this._onlyRoom();
+    if (this._roof) { // the roof, as large as the plan is wide
+      const bs = [...this._roofs().map(({ R }) => { const e = R.half + R.overhang; return R.ridge === 'x' ? [R.lo, R.mid - e, R.hi, R.mid + e] : [R.mid - e, R.lo, R.mid + e, R.hi]; }), ...this._roofPieces().map(([, , f]) => fpBox(footprint(f)))], b = [0, 1, 2, 3].map(k => Math[k < 2 ? 'min' : 'max'](...bs.map(x => x[k])) + (k < 2 ? -0.6 : 0.6));
+      this._B = { minX: b[0], minZ: b[1], maxX: b[2], maxZ: b[3], S: Math.max(40, Math.min(90, 560 / (b[2] - b[0]))) };
+    }
     if (one) { // only this room, as large as the plan is wide, with a metre around it to pull it bigger; never much taller than wide
       const bs = [roomBox(one), ...arr(one.furniture).map(f => fpBox(footprint(f)))], b = [0, 1, 2, 3].map(k => Math[k < 2 ? 'min' : 'max'](...bs.map(x => x[k])) + (k < 2 ? -1 : 1));
       const more = Math.max(0, ((b[3] - b[1]) / 1.3 - (b[2] - b[0])) / 2); this._B = { minX: b[0] - more, minZ: b[1], maxX: b[2] + more, maxZ: b[3], S: Math.max(40, Math.min(90, 560 / (b[2] - b[0] + 2 * more))) };
@@ -998,6 +1054,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const x0 = Math.ceil(B.minX / g) * g, z0 = Math.ceil(B.minZ / g) * g;
     for (let x = x0; x <= B.maxX + 1e-6; x += g) h += `<line x1="${X(x)}" y1="0" x2="${X(x)}" y2="${Z(B.maxZ)}" stroke="var(--divider-color)" stroke-width="${Math.abs(x - Math.round(x)) < 1e-6 ? 1.2 : 0.4}"/>`;
     for (let z = z0; z <= B.maxZ + 1e-6; z += g) h += `<line x1="0" y1="${Z(z)}" x2="${X(B.maxX)}" y2="${Z(z)}" stroke="var(--divider-color)" stroke-width="${Math.abs(z - Math.round(z)) < 1e-6 ? 1.2 : 0.4}"/>`;
+    if (this._roof) { svg.innerHTML = h + this._drawRoof(X, Z, S); return; }
     const shape = this._mode === 'shape', only = this._only, mine = r => !only || r === only, by = seg => !only || this._inRoom(only, seg);
     const pathOf = poly => 'M ' + poly.map(([x, z]) => `${X(x)} ${Z(z)}`).join(' L ') + ' Z';
     rooms.forEach((r, i) => { // rooms drawn as outlines
@@ -1029,8 +1086,9 @@ class SweetHomeCardEditor extends HTMLElement {
     for (const [x1, z1, x2, z2, t] of wl) h += `<line x1="${X(x1)}" y1="${Z(z1)}" x2="${X(x2)}" y2="${Z(z2)}" stroke="${t === 'win' ? '#38bdf8' : 'var(--primary-text-color)'}" stroke-opacity="${t === 'win' ? 0.9 : 0.55}" stroke-width="${t === 'win' ? 5 : 4}" ${t === 'rail' || t === 'kerb' ? 'stroke-dasharray="6 6"' : ''} stroke-linecap="round" pointer-events="none"/>`;
     h = before + own(h);
     // furniture
-    const fur = this._mode === 'furniture' || this._mode === 'doors';
+    const fur = this._mode === 'furniture' || this._mode === 'doors', roofs = this._roofs();
     rooms.forEach((r, i) => this._onLv(r) && mine(r) && arr(r.furniture).forEach((f, k) => {
+      if (this._pieceOnRoof(r, f, roofs)) return; // on the roof: its own floor shows it
       const fp = footprint(f), on = i === this._sel && k === this._fsel && this._mode === 'furniture', linked = furnEntities(f).length;
       const st = `fill="${linked ? 'var(--primary-color)' : 'var(--primary-text-color)'}" fill-opacity="${on ? 0.5 : fur ? (linked ? 0.32 : 0.16) : 0.08}" stroke="${on ? 'var(--primary-color)' : 'var(--primary-text-color)'}" stroke-opacity="${fur ? 0.7 : 0.25}" stroke-width="${on ? 3 : 1}" ${f.type === 'fan' ? 'stroke-dasharray="5 4"' : ''}`;
       if (f.type === 'sprinkler') h += `<circle cx="${X(fp.circle[0])}" cy="${Z(fp.circle[1])}" r="${N(f.radius, 2) * S}" fill="#38bdf8" fill-opacity=".08" stroke="#38bdf8" stroke-opacity=".5" stroke-dasharray="4 4" pointer-events="none"/>`;
@@ -1120,7 +1178,7 @@ class SweetHomeCardEditor extends HTMLElement {
     if (this._mode === 'furniture' && this._fsel != null) {
       const f = arr(r.furniture)[this._fsel]; if (!f) return [];
       const fp = footprint(f), b = fpBox(fp);
-      if (fp.circle || ['chair', 'charger'].includes(f.type)) return [];
+      if (fp.circle || ['chair', 'charger'].includes(f.type) || (f.type === 'solar' && f.panels)) return [];
       return [[b[2], b[3]]];
     }
     return [];
@@ -1204,7 +1262,9 @@ class SweetHomeCardEditor extends HTMLElement {
     }
     if (this._mode === 'furniture') {
       // placing a new piece: it goes into the room under the tap
-      if (this._place) return { end: (moved, m) => { const i = this._roomAt(m) ?? this._sel; this._addPiece(i, this._place, snap(m[0]), snap(m[1])); this._place = null; return true; } };
+      if (this._place) return { end: (moved, m) => { const i = this._roomAt(m) ?? this._sel; this._addPiece(i, this._place, snap(m[0]), snap(m[1]));
+        if (this._roof && !this._pieceOnRoof(rooms[i], rooms[i].furniture[this._fsel])) { rooms[i].furniture.splice(this._fsel, 1); this._fsel = null; return false; } // beside the roof: tap again
+        this._place = null; return true; } };
       // the resize dot of the selected piece
       const f = arr(r.furniture)[this._fsel];
       if (f) for (const hd of this._handles()) if (near(p, hd)) {
@@ -1227,6 +1287,7 @@ class SweetHomeCardEditor extends HTMLElement {
           end: () => {
             this._sel = ri; this._fsel = fi;
             if (JSON.stringify(pc) === start) return false;
+            if (this._roof) { if (this._allOnRoof(rooms[ri], pc)) return true; for (const k of ['x', 'z']) if (orig[k] !== undefined) pc[k] = orig[k]; return false; } // never off the roof
             // dropped in another room: it belongs to that room now
             const b = fpBox(footprint(pc)), to = this._roomAt([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]);
             if (to != null && to !== ri) { rooms[ri].furniture.splice(fi, 1); const l = this._ownFurniture(to); l.push(pc); this._sel = to; this._fsel = l.length - 1; }
@@ -1380,10 +1441,11 @@ class SweetHomeCardEditor extends HTMLElement {
     };
   }
   _pieceAt(p, pad) {
-    const rooms = this._rooms, order = [this._sel, ...(this._only ? [] : rooms.keys())].filter((v, i, a) => a.indexOf(v) === i && rooms[v] && this._onLv(rooms[v]));
+    const roofs = this._roofs(), rooms = this._rooms, order = [this._sel, ...(this._only ? [] : rooms.keys())].filter((v, i, a) => a.indexOf(v) === i && rooms[v] && this._onLv(rooms[v]));
     for (const ri of order) {
       const list = arr(rooms[ri]?.furniture);
       for (let fi = list.length - 1; fi >= 0; fi--) {
+        if (!this._pieceHere(rooms[ri], list[fi], roofs)) continue;
         const fp = footprint(list[fi]);
         if (fp.circle ? Math.hypot(p[0] - fp.circle[0], p[1] - fp.circle[1]) <= fp.circle[2] + pad : inBox(p, fp.rect, pad)) {
           if (list[fi].type === 'rug' && list.some((o, j) => j !== fi && o.type !== 'rug' && inBox(p, fpBox(footprint(o)), pad))) continue; // a rug lies under the rest
@@ -2882,7 +2944,8 @@ class SweetHomeCardEditor extends HTMLElement {
   _mFurniture(box, r) {
     const auto = !Array.isArray(r.furniture) && this._H.auto_furniture && r.furniture !== false;
     const list = arr(Array.isArray(r.furniture) ? r.furniture : []);
-    const f = list[this._fsel], name = this._roomName(r, this._sel);
+    const roofs = this._roofs(), up = list.filter(p => this._pieceOnRoof(r, p, roofs)), nHere = list.length - up.length; // what lies on the roof is not this floor's
+    const f = up.includes(list[this._fsel]) ? undefined : list[this._fsel], name = this._roomName(r, this._sel);
     const at = `${this._sel}|${name}`; if (this._palRoom !== at) { this._palRoom = at; this._palGroup = groupFor(r, name); this._palQ = ''; } // each room starts on its own group
     const tile = k => `<button data-pal="${k}" class="${this._place === k ? 'on' : ''}" aria-pressed="${this._place === k}"><ha-icon icon="${FURN_TYPES[k][1]}"></ha-icon>${t(FURN_TYPES[k][0])}</button>`;
     const head = txt => `<div class="sh-esec"><small>${esc(txt)}</small></div>`;
@@ -2894,10 +2957,10 @@ class SweetHomeCardEditor extends HTMLElement {
         <div class="sh-chips" role="group" aria-label="${esc(t('Groups'))}">${[...PIECE_GROUPS, ['all', 'All', 'mdi:view-grid-outline']].map(([k, n, i]) => `<button data-palg="${k}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>
         <div class="sh-pals"></div></div>
       ${r.outdoor ? `<div class="sh-hint">${t('Garden: lay paths, paving and patios with Path / paving and pick the surface; Raised bed makes a bordered bed of bark, soil or gravel. Plants and garden lights put in a raised bed sit on top of it. For fences, go to Shape, Draw with: Separate walls, then pick Fence or Trellis fence as its kind.')} <br><button class="sh-btn" data-gofence style="margin-top:6px"><ha-icon icon="mdi:fence"></ha-icon>${t('Fences & trellis')}</button></div>` : ''}
-      <div>${head(t('In this room ({0})', list.length))}
-        ${list.length ? `<div class="sh-sugg" style="margin-bottom:10px">${list.map((p, k) => `<button class="sh-chip" data-pick="${k}" aria-pressed="${k === this._fsel}" style="${k === this._fsel ? 'border-color:var(--primary-color)' : ''}"><ha-icon icon="${esc(p.icon || FURN_TYPES[p.type]?.[1] || 'mdi:shape-outline')}"></ha-icon>${esc(p.name || t(FURN_TYPES[p.type]?.[0] || p.type))}${furnEntities(p).length ? ` <span class="sh-tag">${t('linked')}</span>` : ''}</button>`).join('')}</div>` : ''}
-        <div class="sh-row"><button data-suggest><ha-icon icon="mdi:auto-fix"></ha-icon>${t(list.length ? 'Replace with a suggested set' : 'Suggest furniture')}</button>
-        ${list.length ? `<button data-clear class="del"><ha-icon icon="mdi:delete-sweep-outline"></ha-icon>${t('Remove all')}</button>` : ''}
+      <div>${head(t('In this room ({0})', nHere))}
+        ${nHere ? `<div class="sh-sugg" style="margin-bottom:10px">${list.map((p, k) => up.includes(p) ? '' : `<button class="sh-chip" data-pick="${k}" aria-pressed="${k === this._fsel}" style="${k === this._fsel ? 'border-color:var(--primary-color)' : ''}"><ha-icon icon="${esc(p.icon || FURN_TYPES[p.type]?.[1] || 'mdi:shape-outline')}"></ha-icon>${esc(p.name || t(FURN_TYPES[p.type]?.[0] || p.type))}${furnEntities(p).length ? ` <span class="sh-tag">${t('linked')}</span>` : ''}</button>`).join('')}</div>` : ''}
+        <div class="sh-row"><button data-suggest><ha-icon icon="mdi:auto-fix"></ha-icon>${t(nHere ? 'Replace with a suggested set' : 'Suggest furniture')}</button>
+        ${nHere ? `<button data-clear class="del"><ha-icon icon="mdi:delete-sweep-outline"></ha-icon>${t('Remove all')}</button>` : ''}
         ${r.furniture === false ? '' : `<button data-none><ha-icon icon="mdi:cancel"></ha-icon>${t('No furniture')}</button>`}</div></div>
     </div>`;
     // the list: what the search finds, else the group picked (All: every group under its name). Typing redraws only this.
@@ -2912,9 +2975,9 @@ class SweetHomeCardEditor extends HTMLElement {
     draw();
     box.querySelector('[data-palq]').addEventListener('input', e => { this._palQ = e.target.value; draw(); });
     box.querySelectorAll('[data-palg]').forEach(b => b.addEventListener('click', () => { this._palGroup = b.dataset.palg; this._palQ = box.querySelector('[data-palq]').value = ''; draw(); }));
-    box.querySelector('[data-suggest]').addEventListener('click', () => { r.furniture = autoFurnitureConfig(r, name, true); this._fsel = null; this._emit(); this._render(); });
-    box.querySelector('[data-clear]')?.addEventListener('click', () => { r.furniture = []; this._fsel = null; this._emit(); this._render(); });
-    box.querySelector('[data-none]')?.addEventListener('click', () => { r.furniture = false; this._fsel = null; this._emit(); this._render(); });
+    box.querySelector('[data-suggest]').addEventListener('click', () => { r.furniture = [...up, ...arr(autoFurnitureConfig(r, name, true))]; this._fsel = null; this._emit(); this._render(); });
+    box.querySelector('[data-clear]')?.addEventListener('click', () => { r.furniture = up; this._fsel = null; this._emit(); this._render(); });
+    box.querySelector('[data-none]')?.addEventListener('click', () => { r.furniture = up.length ? up : false; this._fsel = null; this._emit(); this._render(); });
     box.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { this._fsel = +b.dataset.pick; this._render(); }));
     box.querySelector('[data-gofence]')?.addEventListener('click', () => { this._mode = 'shape'; this._stool = 'wall'; this._wsel = null; this._place = null; this._fsel = null; this._render(); });
     if (f) { this._pieceForm(box.querySelector('.sh-piece'), r, f); this._pieceFollows(box.querySelector('.sh-piece'), r, f, list); } else box.querySelector('.sh-piece').remove();
@@ -2943,7 +3006,9 @@ class SweetHomeCardEditor extends HTMLElement {
   _moveBtns(f) {
     const row = document.createElement('div'); row.className = 'sh-row sh-move'; row.setAttribute('role', 'group');
     row.innerHTML = [['left', 'Move left', -1, 0], ['up', 'Move up', 0, -1], ['down', 'Move down', 0, 1], ['right', 'Move right', 1, 0]].map(([k, n, x, z]) => `<button data-mv="${k}" data-x="${x}" data-z="${z}" title="${t(n)}" aria-label="${t(n)}"><ha-icon icon="mdi:arrow-${k}"></ha-icon></button>`).join('');
-    const go = b => { movePiece(f, b.dataset.x * 0.05, b.dataset.z * 0.05); this._emit(true); const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg); };
+    const go = b => { movePiece(f, b.dataset.x * 0.05, b.dataset.z * 0.05);
+      if (this._roof && !this._allOnRoof(this._rooms[this._sel], f)) movePiece(f, b.dataset.x * -0.05, b.dataset.z * -0.05); // the roof's edge
+      this._emit(true); const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg); };
     row.querySelectorAll('button').forEach(b => {
       let timer = null; const stop = () => { clearTimeout(timer); timer = null; };
       const again = () => { if (!b.isConnected) return stop(); go(b); timer = setTimeout(again, 90); };

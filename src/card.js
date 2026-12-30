@@ -113,9 +113,15 @@ export class SweetHomeCard extends HTMLElement {
     const was = this.hasAttribute('fold3d'); this.toggleAttribute('fold3d', fold);
     if (was && !fold && ed?.isConnected && ed._step === 'rooms' && this._built && this._tab !== 'home') this._setTab('home'); // back to the rooms: the 3D house
     this._three?.hold?.(held || fold);
-    this._takeFocus();
+    this._takeFocus(); this._followRoof();
     // another room picked in the editor (or the whole floor again): the house is drawn again with it
     if (this._built && this._onlyNow() !== (this._only ?? null)) { this._softNext = false; clearTimeout(this._rbT); this._rbT = setTimeout(() => { this._rbT = null; this._softNext = null; if (this.isConnected) this._rebuild(false); }, 200); }
+  }
+  // the editor's preview while the roof is picked among its floors: the 3D view shows that floor; then back to the one being edited
+  _roofNow() { const ed = window.__sweetHomeEditor; return !!(ed?.isConnected && ed.roofOn && this.isConnected && this._inDialog(ed) && this._inDialog(this)); }
+  _followRoof() {
+    const on = this._roofNow(); if (!this._built || on === !!this._roofWas) return; this._roofWas = on;
+    const L = this._model?.levels || [], l = on ? L.find(x => x.over != null)?.level : window.__sweetHomeEditor?.floorOn; if (L.some(x => x.level === l)) this._setLevel(l);
   }
   // the editor's preview while its plan shows only the room being edited: that room (its place in the config), so the 3D
   // view shows it alone too. null: the whole house (always so on the dashboard)
@@ -606,6 +612,7 @@ export class SweetHomeCard extends HTMLElement {
     this._focus = this._focusId();
     if (this._focus) this._level = ROOM[this._focus].level; // zoomed on one room: its floor
     else if (this._level == null || !L.some(l => l.level === this._level)) this._level = this._defFloor(L);
+    if (this._roofNow()) { const o = L.find(l => l.over != null); if (o) { this._level = o.level; this._roofWas = true; } } // the roof picked in the editor
     this._tick();
     const K = this._keep3d;
     const defsNow = JSON.stringify([this._config?.default_view, this._config?.default_floor]); this._keep3d = null;

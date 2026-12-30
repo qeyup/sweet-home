@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Editor: a roof with `own_floor` is in the list of floors, with its solar panels: tap them to link their sensors, drag them, add more, rename the roof. The preview shows the roof meanwhile, and the attic's plan no longer mixes them with its furniture.
 - `facade`: walls and windows are cut clean, showing the brick or colour in the section, with no dark top or coping laid over them; the walls to a garden or a yard have the facade too.
 - Rooms: when the room's own `temperature` sensor has no data, an indoor room shows its area's other thermometer, and so does the thermometer on its wall.
 - Rooms: `temperature` (and `humidity`) can be a weather entity, for a garden or a street: the room shows what it measures now.

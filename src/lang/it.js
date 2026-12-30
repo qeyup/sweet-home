@@ -776,6 +776,7 @@ export default {
   'Expand all': 'Espandi tutto',
   'No device': 'Senza dispositivo',
   'Home Assistant has no area called “{0}”, so its devices can’t be listed here.': 'Home Assistant non ha un’area chiamata “{0}”, quindi i suoi dispositivi non possono essere elencati qui.',
+  'The roof and the solar panels on it. Tap the panels to link their sensors, drag them to move them.': 'Il tetto con i suoi pannelli solari. Tocca i pannelli per collegare i sensori, trascinali per spostarli.', 'On the roof ({0})': 'Sul tetto ({0})',
   'See-through walls and objects': 'Pareti e oggetti trasparenti',
   'Whole floor': 'Tutto il piano',
   'Whole house': 'Tutta la casa',

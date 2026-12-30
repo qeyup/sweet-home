@@ -776,6 +776,7 @@ export default {
   'Expand all': 'Tümünü genişlet',
   'No device': 'Cihazsız',
   'Home Assistant has no area called “{0}”, so its devices can’t be listed here.': 'Home Assistant’ta “{0}” adlı bir alan yok, bu yüzden cihazları burada listelenemiyor.',
+  'The roof and the solar panels on it. Tap the panels to link their sensors, drag them to move them.': 'Çatı ve üzerindeki güneş panelleri. Sensörlerini bağlamak için panellere dokunun, taşımak için sürükleyin.', 'On the roof ({0})': 'Çatıda ({0})',
   'See-through walls and objects': 'Saydam duvarlar ve nesneler',
   'Whole floor': 'Tüm kat',
   'Whole house': 'Tüm ev',
