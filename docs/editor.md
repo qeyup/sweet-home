@@ -34,9 +34,8 @@ The dashboard is generated for you until you take control of it:
 2. Choose **Take control**. The dashboard becomes a normal one with a single Sweet Home card.
 3. Click **Edit** at the left end of the bar under the card. The ⋮ at its right end only has move, copy and delete.
 4. The Sweet Home editor opens with three steps:
-   1. **Rooms**: a floor plan with four modes. A setup guide walks you through them the first time; once you have
-      rooms it shrinks to one line (how many of its 4 steps are done, the next one and its button, and **Guide** to open
-      the whole list). One toolbar row holds the floors (with how many rooms each has, and **+ Floor**), Undo, Redo and
+   1. **Rooms**: a floor plan with five modes. A setup guide helps you add the first rooms, and goes away once
+      there are any. One toolbar row holds the floors (with how many rooms each has, and **+ Floor**), Undo, Redo and
       the grid size. Each room is a card that shows its status under its name (shape, devices, furniture, or what needs
       a look in amber, such as *No shape yet* or *1 thing to check*); tap one to select it.
       **Room by room** (in the setup guide, or on the **Add room** card) goes through your Home Assistant

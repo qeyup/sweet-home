@@ -658,6 +658,7 @@ main{scroll-margin-top:84px}
 .stage-top{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
 /* the card editor's preview on Tabs & panels: the 3D view folded away (card.js _syncHold) */
 :host([away3d]){display:none!important}
+:host([noname]) .stage-top .title{display:none}
 .foldnote{display:none}
 :host([fold3d]) .foldnote{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;font-size:12px;color:var(--mu)}
 :host([fold3d]) .foldnote svg,:host([fold3d]) .foldnote ha-icon{width:18px;height:18px;flex:none}

@@ -322,7 +322,6 @@ class SweetHomeCardEditor extends HTMLElement {
     this._rsel = null; this._fsel = null; this._place = null; this._dtool = 'door'; this._dsel = null; this._lvl = 0; this._extraLv = [];
     this._stool = 'rect'; this._psel = null; this._wsel = null;
     this._hist = []; this._fut = []; this._last = null; this._lastPush = 0;
-    this._guideOff = store.get('sweet-home-guide-off') === '1';
     this._planAll = store.get('sweet-home-plan-all') === '1'; // the plan: the whole floor, or only the room being edited
     this.addEventListener('keydown', e => this._keys(e));
   }
@@ -700,9 +699,6 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-seg button:first-child{border-inline-start:0}.sh-seg button.on{background:rgba(var(--rgb-primary-color,3,169,244),.2);color:var(--primary-color);font-weight:600}
       .sh-chips{display:flex;flex-wrap:wrap;gap:6px}
       .sh-rtools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.sh-btn.ic{padding:7px 9px}
-      .sh-prog{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 10px;border:1px solid var(--divider-color);border-radius:12px;background:rgba(var(--rgb-primary-color,3,169,244),.06);font-size:13px}
-      .sh-prog .bar{width:90px;height:6px;border-radius:99px;background:var(--divider-color);overflow:hidden}.sh-prog .bar i{display:block;height:100%;background:var(--primary-color);border-radius:inherit}
-      .sh-prog .nx{color:var(--secondary-text-color)}
       .sh-rcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
       .sh-rc{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px;border:1px solid var(--divider-color);border-radius:12px;background:none;color:var(--primary-text-color);font:inherit;text-align:start;cursor:pointer;min-width:0}
       .sh-rc b{display:flex;align-items:center;gap:7px;font-size:14px;max-width:100%}.sh-rc b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1033,7 +1029,7 @@ class SweetHomeCardEditor extends HTMLElement {
     body.querySelector('[data-import]')?.addEventListener('click', () => this._importAreas());
     body.querySelector('[data-wiz]')?.addEventListener('click', () => this._wizStart());
     body.querySelectorAll('[data-room]').forEach(b => b.addEventListener('click', () => this._pickRoom(+b.dataset.room)));
-    body.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { this._mode = b.dataset.mode; this._place = null; this._lpick = null; this._fsel = null; this._dsel = null; this._rsel = null; if (this._mode === 'entities') this._seenEnt = true; this._render(); }));
+    body.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { this._mode = b.dataset.mode; this._place = null; this._lpick = null; this._fsel = null; this._dsel = null; this._rsel = null; this._render(); }));
     if (!r) return;
     body.querySelector('[data-lpdone]')?.addEventListener('click', () => { this._lpick = null; this._lmsg = ''; this._render(); });
     const hint = body.querySelector('.sh-modehint');
@@ -1171,51 +1167,32 @@ class SweetHomeCardEditor extends HTMLElement {
     this._wizSize(); this._emit(); this._render();
   }
 
-  /* ---------------- setup guide ---------------- */
+  /* ---------------- setup guide: only while there are no rooms ---------------- */
   _guide(slot) {
-    const rooms = this._rooms, H = this._H;
-    if (this._mode === 'shape' && rooms.length) this._seenShape = true;
+    const rooms = this._rooms, H = this._H; if (rooms.length) return;
     const steps = [
       ['Add your rooms', 'Go through your Home Assistant areas one by one: pick the ones you want, give each a shape and a size, and place it next to the last one. Skip any, stop when you like.', rooms.length > 0,
         this._freeAreas().length ? [['wizard', 'mdi:map-marker-path', 'Add my rooms one by one', true], ...(!rooms.length ? [['import', 'mdi:import', 'Add all my areas']] : [])] : []],
-      ['Draw each room', 'In Shape mode, move and resize the squares into your floor plan. Draw more rectangles for L-shaped rooms.', rooms.length > 0 && rooms.every(hasShape) && this._seenShape,
+      ['Draw each room', 'In Shape mode, move and resize the squares into your floor plan. Draw more rectangles for L-shaped rooms.', rooms.length > 0 && rooms.every(hasShape),
         [['go-shape', 'mdi:vector-square', 'Open Shape']]],
-      ['Check each room’s devices', 'Devices mode shows what every room found in its area. Remove extras, add what is missing.', !!this._seenEnt,
+      ['Check each room’s devices', 'Devices mode shows what every room found in its area. Remove extras, add what is missing.', false,
         [['go-ent', 'mdi:lightbulb-group-outline', 'Open Devices']]],
       ['Add furniture', 'Suggest a set from the room names, then move pieces and link lamps, TVs or fans to their entities.', rooms.some(r => Array.isArray(r.furniture) && r.furniture.length) || !!H.auto_furniture,
         [['suggest-all', 'mdi:auto-fix', 'Suggest furniture for all rooms', true], ['go-furn', 'mdi:sofa-outline', 'Open Furniture']]],
       ['Try it', 'The preview next to this editor updates as you go: tap a room or a piece there to see its popup.', false, []],
     ];
-    const done = steps.slice(0, 4).every(s => s[2]);
-    if (this._guideOff && rooms.length) return;
-    if (done && !this._guideOpen) return;
     const nDone = steps.slice(0, 4).filter(x => x[2]).length;
     const go = k => {
       if (k === 'import') return this._importAreas();
       if (k === 'wizard') return this._wizStart();
-      if (k === 'open') { this._guideOpen = true; return this._render(); }
-      if (k === 'off') { this._guideOff = true; store.set('sweet-home-guide-off', '1'); return this._render(); }
       if (k === 'suggest-all') { for (const [i, x] of rooms.entries()) if (!Array.isArray(x.furniture) && hasShape(x)) x.furniture = autoFurnitureConfig(x, this._roomName(x, i), true); this._emit(); this._mode = 'furniture'; return this._render(); }
       this._mode = { 'go-shape': 'shape', 'go-ent': 'entities', 'go-furn': 'furniture' }[k];
-      if (this._mode === 'entities') this._seenEnt = true;
       this._render();
     };
-    // with rooms drawn, the guide is one line: how far along, the next step and its button; Guide opens the whole list
-    if (rooms.length && !this._guideOpen) {
-      const next = steps.slice(0, 4).find(x => !x[2]), b = next[3].find(x => x[3]) || next[3][0];
-      const strip = document.createElement('div'); strip.className = 'sh-prog';
-      strip.innerHTML = `<b>${t('{0} of 4 done', nDone)}</b><span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${nDone}"><i style="width:${nDone * 25}%"></i></span>
-        <span class="nx">${t('Next:')} ${t(next[0])}</span><span style="flex:1"></span>${b ? `<button class="sh-btn pri" data-g="${b[0]}"><ha-icon icon="${b[1]}"></ha-icon>${t(b[2])}</button>` : ''}<button class="sh-btn" data-g="open"><ha-icon icon="mdi:format-list-checks"></ha-icon>${t('Guide')}</button>`;
-      slot.appendChild(strip);
-      strip.querySelectorAll('[data-g]').forEach(x => x.addEventListener('click', () => go(x.dataset.g)));
-      return;
-    }
     const det = document.createElement('details'); det.className = 'sh-box sh-guide'; det.open = true;
     det.innerHTML = `<summary><b>${t('Setup guide')}</b><span class="sh-hint">${t('{0} of 4 done', nDone)}</span></summary>
       <ol>${steps.map(([title, d, ok, btns]) => `<li class="${ok ? 'done' : ''}"><ha-icon icon="${ok ? 'mdi:check-circle' : 'mdi:circle-outline'}"></ha-icon><div><b>${t(title)}</b><span class="sh-hint">${t(d)}</span>
-        ${btns.length ? `<div class="sh-row">${btns.map(([k, i, n, pri]) => `<button class="sh-btn ${pri ? 'pri' : ''}" data-g="${k}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>` : ''}</div></li>`).join('')}</ol>
-      ${rooms.length ? `<div class="sh-row" style="margin-top:8px"><span style="flex:1"></span><button class="sh-btn" data-g="off">${t('Hide the guide')}</button></div>` : ''}`;
-    det.addEventListener('toggle', () => { if (!det.open && rooms.length) { this._guideOpen = false; this._render(); } });
+        ${btns.length ? `<div class="sh-row">${btns.map(([k, i, n, pri]) => `<button class="sh-btn ${pri ? 'pri' : ''}" data-g="${k}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>` : ''}</div></li>`).join('')}</ol>`;
     slot.appendChild(det);
     det.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => go(b.dataset.g)));
   }

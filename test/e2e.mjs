@@ -2244,11 +2244,7 @@ try {
   check('the card follows the editor', await p.evaluate(() => card._model.doors.length === 8));
   { // the Rooms step: progress strip, room cards with a status line, one toolbar row, the room panel (surface, outdoor, stairs, floor, ⋯ → Delete asks first)
     const keep = await p.evaluate(() => { editor._goLevel(0); editor._sel = 0; editor._mode = 'shape'; editor._stool = 'rect'; editor._render(); return JSON.stringify(editor._config.house.rooms); });
-    check('Rooms step: the setup guide is one line with the next step, and Guide opens the list', await p.evaluate(() => {
-      const strip = editor.querySelector('.sh-prog'), ok = !!strip && /of 4 done/.test(strip.textContent) && !editor.querySelector('.sh-guide');
-      strip?.querySelector('[data-g=open]').click(); const open = !!editor.querySelector('details.sh-guide[open]') && !editor.querySelector('.sh-prog');
-      editor._guideOpen = false; editor._render(); return ok && open;
-    }));
+    check('Rooms step: no setup guide once there are rooms', await p.evaluate(() => !editor.querySelector('.sh-prog, .sh-guide')));
     check('…floors, undo / redo and grid share one toolbar row', await p.evaluate(() => { const t = editor.querySelector('.sh-rtools'); return !!t && !!t.querySelector('.sh-lvseg [data-lv="0"].on') && !!t.querySelector('[data-addlv]') && !!t.querySelector('[data-undo]') && !!t.querySelector('[data-grid]'); }));
     check('…room cards show a status line (shape, devices, furniture), an Add room card, and Devices mode', await p.evaluate(() => {
       const c = editor.querySelector('.sh-rc[data-room="0"]'); return !!c && c.classList.contains('on') && /Shape ✓ · \d+ devices?/.test(c.querySelector('small').textContent) && !!editor.querySelector('.sh-rc.add [data-add]')
@@ -4727,7 +4723,7 @@ try {
         out.focusTab = pv._tab === 'media' && !window.__sweetHomeFocus;
         fake._step = 'rooms'; window.dispatchEvent(new Event('sweet-home-editor')); await wait(100);
         out.unfold = !pv.hasAttribute('fold3d') && pv._tab === 'home' && getComputedStyle(pv.shadowRoot.getElementById('viewport')).display !== 'none';
-        fake._step = 'twins'; window.dispatchEvent(new Event('sweet-home-editor')); await wait(50); out.away = getComputedStyle(pv).display === 'none' && getComputedStyle(card).display !== 'none'; // Digital twins: no preview
+        fake._step = 'twins'; window.dispatchEvent(new Event('sweet-home-editor')); await wait(50); out.noname = getComputedStyle(pv.shadowRoot.querySelector('.stage-top .title')).display === 'none' && getComputedStyle(card.shadowRoot.querySelector('.stage-top .title')).display !== 'none'; out.away = getComputedStyle(pv).display === 'none' && getComputedStyle(card).display !== 'none'; // Digital twins: no preview
         fake._step = 'rooms'; window.dispatchEvent(new Event('sweet-home-editor')); await wait(100); out.backAgain = getComputedStyle(pv).display !== 'none' && pv.shadowRoot.getElementById('viewport').clientWidth > 0;
         delete window.__sweetHomeEditor; dlg.remove(); window.__sweetHomeEditor = real; window.dispatchEvent(new Event('sweet-home-editor')); await wait(100); }
       return Object.values(out).every(Boolean) || JSON.stringify(out);

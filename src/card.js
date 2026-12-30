@@ -116,6 +116,7 @@ export class SweetHomeCard extends HTMLElement {
     if (was && !fold && ed?.isConnected && ed._step === 'rooms' && this._built && this._tab !== 'home') this._setTab('home'); // back to the rooms: the 3D house
     // …and while Digital twins is open the preview goes away whole: a twin has its own picture there
     const away = !!(ed?.isConnected && ed._step === 'twins' && this.isConnected && inDialog(ed) && inDialog(this)); this.toggleAttribute('away3d', away);
+    this.toggleAttribute('noname', !!(ed?.isConnected && this.isConnected && this._config?.show_title !== true && inDialog(ed) && inDialog(this))); // the editor's preview: no title over it
     this._three?.hold?.(held || fold || away);
     this._takeFocus(); this._followRoof();
     // another room picked in the editor (or the whole floor again): the house is drawn again with it
