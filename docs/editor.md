@@ -44,11 +44,11 @@ The dashboard is generated for you until you take control of it:
       starting size comes from the room's name) and where it goes (right of / below / left of / above a room already
       on the map; a dashed preview shows the spot). **Add to the map** or **Skip**; **Add a room that isn't an area**
       for anything else; **Finish** whenever you like.
-      - **Shape**: add rooms (or all your areas at once), link them to areas, and draw them by dragging on a grid. Drag
+      - **Shape**: add rooms and draw them by dragging on a grid. Drag
         a rectangle to move it and its corner dots to resize it. Draw more than one rectangle for an L-shaped room.
-        Under the plan, the selected room's panel shows its name, area, floor and size, with **Duplicate** and
+        Under the plan, the selected room's panel shows its name, floor and size, with **Duplicate** and
         **Delete** (it asks first; Undo brings it back). It holds every setting of the room: **Draw with**
-        (room shape, draw walls, separate walls), the ready-made shapes, the Home Assistant area, name and icon, the
+        (room shape, draw walls, separate walls), the ready-made shapes, name and icon, the
         **Floor surface** as swatches (automatic, wood, tiles, marble, carpet, stone, grass, asphalt), **Outdoor** (a
         switch), **Stairs** (Auto: only a room named Stairs; Yes: up or down by the floors; Up; Down; Both; None) and,
         with more than one floor, which **Floor** it is on.
@@ -70,8 +70,7 @@ The dashboard is generated for you until you take control of it:
           (wall, half wall, glass, fence or trellis fence), height and bend, or drag it to move it. Doors, gates and openings cut
           separate walls too.
       - **Sensors**: what tells how the room is, one row each: temperature, humidity, light level, motion and
-        presence, people detected, CO₂, air quality and noise. Those in the room's area are there on their own; ✕ takes
-        one off. **Add sensor** asks what it measures, then which sensor; a room can have several of a kind (the first
+        presence, people detected, CO₂, air quality and noise. ✕ takes one off. **Add sensor** asks what it measures, then which sensor; a room can have several of a kind (the first
         thermometer is the one on the map). They show in the room's popup. Lights, TVs and
         other devices are placed as digital twins; the ones in the room's area still show in its popup and light up in
         3D. `room_devices: true` in the card's YAML adds the full device list here, with where each light hangs.
@@ -96,12 +95,12 @@ The dashboard is generated for you until you take control of it:
       **Floors**: tabs above the plan switch floors, and **Add floor** adds one. Other floors show as dashed outlines
       so you can line them up. Areas on a Home Assistant floor are added to that floor.
 
-      **Undo / Redo** (Ctrl+Z / Ctrl+Shift+Z) cover every change. *Things to check* lists entities that weren't found,
-      rooms without a shape and devices that are in another room's area.
+      **Undo / Redo** (Ctrl+Z / Ctrl+Shift+Z) cover every change. *Things to check* lists entities that weren't found
+      and rooms without a shape.
    2. **Digital twins**: each device of the home, once: what it is (a light, a TV, a camera, a boiler…) and the sensors that
       change its state. The step opens on the list of them, with a button to make a new one; tap one for its name and its type (chosen when it is made, then fixed),
       then its sensors and actuators, and last its 3D view. The card's preview is hidden while this step is open. It is drawn in 3D, with buttons to try its states: only the picture changes, the real device is not
-      touched (*Now* shows what its sensors say). **Its card, when you tap it** shows the card a tap opens: by itself, its sensors and the rest of their device; **Customize** sets its title, its columns and its items (a row, a large value, a graph, a bar, a heading or any Home Assistant card), in a form or in YAML. Place it from Rooms → **Digital twins**, which lists those of the room and, with **Add**, the ones that are not on the plan yet; *Duplicate* a placed one to have it in another room too.
+      touched (*Now* shows what its sensors say). **Its card, when you tap it** shows the card a tap opens: by itself, its sensors and the rest of their device; **Customize** sets its title, its columns and its items (a row, a large value, a graph, a bar, a heading or any Home Assistant card), in a form or in YAML. Place it from Rooms → **Digital twins**, which lists those of the room and, with **Add**, the ones that are not on the plan yet.
       Pieces linked to entities before this become twins when the editor opens, and are saved with your next change.
    3. **Tabs & panels**: one group per tab, in the order of the tab bar. **↑ / ↓** on a tab moves it, and each panel sits
       under the tab it shows on, with a badge for what Home Assistant has for it (*Found*, *Nothing found*, *Automatic* or

@@ -12,6 +12,9 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - Editor: before saving, a bar over Home Assistant's Save button counts the changes made since the editor was opened; tapped, it lists each one, old value → new value, with a button to discard only that one.
 - 3D view: an appliance's open door no longer counts as the appliance running, when its digital twin has a door sensor.
 - Editor: the setup guide only shows while there are no rooms, and the preview has no title over it.
+- Editor: **Add a piece of furniture** opens the kinds to pick from, and closes once one is picked.
+- Editor: Furniture lists and picks only furniture, and Remove all leaves the digital twins; a twin picked on the plan shows only its size and how it stands. The arrows and Turn are right under the plan, while it is edited. The open list of changes to save is no longer covered by the preview.
+- Editor: a room has no Home Assistant area to set any more, nor warnings about it. Rooms linked to one keep what they show; new rooms show only what is put in them (with `area_devices`).
 - Editor: the plan is locked until **Edit** under it is tapped; **Save** applies the changes. Digital twins of a room: those placed in it, and **Add** to pick one that is not on the plan.
 - Editor, Rooms: Devices is now Sensors: those the room has, and Add sensor (pick what it measures, then the sensor), several of a kind if needed. New kinds: light level, CO₂, air quality, noise. The room's popup shows the new readings. `room_devices: true` brings the full device list back.
 - Christmas decorations are off unless `christmas` is set in YAML; the editor no longer has the option.

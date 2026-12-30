@@ -2263,7 +2263,7 @@ try {
       check('…a press outside the editor applies it too, so nothing is lost', s4[1] === 1 && s5[1] === 2, JSON.stringify([s4, s5]));
       await p.evaluate(k => { editor.removeEventListener('config-changed', sentF); freePlan(); editor._config.house.rooms = JSON.parse(k); editor._emit(); editor._render(); }, keep);
     }
-    check('…the room panel: name, area and size in its header', await p.evaluate(() => { const h = editor.querySelector('.sh-rpanel .sh-tgh'); return !!h && h.querySelector('b').textContent === editor._roomName(editor._config.house.rooms[0], 0) && /Area: .* · .* · [\d.]+ × [\d.]+ m/.test(h.querySelector('small').textContent); }));
+    check('…the room panel: name and size, no area in its header', await p.evaluate(() => { const h = editor.querySelector('.sh-rpanel .sh-tgh'); return !!h && h.querySelector('b').textContent === editor._roomName(editor._config.house.rooms[0], 0) && !/Area/.test(h.querySelector('small').textContent) && !editor.querySelector('.sh-rpanel [name=area]') && /[\d.]+ × [\d.]+ m/.test(h.querySelector('small').textContent); }));
     await p.evaluate(() => editor.querySelector('[data-surf=marble]').click());
     check('…a floor surface swatch sets floor', (await room0()).floor === 'marble' && await p.evaluate(() => editor.querySelector('[data-surf=marble]').getAttribute('aria-checked') === 'true'));
     await p.evaluate(() => editor.querySelector('[data-scol="#1b2f5e"]').click());
@@ -2363,7 +2363,7 @@ try {
       editor.hass = { ...H, states: { ...H.states, 'sensor.lux1': { entity_id: 'sensor.lux1', state: '182', attributes: { device_class: 'illuminance', unit_of_measurement: 'lx', friendly_name: 'Lux' } } } }; editor._render();
       const rows = k => [...editor.querySelectorAll(`[data-sensor=${k}]`)], pick = (el, k, v) => el.querySelector('ha-form').dispatchEvent(new CustomEvent('value-changed', { detail: { value: { [k]: v } } }));
       const add = (k, v) => { editor.querySelector('[data-sadd]').click(); editor.querySelector(`[data-skind=${k}]`).click(); pick(rows(k).at(-1), k, v); }, off = el => el.querySelector('.sh-x').click(), T = () => rows('temperature');
-      out.only = !editor.querySelector('.sh-anyslot, [data-role], [data-lfx], [data-aps]') && !rows('co2').length; const had = T()[0].querySelector('ha-form').data.temperature; out.found = T().length === 1 && /found in area/.test(T()[0].textContent);
+      out.only = !editor.querySelector('.sh-anyslot, [data-role], [data-lfx], [data-aps]') && !rows('co2').length; const had = T()[0].querySelector('ha-form').data.temperature; out.found = T().length === 1;
       off(T()[0]); out.off = R().temperature === null && !T().length; add('temperature', had); out.auto = !('temperature' in R()) && T().length === 1;
       editor.querySelector('[data-sadd]').click(); out.kinds = [...editor.querySelectorAll('[data-skind]')].map(b => b.dataset.skind).join() === 'temperature,humidity,illuminance,motion,count,co2,air,noise'; editor.querySelector('[data-skind=noise]').click(); off(rows('noise')[0]); out.cancel = !rows('noise').length && !('noise' in R()) && !!editor.querySelector('[data-sadd]');
       add('temperature', 'sensor.outdoor_temp2'); out.two = JSON.stringify(R().temperature) === JSON.stringify([had, 'sensor.outdoor_temp2']) && T().length === 2 && /on the map/.test(T()[0].textContent);
@@ -3324,7 +3324,7 @@ try {
     out.fields = ['state', 'switch', 'name', 'more'].every(n => editor.querySelector(`.sh-twin ha-form input[name=${n}]`)); out.stopped = V()?._config.house.rooms[0].furniture[0].type === 'lamp';
     w.sensors = { state: 'binary_sensor.gate', switch: 'light.kitchen' }; editor._emit(); editor._render(); out.noPlace = !editor.querySelector('[data-twplace]'); editor._step = 'rooms'; editor._mode = 'twins'; editor._render(); editor.querySelector('[data-twput]').click(); editor.querySelector(`[data-ptwin="${w.id}"]`).click(); out.placing = editor._step === 'rooms' && editor._place === 'lamp' && !editor._tview;
     const n = editor._config.house.rooms[0].furniture.length; editor._addPiece(0, editor._place, 1, 1, editor._placeTw); editor._place = null; editor._emit(); editor._render();
-    const f = editor._config.house.rooms[0].furniture[n]; out.placed = f.twin === w.id && !f.entity && editor.querySelector('.sh-twrow').textContent.includes(':');
+    const f = editor._config.house.rooms[0].furniture[n]; out.placed = f.twin === w.id && !f.entity && !editor.querySelector('.sh-twrow') && !!editor.querySelector('.sh-twh1.on');
     // its card: automatic, then its own; a tap on the piece opens it, and what is in it goes through the card
     editor._step = 'twins'; editor._tw = w.id; editor._render(); const pc = () => editor.querySelector('.sh-twpv sweet-home-twin-card')?.shadowRoot; out.auto = pc()?.querySelectorAll('.it').length === 2 && !w.card;
     editor.querySelector('[data-twown]').click(); editor.querySelector('[data-iadd=heading]').click(); out.own = w.card.items.length === 3 && !!pc().querySelector('.h'); editor.querySelectorAll('[data-iup]')[2].click(); out.up = w.card.items[1].heading !== undefined && pc().querySelector('.g').children[1].className === 'h';
@@ -3332,7 +3332,10 @@ try {
     { const e = document.createElement('sweet-home-twin-card'), got = []; document.body.appendChild(e); e.data = { twin: w, api: { call: (...a) => got.push(a), more: id => got.push(id) } }; e.hass = editor._hass; e.shadowRoot.querySelector('.sw').click(); e.shadowRoot.querySelector('.m').click(); out.acts = got[0][0] === 'light' && /^turn_/.test(got[0][1]) && got[0][2].entity_id === 'light.kitchen' && got[1] === 'light.kitchen' && e.shadowRoot.querySelector('.hd b').textContent === 'Mine'; e.remove(); }
     // Rooms → Digital twins: only the ones that are nowhere
     editor._step = 'rooms'; editor._sel = 0; editor._render(); editor.querySelector('[data-mode=twins]').click(); const q = s => editor.querySelector(s), chip = id => !!q(`[data-ptwin="${id}"]`), rows = () => editor.querySelectorAll('[data-twsel]').length; editor._config.house.twins.push({ id: 'loose', type: 'tv', sensors: {} }); editor._render();
-    out.noNew = !q('[data-gotwins]') && !chip('loose'); const n0 = rows(); q('[data-twput]').click(); out.loose = chip('loose') && !chip(w.id); q('[data-ptwin="loose"]').click(); out.picked = editor._placeTw === 'loose'; editor._addPiece(0, 'tv', 2, 2, 'loose'); editor._place = editor._placeTw = null; editor._render(); out.listed = rows() === n0 + 1 && !!q('.sh-twh1.on'); q('.sh-twh1.on [data-twoff]').click(); out.off = rows() === n0 && editor._twins.some(x => x.id === 'loose'); editor._config.house.twins.pop(); editor._mode = 'furniture'; editor._render();
+    out.noNew = !q('[data-gotwins]') && !chip('loose'); const n0 = rows(); q('[data-twput]').click(); out.loose = chip('loose') && !chip(w.id); q('[data-ptwin="loose"]').click(); out.picked = editor._placeTw === 'loose'; editor._addPiece(0, 'tv', 2, 2, 'loose'); editor._place = editor._placeTw = null; editor._render(); out.listed = rows() === n0 + 1 && !!q('.sh-twh1.on'); q('.sh-twh1.on [data-twoff]').click(); out.off = rows() === n0 && editor._twins.some(x => x.id === 'loose'); { const pc = () => q('.sh-ed'), F = () => editor._config.house.rooms[0].furniture; editor._addPiece(0, 'tv', 2, 2, 'loose'); editor._place = editor._placeTw = null; editor._render(); out.twinForm = !!pc().querySelector('[data-mv]') && !!pc().querySelector('[data-turn]') && !!q('.sh-mode ha-form') && !q('.sh-mode').querySelector('[data-copy], [data-delp], [data-twgo], [data-mv], .sh-twrow, input[data-hex]') && !/"name":"(name|color|badge)"/.test(JSON.stringify(q('.sh-mode ha-form').schema)); { const on = editor._planOn; editor._planOn = false; editor._render(); out.arrowsEdit = !q('[data-mv]') && !q('[data-turn]'); editor._planOn = on; editor._render(); }
+      const tw = F().filter(f => editor._isTwin(f)), all = F().length; editor._fsel = null; q('[data-mode=furniture]').click(); const po = Object.getOwnPropertyDescriptor(editor, '_palOpen'); delete editor._palOpen; editor._render(); const shut = !q('[data-pal]'); q('[data-palopen]').click(); const op = !!q('[data-pal=sofa]') && !!q('[data-palq]'); q('[data-pal=sofa]').click(); out.addPiece = shut && op && editor._place === 'sofa' && !q('[data-pal]'); editor._place = null; Object.defineProperty(editor, '_palOpen', po); editor._render(); out.noTwins = editor.querySelectorAll('[data-pick]').length === all - tw.length && !q('.sh-tag'); const kp = JSON.stringify(F());
+      F().push({ type: 'chair', x: 1, z: 1 }); editor._render(); q('[data-clear]').click(); out.clearTwins = JSON.stringify(F()) === JSON.stringify(tw); q('[data-suggest]').click(); out.suggest = tw.every(w => F().includes(w)) && F().filter(f => f.type === 'tv').length === tw.filter(w => w.type === 'tv').length; editor._config.house.rooms[0].furniture = JSON.parse(kp).filter(f => f.twin !== 'loose'); editor._fsel = null; }
+    editor._config.house.twins.pop(); editor._mode = 'furniture'; editor._render();
     // a config with links of the older way: twins when it opens, nothing sent until something changes, one line in the changes
     const E = document.createElement('sweet-home-card-editor'), D = document.createElement('hui-dialog-edit-card'); let sent = null; E.solo = true; E.addEventListener('config-changed', e => { sent = e.detail.config; });
     E.setConfig({ type: 'custom:sweet-home-3d-card', house: { rooms: [{ name: 'A', rects: [[0, 0, 4, 4]], furniture: [{ type: 'lamp', x: 1, z: 1, entity: 'light.kitchen' }, { type: 'sofa', x: 2, z: 3 }] }] } }); E.hass = editor._hass; D.appendChild(E); document.body.appendChild(D); await wait(100);
@@ -3746,7 +3749,7 @@ try {
   await p.evaluate(() => { const i = editor.querySelector('[data-wname]'); i.value = 'Store room'; i.dispatchEvent(new Event('input')); editor.querySelector('[data-wadd]').click(); });
   check('…a room that is no area can be added on the way, then the areas go on', await p.evaluate(() => editor._config.house.rooms[2].name === 'Store room' && !editor._config.house.rooms[2].area && editor.querySelector('.sh-wiz-name').textContent.startsWith('Living Room')));
   await p.evaluate(() => editor.querySelector('[data-wend]').click());
-  check('…Finish any time: the rooms added stay, the other areas are left out', await p.evaluate(() => !editor._wiz && editor._config.house.rooms.length === 3 && !!editor.querySelector('[data-wiz]')));
+  check('…Finish any time: the rooms added stay, the other areas are left out', await p.evaluate(() => !editor._wiz && editor._config.house.rooms.length === 3 && !editor.querySelector('[data-wiz], [data-import]')));
   check('…a French name gets the size that suits it too (Salle de bains: 2.5 × 2 m)', await p.evaluate(() => { const W = { list: [], i: 0, custom: 'Salle de bains' }; editor._wizSize.call({ _wiz: W, _hass: editor._hass }); return W.w === 2.5 && W.d === 2; }));
   check('no page errors (room by room)', !p.errors.length, p.errors.join(' | '));
   await p.close();
@@ -3754,7 +3757,7 @@ try {
   console.log('editor: areas by name');
   p = await open('?config=demo&editor=1');
   { const r = await p.evaluate(async () => { // the arrows that move the picked piece
-    const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, k = editor._config.house.rooms.findIndex(r => r.furniture?.some?.(f => f.x != null)), list = editor._config.house.rooms[k].furniture, n = list.findIndex(f => f.x != null), keep = JSON.stringify(editor._config);
+    const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, k = editor._config.house.rooms.findIndex(r => r.furniture?.some?.(f => f.x != null && !editor._isTwin(f))), list = editor._config.house.rooms[k].furniture, n = list.findIndex(f => f.x != null && !editor._isTwin(f)), keep = JSON.stringify(editor._config);
     editor._step = 'rooms'; editor._sel = k; editor._levelFollowsRoom = true; editor._mode = 'furniture'; editor._fsel = n; editor._render(); await wait(50);
     const f = () => editor._config.house.rooms[k].furniture[n], x0 = f().x, z0 = f().z, b = d => editor.querySelector(`[data-mv=${d}]`), ev = (d, type) => b(d).dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0 })), tap = d => { ev(d, 'pointerdown'); ev(d, 'pointerup'); }, near = (a, c) => Math.abs(a - c) < 0.011, steps = editor._hist.length;
     tap('right'); out.right = near(f().x, x0 + 0.05); tap('left'); tap('left'); out.left = near(f().x, x0 - 0.05); tap('down'); out.down = near(f().z, z0 + 0.05); tap('up'); tap('up'); out.up = near(f().z, z0 - 0.05); b('up').click(); out.key = near(f().z, z0 - 0.1);
@@ -3787,14 +3790,14 @@ try {
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('editor: the preview shows only the room being edited too', r === true, r); }
   { const r = await p.evaluate(() => {
-    const keep = editor._config, out = {}, rooms = keep.house.rooms, k = rooms.findIndex(r => r.area === 'kitchen'), l = rooms.findIndex(r => r.area === 'living_room'), b = rooms.findIndex(r => r.area === 'bedroom'), nm = a => editor._hass.areas[a].name;
-    const probs = (ch, top = {}) => { const c = JSON.parse(JSON.stringify(keep)); for (const [i, a] of ch) if (a === undefined) delete c.house.rooms[i].area; else c.house.rooms[i].area = a; editor._config = { ...c, ...top }; const t = editor._problems().map(x => x[1]).join(' | '); editor._config = keep; return t; };
-    out.named = !/no longer exists/.test(probs([[k, nm('kitchen').toUpperCase()], [l, ['Nowhere', nm('living_room')]]]));
-    out.missing = /no longer exists \(Nowhere \/ Neither\)/.test(probs([[k, ['Nowhere', 'Neither']]], { area_devices: true }));
-    out.shared = /both linked/.test(probs([[b, nm('kitchen')]])) && !/both linked/.test(probs([[b, nm('kitchen')]], { area_devices: true }));
+    const keep = editor._config, out = {}, rooms = keep.house.rooms, k = rooms.findIndex(r => r.area === 'kitchen'), nm = a => editor._hass.areas[a].name;
     const c = { ...keep.house.rooms[k] }; delete c.area; c.name = nm('kitchen'); out.none = editor._areaOf(c) === undefined; editor._config = { ...keep, area_devices: true }; out.byName = editor._areaOf(c) === 'kitchen' && editor._areaOf({ ...c, area: false }) === undefined; editor._config = keep;
+    const all = JSON.stringify(keep), was = [editor._step, editor._sel, editor._mode]; editor._config = { ...JSON.parse(all), area_devices: true }; editor._config.house.rooms = [c]; editor._step = 'rooms'; editor._sel = 0; editor._mode = 'shape'; editor._render();
+    const name = [...editor.querySelectorAll('.sh-rpanel ha-form')].find(f => f.data && 'icon' in f.data); name.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { name: 'Cookroom', icon: '' } } })); out.renamed = editor._config.house.rooms[0].name === 'Cookroom' && editor._areaOf(editor._config.house.rooms[0]) === 'kitchen';
+    editor.querySelector('[data-add]').click(); const nw = editor._config.house.rooms[1]; nw.name = nm('kitchen'); out.own = nw.area === false && editor._areaOf(nw) === undefined;
+    editor._config = JSON.parse(all); [editor._step, editor._sel, editor._mode] = was; editor._emit(); editor._render();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
-  }); check('editor: a room\'s area can be a name or a list of them; only an area that is not there is reported', r === true, r); }
+  }); check('editor: a room found by its area\'s name keeps it when renamed; a new room takes none', r === true, r); }
   await p.close();
 
   console.log('sweet home 3d');

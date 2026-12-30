@@ -224,6 +224,7 @@ if (new URLSearchParams(location.search).get('editor')) {
   window.editor = ed;
   // the plan is locked until Edit is tapped: open here for the tests that draw on it, until lockPlan()
   ed._planOn = true; ed._planEdit = () => {}; ed._emit = function (t) { return Object.getPrototypeOf(this)._emit.call(this, t); };
+  Object.defineProperty(ed, '_palOpen', { get: () => true, set() {}, configurable: true }); // and Furniture's kinds shown
   window.lockPlan = () => { delete ed._planEdit; delete ed._emit; ed._planOn = false; ed._render(); }; window.freePlan = () => { ed._planEdit(false); ed._planOn = true; ed._planEdit = () => {}; ed._emit = function (t) { return Object.getPrototypeOf(this)._emit.call(this, t); }; ed._render(); };
 }
 document.body.appendChild(el); el.hass = hass;

@@ -350,8 +350,7 @@ export class HomePanels {
       ${sec('Devices', 'v', devs)}
       ${sec('Sensors', 's', [...motion, ...extra, ...sensors])}
       ${sec('Other', 'o', other)}`}
-      ${r.noArea && this._hass?.user?.is_admin && !ordering ? `<div class="empty">${ic('mdi:information-outline')} ${esc(tr('Home Assistant has no area called “{0}”, so its devices can’t be listed here.', r.noArea))}</div>` : ''}
-      ${empty && !r.noArea && !ordering ? `<div class="empty">${ic('mdi:information-outline')} ${tr('No devices mapped to this room yet. Link it to an area, or add entities in the card editor (Rooms → Devices).')}</div>` : ''}
+      ${empty && !ordering ? `<div class="empty">${ic('mdi:information-outline')} ${tr('This room has no devices yet. Add them in the card editor: Rooms → Sensors and Digital twins.')}</div>` : ''}
       ${this._solo && !ordering ? `<div class="sver">Sweet Home · v${VERSION}</div>` : ''}`;
   }
 
