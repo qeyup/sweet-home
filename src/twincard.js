@@ -34,7 +34,7 @@ const CSS = `:host{display:block;color:var(--tx);font-size:14px;text-align:start
 :host([look]) .box{background:var(--sheet);border:1px solid rgba(var(--ink),.12);border-radius:22px;padding:16px}
 *{box-sizing:border-box}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:start}button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 ha-icon{--mdc-icon-size:20px;flex:none}
-.hd{display:flex;align-items:center;gap:10px;margin-bottom:12px}.hd>ha-icon{color:var(--teal);--mdc-icon-size:24px}.hd div{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}.hd b{font-size:16px}.hd span{font-size:12px;color:var(--mu)}
+.hd{display:flex;align-items:center;gap:10px;margin:var(--hd-in,0) var(--hd-in,0) 12px;padding:var(--hd-pad,0);position:var(--hd-pos,static);top:var(--hd-top,0);z-index:3;background:var(--sheet)}.hd>ha-icon{color:var(--teal);--mdc-icon-size:24px}.hd div{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}.hd b{font-size:16px}.hd span{font-size:12px;color:var(--mu)}
 .x{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--panel2);border:1px solid var(--line)}
 .g{display:grid;gap:8px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}.full{grid-column:1/-1}
 .it{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:52px;padding:8px 10px 8px 12px;padding-inline:12px 10px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);min-width:0}

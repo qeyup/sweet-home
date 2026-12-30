@@ -67,10 +67,64 @@ const OPTS = ['stream', 'charging_w', 'export_positive', 'parked_state', 'on_sta
 const setAt = (o, path, v) => { const [a, b] = path.split('.'); if (b) (o[a] ||= {})[b] = v; else o[a] = v; };
 const getAt = (o, path) => { const [a, b] = path.split('.'); return b ? o[a]?.[b] : o[a]; };
 
+/* ---------- a state worked out from several sensors ---------- */
+// Instead of a sensor, a twin's state can be conditions, written as Home Assistant's cards write them (`visibility`):
+//   state: { condition: and | or | not, conditions: [{ entity, state | state_not | above | below, attribute }, …] }, groups inside groups too.
+// What they say is read by the 3D view from an entity made up for it (`exprId`), which exists only inside the card.
+const JOINS = ['and', 'or', 'not'], TESTS = ['state', 'state_not', 'above', 'below', 'attribute', 'condition', 'conditions', ...JOINS];
+export const isExpr = v => isObj(v) && TESTS.some(k => k in v);
+// a group → { join, list }; a condition → null
+export const exprGroup = e => { if (!isObj(e)) return null; const j = JOINS.find(k => Array.isArray(e[k])); return j ? { join: j, list: e[j] } : Array.isArray(e.conditions) || JOINS.includes(e.condition) ? { join: JOINS.includes(e.condition) ? e.condition : 'and', list: arr(e.conditions) } : null; };
+const yes = v => (v === true ? 'on' : v === false ? 'off' : String(v)), GONE = ['unavailable', 'unknown'], given = v => v != null && v !== '';
+export const exprIds = e => { const g = exprGroup(e); return g ? [...new Set(g.list.flatMap(exprIds))] : [idOf(e)].filter(Boolean); };
+// true, false, null (a sensor it depends on says nothing) or undefined (not finished: it does not count)
+export function exprHolds(e, get) {
+  const g = exprGroup(e);
+  if (g) {
+    const L = g.list.map(x => exprHolds(x, get)).filter(v => v !== undefined); if (!L.length) return undefined;
+    if (g.join === 'and') return L.includes(false) ? false : L.includes(null) ? null : true;
+    const any = L.includes(true) ? true : L.includes(null) ? null : false; return g.join === 'or' || any === null ? any : !any;
+  }
+  const id = idOf(e); if (!id) return undefined; const c = isObj(e) ? e : {}, st = get(id), num = given(c.above) || given(c.below);
+  if (!num && ['above', 'below', 'state', 'state_not'].some(k => k in c) && !given(c.state) && !given(c.state_not)) return undefined;
+  const v = c.attribute ? st?.attributes?.[c.attribute] : st?.state, want = arr(c.state).map(yes), not = arr(c.state_not).map(yes);
+  if (v == null || (GONE.includes(String(v)) && !want.includes(String(v)) && !not.includes(String(v)))) return null;
+  if (num) { const n = Number(v); return v === '' || isNaN(n) ? null : (!given(c.above) || n > Number(c.above)) && (!given(c.below) || n < Number(c.below)); }
+  return not.length ? !not.includes(yes(v)) : (want.length ? want : ['on']).includes(yes(v));
+}
+const madeOf = t => rolesOfTwin(t?.type).filter(r => !r.many && isExpr(t?.sensors?.[r.k]));
+export const hasExpr = t => madeOf(t).length > 0;
+export const takesExpr = r => !r.many && (r.k === 'state' || r.k === 'media'); // the ones that say whether it is on
+export const MADE = 'sweet_home_expr_', isMade = id => String(id).includes('.' + MADE);
+const exprId = (t, r) => `${!r.d || r.d.includes('binary_sensor') ? 'binary_sensor' : r.d[0]}.${MADE}${slug(t.id)}${r.k === 'state' ? '' : '_' + r.k}`;
+function exprState(t, r, get) {
+  const id = exprId(t, r), d = domOf(id), v = exprHolds(t.sensors[r.k], get), [state, a] = v == null ? ['unavailable'] : d === 'climate' ? (v ? ['heat', { hvac_action: 'heating' }] : ['off', { hvac_action: 'off' }]) : WORDS[d]?.[v ? 'on' : 'off'] || [v ? 'on' : 'off'];
+  return { entity_id: id, state, attributes: { friendly_name: t.name || '', ...a } };
+}
+// a twin with those entities in place of its conditions, which say `on` or `off` whatever state the sensors call on
+export function flatTwin(t) {
+  const M = madeOf(t); if (!M.length) return t;
+  const { on_state, parked_state, ...o } = t; if (o.type === 'group') o.on_state = 'on'; else if (o.type === 'car') o.parked_state = 'on';
+  return { ...o, sensors: { ...t.sensors, ...Object.fromEntries(M.map(r => [r.k, exprId(t, r)])) } };
+}
+// Home Assistant's states with those entities; out of the lists made from every entity (not enumerable). `was`: a Map kept
+// between calls, so one that says the same is still the same object
+export function withExprs(states, twins, was = new Map()) {
+  const T = twins.filter(hasExpr); if (!T.length || !states) return states; const o = { ...states };
+  for (const t of T) for (const r of madeOf(t)) {
+    const n = exprState(t, r, id => states[id]), old = was.get(n.entity_id), st = old && old.state === n.state && old.attributes.friendly_name === n.attributes.friendly_name ? old : n;
+    was.set(n.entity_id, st); Object.defineProperty(o, n.entity_id, { value: st, enumerable: false, configurable: true });
+  }
+  return o;
+}
+// every real entity of a twin, those of its conditions too
+export const twinSensors = t => [...new Set(rolesOfTwin(t?.type).flatMap(r => arr(t?.sensors?.[r.k]).flatMap(v => (isExpr(v) ? exprIds(v) : idOf(v)))).filter(Boolean))];
+
 /* ---------- a twin as the links of its piece ---------- */
-export const twinLinks = t => { // { entities, plug, doors… }: what the 3D view reads from a piece
-  const s = isObj(t?.sensors) ? t.sensors : {}, o = {}, ids = [];
+export const twinLinks = raw => { const t = flatTwin(raw); // { entities, plug, doors… }: what the 3D view reads from a piece
+  const s = isObj(t?.sensors) ? t.sensors : {}, o = {}, ids = [], ruled = t !== raw && t.type !== 'car';
   for (const r of rolesOfTwin(t?.type)) {
+    if (ruled && ((r.k === 'switch' && t.type !== 'lamp') || (r.k === 'power' && t.type !== 'inverter' && !r.own) || r.k === 'more')) continue; // its conditions alone say whether it is on
     const v = arr(s[r.k]).map(idOf).filter(Boolean); if (!r.own) ids.push(...v);
     if (r.to && (v.length || r.to === 'parked')) setAt(o, r.to, v.length ? (r.many ? v : v[0]) : false);
   }
@@ -99,8 +153,8 @@ export function expandTwins(cfg) {
 export const SHOW_AS = [['row', 'Row'], ['big', 'Large value'], ['graph', 'Graph'], ['bar', 'Bar']];
 // the entities of a twin, its own sensors first, then the rest of their devices (not the hidden ones, settings nor diagnostics)
 export function twinIds(w, H) {
-  const own = rolesOfTwin(w.type).flatMap(r => arr(w.sensors?.[r.k])).map(idOf).filter(Boolean), E = H?.entities || {}, D = new Set(own.map(id => E[id]?.device_id).filter(Boolean));
-  return [...new Set([...own, ...(D.size ? Object.keys(E).filter(id => D.has(E[id].device_id) && !E[id].hidden && !E[id].entity_category) : [])])].filter(id => H?.states?.[id]);
+  const own = rolesOfTwin(w.type).flatMap(r => arr(w.sensors?.[r.k])).filter(v => !isExpr(v)).map(idOf).filter(Boolean), E = H?.entities || {}, D = new Set(own.map(id => E[id]?.device_id).filter(Boolean));
+  return [...new Set([...twinSensors(w), ...(D.size ? Object.keys(E).filter(id => D.has(E[id].device_id) && !E[id].hidden && !E[id].entity_category) : [])])].filter(id => H?.states?.[id]);
 }
 export const autoItems = (w, H) => twinIds(w, H).map(entity => ({ entity, ...(domOf(entity) === 'camera' ? { full: true } : {}) }));
 const cleanItem = x => (typeof x === 'string' ? { entity: x } : !isObj(x) ? null : x.heading != null ? { heading: String(x.heading) } : isObj(x.card) ? { ...x } : x.type ? { card: x } : typeof x.entity === 'string' && x.entity ? x : null);
@@ -186,14 +240,15 @@ const TRY = {
 };
 for (const k of ['blinds', 'curtain']) TRY[k] = [['open', 'Open', 'mdi:blinds-open', { state: ['open', { current_position: 100 }] }], ['half', 'Halfway', 'mdi:arrow-split-horizontal', { state: ['open', { current_position: 50 }] }], ['closed', 'Closed', 'mdi:blinds', { state: ['closed', { current_position: 0 }] }]];
 TRY.marker = TRY.group = [[...OFF, both('off')], [...ON, both('on')]]; for (const k of ['sink', 'towel', 'sprinkler', 'fireplace']) TRY[k] = one();
-export const triesOf = t => (TRY[t.type] || TRY.marker).filter(x => !x[4] || domains(t).includes(x[4]));
+export const triesOf = t => (TRY[t.type] || TRY.marker).filter(x => !x[4] || domains(flatTwin(t)).includes(x[4]));
 const roleDom = (t, r) => { const v = arr(t.sensors?.[r.k]).map(idOf).find(Boolean); return v ? domOf(v) : r.d?.[0]; };
 const domains = t => rolesOfTwin(t.type).filter(r => r.d).map(r => roleDom(t, r));
 
 const WORDS = { climate: { on: ['heat', { hvac_action: 'heating', current_temperature: 20 }], off: ['off', { hvac_action: 'off' }] }, cover: { on: ['open', { current_position: 100 }], off: ['closed', { current_position: 0 }] }, valve: { on: ['open'], off: ['closed'] }, lock: { on: ['unlocked'], off: ['locked'] }, media_player: { on: ['playing'], off: ['off'] }, device_tracker: { on: ['home'], off: ['not_home'] }, person: { on: ['home'], off: ['not_home'] }, water_heater: { on: ['electric'], off: ['off'] }, vacuum: { on: ['cleaning'], off: ['docked'] }, number: { on: ['60'], off: ['0'] }, select: { on: ['on'], off: ['off'] }, light: { on: ['on', { brightness: 255 }], off: ['off'] } };
 // `t` with sensors of its own that exist nowhere in Home Assistant, and their states: what `key` says (null: what the real
 // sensors, read through `get`, say now). Nothing the 3D view does with them can reach a real device.
-export function tryTwin(t, key, get = () => null) {
+export function tryTwin(t0, key, read = () => null) {
+  const t = flatTwin(t0), made = new Map(madeOf(t0).map(r => exprState(t0, r, read)).map(s => [s.entity_id, s])), get = id => made.get(id) || read(id);
   const want = key == null ? null : (triesOf(t).find(x => x[0] === key) || triesOf(t)[0])[3], sensors = {}, states = {};
   const say = (id, d, v, a0) => {
     if (typeof v === 'object' && !Array.isArray(v)) v = v[d] ?? v.any ?? 'on';

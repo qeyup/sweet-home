@@ -101,6 +101,25 @@ The dashboard is generated for you until you take control of it:
       change its state. The step opens on the list of them, with a button to make a new one; tap one for its name and its type (chosen when it is made, then fixed),
       then its sensors and actuators, and last its 3D view. The card's preview is hidden while this step is open. It is drawn in 3D, with buttons to try its states: only the picture changes, the real device is not
       touched (*Now* shows what its sensors say). **Its card, when you tap it** shows the card a tap opens: by itself, its sensors and the rest of their device; **Customize** sets its title, its columns and its items (a row, a large value, a graph, a bar, a heading or any Home Assistant card), in a form or in YAML. Place it from Rooms → **Digital twins**, which lists those of the room and, with **Add**, the ones that are not on the plan yet.
+      The state of a twin is **One sensor** or **Several conditions**: each looks at an entity (its state, or an attribute such as what a thermostat is doing) that is, is not, is above, below or between; they are joined by *all*, *any* or *none of them*, and groups go inside groups. Each shows whether it is met now. In YAML:
+
+      ```yaml
+      twins:
+        - id: boiler
+          type: group
+          sensors:
+            state:
+              condition: and            # and, or, not
+              conditions:
+                - entity: switch.heating_lock
+                  state: "off"          # or state_not, above, below; attribute: hvac_action
+                - condition: or
+                  conditions:
+                    - { entity: sensor.outside, below: 18 }
+                    - { entity: input_boolean.winter, state: "on" }
+      ```
+
+      A condition on a sensor that is unavailable is neither met nor not: the state is then unavailable, unless the others settle it.
       Pieces linked to entities before this become twins when the editor opens, and are saved with your next change.
    3. **Tabs & panels**: one group per tab, in the order of the tab bar. **↑ / ↓** on a tab moves it, and each panel sits
       under the tab it shows on, with a badge for what Home Assistant has for it (*Found*, *Nothing found*, *Automatic* or

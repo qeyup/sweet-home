@@ -1908,4 +1908,10 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 /* the 3D view: its labels keep the 3D view's colors, in the theme's accent; the room panel over it takes the theme's */
 :host([theme=home-assistant]) :is(.viewport,.cam){--teal:var(--sh-ha-accent,#2dd4bf)}
 :host([theme=home-assistant][look=light]) .viewport .drawer,:host([theme=home-assistant][look=light]) .viewport .drawer .dh{--tx:var(--sh-ha-tx,#0f172a);--hi:var(--sh-ha-tx,#0f172a);--mu:var(--sh-ha-mu,#5b6478);--ink:var(--sh-ha-ink,15,23,42);--line:var(--sh-ha-line,rgba(15,23,42,.1));--s1:var(--sh-ha-s,255,255,255);--s2:var(--sh-ha-s,255,255,255);--s3:var(--sh-ha-s,255,255,255);--teal:var(--sh-ha-accent,#0d9488);background:var(--sh-ha-sheet,#fff)}
+/* a device's card opened from the house (card.js _halfOpen): the lower half at most, nothing dimmed, the 3D view still in use */
+:is(.sheet-bg,.rpop).half{pointer-events:none;align-items:flex-end;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;animation:none}:is(.sheet-bg,.rpop).half::before{display:none}
+.rpop.half .drawer,.rpop.half .drawer.open,[dir=rtl].rpop.half .drawer{pointer-events:auto;max-height:50vh;max-height:50dvh;border-radius:22px 22px 0 0;box-shadow:0 -14px 50px -14px rgba(0,0,0,.8)}
+.sheet-bg.half .sheet{pointer-events:auto;max-height:50vh;max-height:50dvh;border-radius:22px 22px 0 0;box-shadow:0 -14px 50px -14px rgba(0,0,0,.8)}
+.sheet-bg.half .sh-h{position:sticky;top:-16px;z-index:3;margin:-16px -16px 6px;padding:14px 16px 8px;background:var(--sheet)}
+.sheet-bg.half sweet-home-twin-card{--hd-pos:sticky;--hd-in:-16px;--hd-top:-16px;--hd-pad:14px 16px 8px}
 `;

@@ -72,6 +72,11 @@ try {
   }));
   await p.evaluate(() => card._select('kitchen'));
   check('opening a room on another floor switches to it', await p.evaluate(() => card._level === 0));
+  { const r = await p.evaluate(async () => { // a device's card: the lower half at most, the 3D view on the device, and back
+    const T = card._three, g = () => [T.goal.theta, T.goal.phi, T.goal.radius, T.goal.target.x, T.goal.target.z].map(v => v.toFixed(3)).join(), out = {}, was = g(), idx = card._model.furniture.find(f => f.name === 'Fridge').idx;
+    card._halfOpen(idx, card.$('sheet'), document.createElement('div'), T.viewNow()); if (!card._half) return { seen: false };
+    out.near = T.goal.radius < 14 && g() !== was; T.goal.theta += 0.4; const at = g(); card._halfFocus(idx, document.createElement('div'), null); out.hand = g() === at; card._halfOff(); out.back = g() === was && !card.shadowRoot.querySelector('.half'); return out; });
+    check('3D: a tapped device is brought near, a view moved by hand is left alone, and closing goes back', Object.values(r).every(Boolean), JSON.stringify(r)); }
   await p.evaluate(() => card._selectFurn(card._model.furniture.find(f => f.name === 'Fridge').idx));
   check('a linked piece opens its room with the piece on top', await p.evaluate(() => card._sel === 'kitchen' && card.shadowRoot.querySelector('.fgrp.focus .fhd')?.textContent.includes('Fridge')));
   await p.evaluate(() => card._select('living_room'));
@@ -3756,6 +3761,15 @@ try {
 
   console.log('editor: areas by name');
   p = await open('?config=demo&editor=1');
+  { const r = await p.evaluate(async () => { // a twin's state from several conditions
+    const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, keep = JSON.stringify(editor._config), was = editor._tw, q = s => editor.querySelector(s), ids = Object.keys(editor._hass.states), sw = ids.find(x => x.startsWith('light.')), num = ids.find(x => x.startsWith('sensor.') && !isNaN(Number(editor._hass.states[x].state)) && editor._hass.states[x].state !== '');
+    editor._config.house.twins = [...(editor._config.house.twins || []), { id: 'cond', type: 'lamp', name: 'Cond', sensors: { state: sw } }]; editor._step = 'twins'; editor._tw = 'cond'; editor._render(); await wait(50); const S = () => editor._twins.find(w => w.id === 'cond').sensors.state;
+    q('[data-exm="1"]').click(); await wait(50); out.seed = S().condition === 'and' && S().conditions[0].entity === sw && S().conditions[0].state === 'on'; q('[data-exa]').click(); await wait(50); out.more = S().conditions.length === 2 && editor.querySelectorAll('.sh-exc').length === 2;
+    const F = editor.querySelectorAll('.sh-exc')[1].querySelector('ha-form'); F.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { entity: num } }, bubbles: true })); await wait(50); out.over = S().conditions[1].entity === num && typeof S().conditions[1].above === 'number';
+    q('[data-exj="or"]').click(); await wait(50); q('[data-exga]').click(); await wait(50); out.group = S().condition === 'or' && S().conditions[2].condition === 'and' && editor.querySelectorAll('.sh-exg').length === 2; out.says = [...editor.querySelectorAll('.sh-exn')].every(e => e.textContent.trim());
+    q('[data-exm=""]').click(); await wait(50); out.back = S() === sw; q('[data-exm="1"]').click(); await wait(50); out.kept = S().conditions?.length === 3;
+    editor._config = JSON.parse(keep); editor._tw = was; editor._step = 'rooms'; editor._emit(); editor._render(); return out; });
+    check("editor: a digital twin's state from several conditions, joined and grouped, and back to one sensor", Object.values(r).every(Boolean), JSON.stringify(r)); }
   { const r = await p.evaluate(async () => { // the arrows that move the picked piece
     const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, k = editor._config.house.rooms.findIndex(r => r.furniture?.some?.(f => f.x != null && !editor._isTwin(f))), list = editor._config.house.rooms[k].furniture, n = list.findIndex(f => f.x != null && !editor._isTwin(f)), keep = JSON.stringify(editor._config);
     editor._step = 'rooms'; editor._sel = k; editor._levelFollowsRoom = true; editor._mode = 'furniture'; editor._fsel = n; editor._render(); await wait(50);

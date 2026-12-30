@@ -1612,7 +1612,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (cur && cur.meshes.length) { // where its badge floats: above the middle of the piece
         const bb = new T.Box3(); for (const m of cur.meshes) { m.updateWorldMatrix(true, false); bb.expandByObject(m); }
         const c = bb.getCenter(new T.Vector3());
-        this.fpieces.push({ ...cur, x: c.x, z: c.z, y: bb.max.y + 0.15, dyn: f.type === 'vacuum' ? this.vacuums[this.vacuums.length - 1]?.g : null });
+        this.fpieces.push({ ...cur, bb, x: c.x, z: c.z, y: bb.max.y + 0.15, dyn: f.type === 'vacuum' ? this.vacuums[this.vacuums.length - 1]?.g : null });
       }
     }
     this._furnBadges();
@@ -2038,7 +2038,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     el.addEventListener('pointerleave', () => { this.hover = null; this.hoverF = null; });
     el.addEventListener('wheel', e => { e.preventDefault(); this.goal.radius = clamp(this.goal.radius * (1 + Math.sign(e.deltaY) * 0.09), this._nearest(), SPAN * 4.5); this.lastInput = performance.now(); this.touched = true; }, { passive: false });
   }
-  _nearest() { return this.card?._pick || MODEL.only ? Math.min(2, SPAN * 0.5) : SPAN * 0.5; } // how close the camera comes: closer to a picked room
+  _nearest() { return this._foc ? 1.2 : this.card?._pick || MODEL.only ? Math.min(2, SPAN * 0.5) : SPAN * 0.5; } // how close the camera comes: closer to a picked room
   zoomBy(k) { this.goal.radius = clamp(this.goal.radius * k, this._nearest(), SPAN * 4.5); this.lastInput = performance.now(); this.touched = true; this._dirty = true; this._wake?.(); }
   _pan(dx, dy) {
     const T = this.T; const k = this.orbit.radius * 0.0016;
@@ -2146,6 +2146,35 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (!best || score > best.score + 1e-6) best = { theta, phi, score };
     }
     return best || { theta: nt, phi: 0.92 };
+  }
+  // A device whose card is open: the camera goes close to it, turned to see its front, and keeps it in the middle of the part of
+  // the window that is free (`box`: its left, right, bottom and top, in screen units -1 … 1); `unfocus` goes back to how it was.
+  viewNow() { const g = this.goal, F = this._foc; return F?.back || { theta: g.theta, phi: g.phi, radius: g.radius, target: g.target.clone(), level: this.level, vmode: this.vmode }; }
+  focusPiece(idx, box, from) {
+    const P = (this.fpieces || []).find(q => q.f.idx === idx); if (!P?.bb || P.bb.isEmpty()) return false;
+    const g = this.goal, F = this._foc, T = this.T, at = () => [g.theta, g.phi, g.radius, g.target.x, g.target.y, g.target.z].map(v => v.toFixed(4)).join();
+    if (F?.idx === idx && F.at !== at()) return true; // moved by hand since: left where it is
+    const back = F?.back || from || this.viewNow(), top = this.vmode === 'top';
+    const f = P.f, lit = f.type === 'group' && Array.isArray(f.parts) ? f.parts.find(q => q?.emissive) : null, dir = { n: 0, e: 90, s: 180, w: 270 }[f.facing] ?? (typeof f.facing === 'number' ? f.facing : null);
+    const n = lit ? [Number(lit.x) || 0, Number(lit.z) || 0] : dir == null ? null : [Math.sin(dir * Math.PI / 180), -Math.cos(dir * Math.PI / 180)];
+    if (!top) {
+      g.phi = clamp(g.phi, 0.55, 1.05); if (P.bb.max.x - P.bb.min.x > 3 || f.type === 'solar') g.phi = Math.min(g.phi, 0.8);
+      if (n && (n[0] || n[1]) && f.type !== 'solar') { const want = Math.atan2(n[0], n[1]), d = Math.atan2(Math.sin(g.theta - want), Math.cos(g.theta - want)), lim = 0.75; if (Math.abs(d) > lim) g.theta -= d - Math.sign(d) * lim; } // the shortest turn that shows its front
+    }
+    const b = P.bb.clone().expandByScalar(0.45), c = P.bb.getCenter(new T.Vector3()), cam = this.cam.clone(), tgt = c.clone(), tv = Math.tan(this.cam.fov * Math.PI / 360), a = this.cam.aspect, v = new T.Vector3(); let r = 6;
+    const pts = []; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) pts.push([x, y, z]);
+    for (let i = 0; i < 14; i++) {
+      const sp = Math.sin(g.phi); cam.position.set(tgt.x + r * sp * Math.sin(g.theta), tgt.y + r * Math.cos(g.phi), tgt.z + r * sp * Math.cos(g.theta)); cam.lookAt(tgt); cam.updateMatrixWorld();
+      let lx = Infinity, hx = -Infinity, ly = Infinity, hy = -Infinity; for (const p of pts) { v.set(...p).project(cam); lx = Math.min(lx, v.x); hx = Math.max(hx, v.x); ly = Math.min(ly, v.y); hy = Math.max(hy, v.y); }
+      r = clamp(r * clamp(Math.max((hx - lx) / (box.r - box.l), (hy - ly) / (box.t - box.b)), 0.5, 2), 3, SPAN * 4);
+      const ox = ((hx + lx) - (box.r + box.l)) / 2, oy = ((hy + ly) - (box.t + box.b)) / 2, k = oy * r * tv / Math.max(0.35, Math.cos(g.phi));
+      tgt.x += Math.cos(g.theta) * ox * r * tv * a - Math.sin(g.theta) * k; tgt.z += -Math.sin(g.theta) * ox * r * tv * a - Math.cos(g.theta) * k;
+    }
+    g.radius = r; g.target.copy(tgt); this._foc = { idx, back, at: at() }; this._dirty = true; this._wake?.(); return true;
+  }
+  unfocus() {
+    const F = this._foc; this._foc = null; if (!F || F.back.level !== this.level || F.back.vmode !== this.vmode) return;
+    Object.assign(this.goal, { theta: F.back.theta, phi: F.back.phi, radius: F.back.radius }); this.goal.target.copy(F.back.target); this._dirty = true; this._wake?.();
   }
   // `fit_view`: the angled view frames the shown floor to fill the window (_fit, _fitTheta); off (the default): the whole
   // plan at a distance worked out from its size, as before

@@ -60,20 +60,22 @@ export function playLive(video, paths, sign, onFail) {
 }
 
 const CSS = `dialog.shcam{border:0;padding:0;margin:auto;background:#0b0f16;color:#f1f5f9;border-radius:18px;overflow:hidden;width:min(1280px,calc(100vw - 16px),calc((100dvh - 110px)*var(--ar,1.7778)));max-width:none;max-height:none;font:600 15px/1.3 var(--ha-font-family-body,Roboto,system-ui,sans-serif);box-shadow:0 24px 70px rgba(0,0,0,.6)}
-.shcam::backdrop{background:rgba(2,6,16,.72)}.shcam header{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 16px}.shcam b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+dialog.shcam.half{position:fixed;inset:auto 0 0;margin:0 auto;z-index:60;border-radius:18px 18px 0 0;max-height:50vh;max-height:50dvh;overflow:auto;width:min(1280px,100vw,calc((50dvh - 56px)*var(--ar,1.7778)));padding-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 -12px 50px -12px rgba(0,0,0,.8)}.shcam::backdrop{background:rgba(2,6,16,.72)}.shcam header{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 16px}.shcam b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .shcam button{all:unset;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;cursor:pointer;font-size:22px}.shcam button:focus-visible{outline:2px solid #2dd4bf}
 .shcam small{font-weight:400;font-size:12px;opacity:.75;white-space:nowrap}.shcam .f{padding:18px 16px;display:grid;gap:10px;justify-items:start}.shcam .f[hidden]{display:none}.shcam p{margin:0}.shcam code{font-size:12px;opacity:.8;overflow-wrap:anywhere;user-select:text}.shcam .f button{width:auto;height:44px;padding:0 18px;border-radius:12px;background:#1e293b;font-size:14px}
 .shcam .v{position:relative;aspect-ratio:var(--ar,1.7778);background:#000 center/contain no-repeat}.shcam video{display:block;width:100%;height:100%;object-fit:contain}
 .shcam .v:not(.on)::after{content:'';position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-19px;border-radius:50%;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;animation:shcam 1s linear infinite}@keyframes shcam{to{transform:rotate(1turn)}}`;
+// `half`: at most half the window high, at the bottom, over a page still in use; `fit(el)` each time its size changes, `gone()` once closed
 // the window: { title, poster, stream, paths, sign, failed (its text), other (opens Home Assistant's own window), close (its word), icon }. → { close }
 export function openLive(o) {
   const d = document.createElement('dialog'); d.className = 'shcam'; d.setAttribute('aria-label', o.title);
   d.innerHTML = `<style>${CSS}</style><header><b></b><small></small><button type="button">${o.icon}</button></header><div class="v"><video controls autoplay muted playsinline></video></div><div class="f" hidden><p></p><code></code><button type="button">Home Assistant</button></div>`;
   const video = d.querySelector('video'), box = d.querySelector('.v'), btn = d.querySelector('button'), info = d.querySelector('small'), F = d.querySelector('.f'); info.textContent = o.stream; d.querySelector('b').textContent = o.title; btn.title = o.close; btn.setAttribute('aria-label', o.close); video.muted = true;
   if (o.poster) box.style.backgroundImage = `url(${JSON.stringify(o.poster)})`;
-  document.body.appendChild(d); let P = null;
-  d.addEventListener('close', () => { P?.stop(); d.remove(); }); btn.onclick = () => d.close(); d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  document.body.appendChild(d); let P = null; const key = e => { if (e.key === 'Escape') d.close(); }, ro = o.half && window.ResizeObserver ? new ResizeObserver(() => o.fit?.(d)) : null; if (o.half) d.classList.add('half');
+  let done = false; const end = () => { if (done) return; done = true; P?.stop(); ro?.disconnect(); window.removeEventListener('keydown', key); d.remove(); o.gone?.(); }; d.addEventListener('close', end); btn.onclick = () => d.close(); d.addEventListener('click', e => { if (e.target === d) d.close(); });
   video.addEventListener('playing', () => { box.classList.add('on'); if (video.videoWidth) info.textContent = `${o.stream} · ${video.videoWidth}×${video.videoHeight}`; if (video.videoWidth) d.style.setProperty('--ar', video.videoWidth / video.videoHeight); });
-  d.showModal(); P = playLive(video, o.paths, o.sign, why => { box.remove(); F.hidden = false; F.querySelector('p').textContent = o.failed; F.querySelector('code').textContent = `${o.stream}: ${why}`; F.querySelector('button').onclick = () => { d.close(); o.other(); }; });
-  return { close: () => { if (d.open) d.close(); } };
+  if (o.half) { d.show(); o.fit?.(d); ro?.observe(d); window.addEventListener('keydown', key); } else d.showModal();
+  P = playLive(video, o.paths, o.sign, why => { box.remove(); F.hidden = false; F.querySelector('p').textContent = o.failed; F.querySelector('code').textContent = `${o.stream}: ${why}`; F.querySelector('button').onclick = () => { d.close(); o.other(); }; });
+  return { close: () => { if (d.open) d.close(); end(); } }; // at once: the event comes a moment later
 }

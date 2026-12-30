@@ -14,7 +14,7 @@ import { buildModel, cleanConfig, movePiece, tabLabels, tabBadge, ownCardIds, ta
 import { t as tr, setLang, isRTL, uiLang } from './i18n.js';
 import { VERSION, furnName, furnIcon, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
 import './twincard.js';
-import { twinsOf, cardOfTwin } from './twins.js';
+import { twinsOf, cardOfTwin, withExprs, hasExpr, isMade } from './twins.js';
 import { onlyRoom } from './oneroom.js';
 import { dashNames } from './names.js';
 import { HouseScene } from './scene.js';
@@ -221,7 +221,7 @@ export class SweetHomeCard extends HTMLElement {
       this._nameCfg = this._config; this._nameCache = new WeakMap();
       this._nameMap = dashNames(this._config);
     }
-    const map = this._nameMap, ids = Object.keys(map); if (!h || !ids.length) return h;
+    const map = this._nameMap, ids = Object.keys(map), twins = twinsOf(this._config).filter(hasExpr); if (!h || (!ids.length && !twins.length)) return h;
     const states = { ...h.states };
     for (const id of ids) {
       const st = states[id]; if (!st || !map[id]) continue;
@@ -229,7 +229,7 @@ export class SweetHomeCard extends HTMLElement {
       if (!c) { c = { ...st, attributes: { ...st.attributes, friendly_name: map[id] } }; this._nameCache.set(st, c); }
       states[id] = c;
     }
-    const o = Object.create(h); o.states = states; o._raw = h; return o;
+    const o = Object.create(h); o.states = withExprs(states, twins, this._exprs ||= new Map()); o._raw = h; return o; // …and what the conditions of the digital twins say (twins.js)
   }
   set hass(h) {
     h = this._withNames(h?._raw || h);
@@ -359,6 +359,7 @@ export class SweetHomeCard extends HTMLElement {
     return this._callNow(domain, service, data);
   }
   _callNow(domain, service, data) {
+    const ids = [].concat(data?.entity_id || []); if (ids.some(isMade)) { const real = ids.filter(id => !isMade(id)); if (!real.length) return Promise.resolve(true); data = { ...data, entity_id: real }; } // conditions are no device
     return this._hass.callService(domain, service, data).then(() => true, e => { this.haptic('failure'); this._toast(e?.message || 'That action failed', true); return false; });
   }
   // Haptic feedback: the same window 'haptic' event HA's own buttons fire. HA forwards it to the Companion app
@@ -374,7 +375,7 @@ export class SweetHomeCard extends HTMLElement {
     return new Promise(res => { const t0 = Date.now(); const chk = () => { if (pred(this.v(id))) return res(true); if (Date.now() - t0 > ms) return res(false); setTimeout(chk, 150); }; chk(); });
   }
   // HA's details dialog; nothing for a tile with no entity behind it (no "null" dialog with "Invalid entity_ids")
-  more(entityId) { if (!entityId || entityId === 'null' || entityId === 'undefined' || !this._hass?.states?.[entityId]) return; if (this._moreGuard(entityId)) return; this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId }, bubbles: true, composed: true })); }
+  more(entityId) { if (!entityId || entityId === 'null' || entityId === 'undefined' || !this._hass?.states?.[entityId] || isMade(entityId)) return; if (this._moreGuard(entityId)) return; this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId }, bubbles: true, composed: true })); }
 
   /* ---------- build ---------- */
   // `cards` (your own cards): each is a card config, or { title, icon, tab, card } for one under this card's own heading and / or on another tab; it is made by Home Assistant (loadCardHelpers().createCardElement), so any card, a custom one
@@ -824,7 +825,26 @@ export class SweetHomeCard extends HTMLElement {
     if (kind.startsWith('wanted') && (!this._wanted || Date.now() - this._wanted.at > 5 * 60e3 || this._wanted.n !== String(this._wantedCount().tv))) this._loadWanted();
     if (kind.startsWith('wanted') || kind.startsWith('queue')) this._mTab = {}; // each opening starts on the tab it was opened for
     if (kind.startsWith('jf') && this._jfc && Date.now() - (this._jfcAt || 0) > 10 * 60e3) this._jfc = null; // library cache: 10 min
-    this._renderInfo();
+    this._renderInfo(); if (/^(tw|ap):\d+$/.test(kind) && !this._sel) this._halfOpen(Number(kind.slice(3)));
+  }
+  // A device tapped on the house: its card takes at most half the window, with nothing dimmed, and the 3D view goes to the device
+  // in the part still seen. Closed, the view is as it was.
+  // `host`: the layer it is in (the sheet, or the pop-up with the device's row); `back`: the view to go back to
+  _halfOpen(idx, host = this.$('sheet'), box = host?.querySelector('.sheet'), back = null) {
+    const vp = this.$('viewport'), T = this._three; if (!T || !vp?.offsetParent || !box) return; this._halfOff(true);
+    const seen = () => { const r = vp.getBoundingClientRect(); return Math.min(r.bottom, innerHeight / 2) - Math.max(r.top, 0); };
+    if (seen() < 160) vp.scrollIntoView({ block: 'start' }); if (seen() < 100) return;
+    host.classList.add('half'); const go = () => this._halfFocus(idx, box, back), key = e => { if (e.key === 'Escape') this._closeSheet(); }; go();
+    const ro = window.ResizeObserver && new ResizeObserver(go); ro?.observe(box); ro?.observe(vp); // its content came later, or the phone was turned
+    if (host.id === 'sheet') window.addEventListener('keydown', key);
+    this._half = { host, off: () => { host.classList.remove('half'); ro?.disconnect(); window.removeEventListener('keydown', key); } };
+  }
+  // `stay`: the view is left where it is (another device comes next)
+  _halfOff(stay) { const H = this._half; if (!H) return; this._half = null; H.off(); if (!stay) this._three?.unfocus?.(); }
+  _halfFocus(idx, box, back, bar = 56) {
+    const r = this.$('viewport')?.getBoundingClientRect(); if (!box || !r?.height) return;
+    const top = Math.max(r.top, 0), low = Math.max(top + 60, Math.min(r.bottom, innerHeight - box.offsetHeight)), b = Math.min(bar, (low - top) / 5); // the bar over the house stays clear
+    const y = v => 1 - 2 * (v - r.top) / r.height, h = low - top - b; this._three?.focusPiece(idx, { l: -0.8, r: 0.8, t: y(top + b + h * 0.08), b: y(low - h * 0.08) }, back);
   }
   _renderInfo() {
     const box = this.$('sheet')?.querySelector('.sheet'); if (!box || !this._info) return;
@@ -934,7 +954,7 @@ export class SweetHomeCard extends HTMLElement {
     bg.addEventListener('wheel', e => block(e, e.deltaY), { passive: false });
   }
   _closeSheet() {
-    const sh = this.$?.('sheet'); if (sh) { sh.classList.remove('open'); sh.innerHTML = ''; }
+    const sh = this.$?.('sheet'); if (sh) { sh.classList.remove('open'); sh.innerHTML = ''; if (this._half?.host === sh) this._halfOff(); }
     this._pick = null; this._pickBack = null; this._pin = null; this._pinSvc = null; this._info = null; this._rnIds = null; this._mlib = null; this._mlibC = null;
     if (this._vo) { const V = this._vo; this._vo = null; V.done?.(false); } // the PIN pad closed without the PIN
     if (this._wxUnsub) { this._wxUnsub.forEach(u => { try { u(); } catch (e) { /* closed */ } }); this._wxUnsub = null; }
@@ -1484,6 +1504,8 @@ export class SweetHomeCard extends HTMLElement {
     this._renderLevels(); this._three?.sync();
   }
   _select(id, keepFurn) {
+    if (this._camHalf) { this._camWin.close(); if (!id) return; }
+    if (this._half?.host.id === 'sheet') { this._closeSheet(); if (!id) return; } // a tap beside the device closes its card
     if (id && ROOM[id] && ROOM[id].level !== this._level && ROOM[id].level !== MODEL.levels?.find(l => l.level === this._level)?.over) this._setLevel(ROOM[id].level); // a solar panel on the roof: its window opens over the roof
     if (id !== this._sel) this._acOpen = null;
     if (!keepFurn) this._fsel = null;
@@ -1492,7 +1514,7 @@ export class SweetHomeCard extends HTMLElement {
     this._sel = id;
     this.$('drawer').classList.toggle('open', !!id);
     if (this._solo) this._roomPop(!!id);
-    this._three?.select(id);
+    this._three?.select(id); if (this._half) this._halfOff(!!id);
     this._rerender('drawer');
   }
   // a new config for this card: through the open card editor (with undo), else saved into the dashboard
@@ -1544,7 +1566,9 @@ export class SweetHomeCard extends HTMLElement {
     if (!f.stream || !h?.callWS) { this.more(id); return; }
     if (this._moreGuard(id)) return; this._camWin?.close();
     const sign = async p => { const r = await h.callWS({ type: 'auth/sign_path', path: p, expires: 60 }); return new URL(h.hassUrl ? h.hassUrl(r.path) : r.path, location.href).href; };
-    this._camWin = openLive({ stream: f.stream, title: f.name && f.name !== 'Camera' ? f.name : a.friendly_name || id, poster: a.entity_picture ? (h.hassUrl ? h.hassUrl(a.entity_picture) : a.entity_picture) : null, paths: streamPaths(a.client_id, f.stream), sign, close: tr('Close'), icon: '✕',
+    // its window takes the lower half at most, with the camera in sight above it, like a device's card
+    const T = this._three, vp = this.$('viewport'), half = !!T && !this._sel && !!vp?.offsetParent && f.idx != null;
+    this._camHalf = half; this._camWin = openLive({ half, fit: el => this._halfFocus(f.idx, el), gone: () => { this._camHalf = false; if (half) T.unfocus(); }, stream: f.stream, title: f.name && f.name !== 'Camera' ? f.name : a.friendly_name || id, poster: a.entity_picture ? (h.hassUrl ? h.hassUrl(a.entity_picture) : a.entity_picture) : null, paths: streamPaths(a.client_id, f.stream), sign, close: tr('Close'), icon: '✕',
       failed: tr('This video can’t be opened'), other: () => this.more(id) });
   }
   // Sweet Home 3D: only a room's ball opens its pop-up (`room_tap: room`: its floor, its name and its pieces do too). With a room
@@ -1559,7 +1583,7 @@ export class SweetHomeCard extends HTMLElement {
   // appliance (its device card)
   _twinOf(f) {
     const w = f?.twin != null && twinsOf(this._config).find(x => String(x.id) === String(f.twin)); if (!w || !this._hass) return null;
-    if (cardOfTwin(w, this._hass).auto && ((f.type === 'camera' && this.cameraOf(f)) || this._apPiece(f))) return null; return w;
+    if (cardOfTwin(w, this._hass).auto && !hasExpr(w) && ((f.type === 'camera' && this.cameraOf(f)) || this._apPiece(f))) return null; return w;
   }
   // its card, made once in the sheet and given each new state
   _twinSheet(box) {
@@ -1571,6 +1595,7 @@ export class SweetHomeCard extends HTMLElement {
   }
   _selectFurn(idx) {
     const f = FURN[idx]; if (!f || !f.entities?.length) return;
+    if (this._camHalf) this._camWin.close(); if (this._half) { if (this._half.host.id === 'sheet') this._closeSheet(); else this._select(null); } // the card of the one before
     // a TV linked to one of the Media card's TVs: the Media tab opens on that TV (the room panel stays for the 3D-only card,
     // or when the Media card is off)
     if (f.type === 'tv') {
@@ -1581,9 +1606,10 @@ export class SweetHomeCard extends HTMLElement {
     if (f.type === 'camera') { const id = this.cameraOf(f); if (id) { this._openCam(f, id); return; } } // a camera: Home Assistant's own window with its live picture
     if (this._apPiece(f)) { this._openInfo('ap:' + idx); return; } // an appliance: its own card
     if (!f.room || !ROOM[f.room]) { this.more(f.entities[0]); return; }
-    this._fsel = idx;
+    this._fsel = idx; const back = this._solo && this._three?.viewNow?.();
     { const sec = this._sections.find(s => s.el.id === 'drawer'), add = sec && this._config?.area_devices === true ? this._pieceIds(f).filter(id => !sec.deps.includes(id)) : []; if (add.length) { sec.deps.push(...add); this._prev.delete(sec.el); } } // its device can be in another area
     if (this._sel === f.room) { this._rerender('drawer'); this.$('drawer').scrollTop = 0; } else this._select(f.room, true);
+    if (this._solo) this._halfOpen(idx, this.$('rpop'), this.$('drawer'), back);
   }
   // first-use hint on the 3D view; gone for good after the first room is opened or when closed
   _hintShow() {

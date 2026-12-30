@@ -29,7 +29,7 @@ import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, kioskTile, KIO
 import { NET_SIZE, panelsOf, onRoof, panelsOnRoof } from './netart.js';
 import { roofOf } from './roofart.js';
 import { configChanges, discardChange, valueText } from './changes.js';
-import { autoItems, cardOfTwin, SHOW_AS, TWIN_KINDS, TWIN_TYPES, kindOfTwin, rolesOfTwin, newTwin, twinFrom, twinsOf, withTwin, linkTwins, freeId, linkKeys, triesOf, tryTwin, tryHouse } from './twins.js';
+import { autoItems, cardOfTwin, SHOW_AS, TWIN_KINDS, TWIN_TYPES, kindOfTwin, rolesOfTwin, newTwin, twinFrom, twinsOf, withTwin, linkTwins, freeId, linkKeys, triesOf, tryTwin, tryHouse, isExpr, hasExpr, takesExpr, exprGroup, exprHolds, exprIds, isMade, twinSensors } from './twins.js';
 import { APPLIANCES, COUNTERTOP, DEFAULT_STYLE, applianceBox, applianceSize } from './appliances.js';
 import { FUELS, fuelOf } from './fireart.js';
 import { DEV_KINDS, PIECE_KINDS, devName, rootOf } from './devcard.js';
@@ -224,6 +224,8 @@ const GARDEN_LABELS = { pc: { style: 'Type', y: ON_TOP }, solar: { facing: 'Tilt
   ...Object.fromEntries(['fridge', 'freezer', 'oven', 'hood', 'coffee', 'fireplace'].map(k => [k, { style: 'Type', ...(k === 'coffee' ? { y: ON_TOP } : {}) }])), planter: { h: 'Height', edge: 'Border thickness', fill: 'Filled with' }, bench: { h: 'Seat height', back: 'Back side' }, shed: { facing: 'Door faces', h: 'Wall height' },
   plant: { kind: 'Kind of plant', stems: 'Stems (more than 1: a clump, palms)', y: 'Raised by (empty: sits on a raised bed by itself)' } };
 const MAIN_LABEL = { sofa: 'Color (frame and back)', planter: 'Border color', bench: 'Timber color', picnic: 'Timber color', shed: 'Wall color', plant: 'Leaf color' };
+const EX_NAMES = { hvac_action: 'What it is doing', current_temperature: 'Temperature it reads', temperature: 'Temperature', current_humidity: 'Humidity it reads', humidity: 'Humidity', brightness: 'Brightness (0–255)', percentage: 'Speed (%)', current_position: 'How open (%)', source: 'Source', app_name: 'App', elevation: 'Sun elevation (°)' }, EX_ATTRS = Object.keys(EX_NAMES);
+const exprsOf = w => Object.values(w?.sensors || {}).filter(isExpr).flatMap(exprIds); // the entities its conditions read
 const clone = o => JSON.parse(JSON.stringify(o || {}));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const r2 = v => Math.round(v * 100) / 100;
@@ -522,7 +524,7 @@ class SweetHomeCardEditor extends HTMLElement {
 
   _form(schema, data, onChange, labels = {}, typing = false) {
     const f = document.createElement('ha-form');
-    f.computeLabel = s => t(labels[s.name] || s.label || s.name.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()));
+    f.computeLabel = s => t(labels[s.name] === '' ? '' : labels[s.name] || s.label || s.name.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()));
     f.computeHelper = s => (s.help ? t(s.help) : undefined); // a line of help under a field (the Theme dropdown's)
     const defs = defNames(schema); // its dropdowns with an empty default
     f.hass = this._hass; f.data = defs.length ? { ...data, ...Object.fromEntries(defs.filter(n => !data[n]).map(n => [n, DEFAULT])) } : data; f.schema = trOpts(defOpts(schema));
@@ -816,7 +818,7 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-col{display:flex;align-items:center;gap:8px;font-size:13px}.sh-col .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.sh-col .sw{width:22px;height:22px;flex:none;border-radius:6px;border:1px solid var(--divider-color)}
       .sh-chand{width:100%;box-sizing:border-box}.sh-col input,.sh-chand{direction:ltr}.sh-chand,.sh-col input{font:inherit;font-family:monospace;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
       .sh-col input{width:92px}
-      .sh-tag.new{background:var(--warning-color,#ffa600);color:#111}.sh-twin:empty{display:none}.sh-twin{display:flex;flex-direction:column;gap:10px;border:1px solid var(--primary-color);border-radius:12px;padding:10px 12px}.sh-tw3d{height:230px;border-radius:12px;overflow:hidden;background:var(--secondary-background-color)}.sh-tw3d>*{display:block;height:100%}.sh-twf{display:flex;flex-direction:column;gap:10px}.sh-twrow{align-items:center;margin-bottom:8px;font-size:13px}.sh-twrow:empty{display:none}.sh-twc,.sh-twcf,.sh-twi{display:flex;flex-direction:column;gap:10px}.sh-twi{gap:6px}.sh-twi summary{display:flex;align-items:center;gap:6px}.sh-twi .nm{flex:1;min-width:0;overflow-wrap:anywhere}.sh-twi .f{padding-top:8px}.sh-twi .sh-btn.ic[disabled]{opacity:.35}.sh-twadd{align-self:flex-start}.sh-twadd[disabled]{opacity:.45;cursor:default}.sh-twty{display:flex;flex-direction:column;gap:4px;font-size:14px}.sh-twty small{font-size:13px;color:var(--secondary-text-color)}.sh-twty>span{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}.sh-twlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px}.sh-twit{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border:1px solid var(--divider-color);border-radius:12px;background:none;color:var(--primary-text-color);font:inherit;text-align:start;cursor:pointer}.sh-twit>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}.sh-twit b{font-size:14px;font-weight:600}.sh-twit small{color:var(--secondary-text-color);font-size:12px}.sh-twit>ha-icon:last-child{color:var(--secondary-text-color)}
+      .sh-tag.new{background:var(--warning-color,#ffa600);color:#111}.sh-exs{display:flex;flex-direction:column;gap:8px}.sh-exs ha-form{margin:0!important}.sh-exl{font-size:14px}.sh-exg{display:flex;flex-direction:column;gap:8px;border:1px solid var(--divider-color);border-radius:12px;padding:10px}.sh-exg .sh-exg{border-style:dashed;border-color:var(--primary-color)}.sh-exc{display:flex;flex-direction:column;gap:6px;border-radius:10px;padding:4px 10px 10px;background:var(--secondary-background-color)}.sh-exh{display:flex;align-items:center;gap:6px;justify-content:space-between}.sh-exj{align-self:center;font-size:13px;font-weight:600;color:var(--secondary-text-color)}.sh-exn{font-size:13px;color:var(--secondary-text-color);overflow-wrap:anywhere}.sh-exn.ok{color:var(--success-color,#43a047)}.sh-twin:empty{display:none}.sh-twin{display:flex;flex-direction:column;gap:10px;border:1px solid var(--primary-color);border-radius:12px;padding:10px 12px}.sh-tw3d{height:230px;border-radius:12px;overflow:hidden;background:var(--secondary-background-color)}.sh-tw3d>*{display:block;height:100%}.sh-twf{display:flex;flex-direction:column;gap:10px}.sh-twrow{align-items:center;margin-bottom:8px;font-size:13px}.sh-twrow:empty{display:none}.sh-twc,.sh-twcf,.sh-twi{display:flex;flex-direction:column;gap:10px}.sh-twi{gap:6px}.sh-twi summary{display:flex;align-items:center;gap:6px}.sh-twi .nm{flex:1;min-width:0;overflow-wrap:anywhere}.sh-twi .f{padding-top:8px}.sh-twi .sh-btn.ic[disabled]{opacity:.35}.sh-twadd{align-self:flex-start}.sh-twadd[disabled]{opacity:.45;cursor:default}.sh-twty{display:flex;flex-direction:column;gap:4px;font-size:14px}.sh-twty small{font-size:13px;color:var(--secondary-text-color)}.sh-twty>span{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}.sh-twlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px}.sh-twit{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border:1px solid var(--divider-color);border-radius:12px;background:none;color:var(--primary-text-color);font:inherit;text-align:start;cursor:pointer}.sh-twit>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}.sh-twit b{font-size:14px;font-weight:600}.sh-twit small{color:var(--secondary-text-color);font-size:12px}.sh-twit>ha-icon:last-child{color:var(--secondary-text-color)}
       .sh-tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--divider-color);color:var(--secondary-text-color)}
     </style>
     <div class="sh-ed sh-root" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}">
@@ -835,7 +837,7 @@ class SweetHomeCardEditor extends HTMLElement {
   /* ================================================================ */
   _twKind(w) { return w.type === 'group' && (w.look?.icon || '') !== 'mdi:water-boiler' && !this._rooms.some(r => arr(r.furniture || []).some(f => f.twin === w.id && f.icon === 'mdi:water-boiler')) ? FURN_TYPES.group[0] : kindOfTwin(w.type).label || FURN_TYPES[w.type]?.[0] || w.type; }
   _twIcon(w) { return w.look?.icon || (w.type === 'group' ? 'mdi:water-boiler' : w.type === 'lamp' ? 'mdi:lightbulb' : FURN_TYPES[w.type]?.[1]) || 'mdi:shape-outline'; }
-  _twName(w) { const id = Object.values(w.sensors || {}).flat()[0]; return w.name || (id && this._hass.states[id] ? this._reg.name(id) : '') || t(this._twKind(w)); }
+  _twName(w) { const id = twinSensors(w)[0]; return w.name || (id && this._hass.states[id] ? this._reg.name(id) : '') || t(this._twKind(w)); }
   // where a twin is placed: [[room index, piece index]]
   _twAt(w) { return this._rooms.flatMap((r, i) => (Array.isArray(r.furniture) ? r.furniture : []).map((f, k) => [i, k, f]).filter(([, , f]) => f.twin === w.id)); }
   _placeName() { const w = this._placeTw && this._twins.find(x => x.id === this._placeTw); return w ? this._twName(w) : t(FURN_TYPES[this._place][0]); }
@@ -901,7 +903,7 @@ class SweetHomeCardEditor extends HTMLElement {
       <div class="sh-row sh-twat"><span style="flex:1">${esc(at.length ? t('Placed in: {0}', [...new Set(at.map(([i]) => this._roomName(this._rooms[i], i)))].join(', ')) : t('Not on the plan yet'))}</span><button class="del" data-twdel><ha-icon icon="mdi:delete-outline"></ha-icon>${t('Delete')}</button></div>`;
     slot.querySelector('.sh-twh').appendChild(this._form([{ name: 'name', selector: { text: {} } }], { name: w.name || '' }, v => { if (v.name) w.name = v.name; else delete w.name; this._emit(true); }, {}, true));
     const tries = slot.querySelector('.sh-tries'), draw = () => {
-      const real = Object.values(w.sensors || {}).flat().some(Boolean); if (this._try == null && !real) this._try = triesOf(w)[0][0];
+      const real = twinSensors(w).length > 0; if (this._try == null && !real) this._try = triesOf(w)[0][0];
       tries.innerHTML = [...triesOf(w).map(([k, n, i]) => [k, n, i]), ...(real ? [['', 'Now', 'mdi:access-point']] : [])].map(([k, n, i]) => `<button data-try="${k}" class="${(this._try ?? '') === k ? 'on' : ''}" aria-pressed="${(this._try ?? '') === k}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('');
       tries.querySelectorAll('[data-try]').forEach(b => b.addEventListener('click', () => { this._try = b.dataset.try || null; draw(); }));
       this._twinView(slot.querySelector('.sh-tw3d'), w, at[0]?.[2]);
@@ -915,11 +917,81 @@ class SweetHomeCardEditor extends HTMLElement {
     };
     const field = r => ({ name: r.k, selector: { entity: { ...(r.many ? { multiple: true } : {}), ...(r.d ? { filter: { domain: r.d } } : {}) } } }), fields = (into, list) => into.appendChild(this._form(list.map(field), Object.fromEntries(list.map(r => [r.k, val(r)])), set, Object.fromEntries(list.map(r => [r.k, r.label])), true));
     const box = slot.querySelector('.sh-twf'), main = roles.filter(r => !r.fold && r.k !== 'more'), rest = roles.filter(r => r.fold || r.k === 'more');
-    fields(box, main);
-    if (opts.length) box.appendChild(this._form(opts.map(([k, , kind]) => ({ name: k, selector: kind === 'bool' ? { boolean: {} } : kind === 'watts' ? num(0, 0.5, 0, 50, 'W') : { text: {} } })), Object.fromEntries(opts.map(([k, , kind]) => [k, w[k] === true && kind === 'text' ? 'on' : w[k] === false && kind === 'text' ? 'off' : w[k] ?? (kind === 'bool' ? false : kind === 'watts' ? 1.5 : '')])), set, Object.fromEntries(opts.map(([k, l]) => [k, l])), true));
+    // the one that says whether it is on: a sensor, or what several say together
+    const er = main.find(takesExpr), shown = opts.filter(([k]) => !(['on_state', 'parked_state'].includes(k) && hasExpr(w)));
+    if (!er) fields(box, main); else {
+      const i = main.indexOf(er), es = document.createElement('div'); es.className = 'sh-exs'; if (i) fields(box, main.slice(0, i)); box.appendChild(es); if (main.length > i + 1) fields(box, main.slice(i + 1));
+      this._exprPick(es, w, er, () => { const f = this._form([field(er)], { [er.k]: val(er) }, set, { [er.k]: '' }, true); f.setAttribute('aria-label', t(er.label)); es.appendChild(f); }, () => { draw(); this._twcShow?.(); });
+    }
+    if (shown.length) box.appendChild(this._form(shown.map(([k, , kind]) => ({ name: k, selector: kind === 'bool' ? { boolean: {} } : kind === 'watts' ? num(0, 0.5, 0, 50, 'W') : { text: {} } })), Object.fromEntries(shown.map(([k, , kind]) => [k, w[k] === true && kind === 'text' ? 'on' : w[k] === false && kind === 'text' ? 'off' : w[k] ?? (kind === 'bool' ? false : kind === 'watts' ? 1.5 : '')])), set, Object.fromEntries(shown.map(([k, l]) => [k, l])), true));
     const more = document.createElement('details'); more.className = 'sh-box'; more.open = !!this._twMore; more.innerHTML = `<summary>${t('More sensors')}<small>${rest.filter(r => arr(val(r)).filter(Boolean).length).length || ''}</small></summary>`; more.addEventListener('toggle', () => { this._twMore = more.open; }); fields(more, rest); box.appendChild(more);
     slot.querySelector('[data-twdel]').addEventListener('click', () => { for (const [, , f] of this._twAt(w)) { delete f.twin; if (w.look) for (const [k, v] of Object.entries(w.look)) f[k] ??= clone(v); if (w.name) f.name ??= w.name; } this._H.twins = this._twins.filter(x => x !== w); this._tw = null; this._emit(); this._render(); this.querySelector('.sh-steps')?.scrollIntoView({ block: 'start' }); }); // what was placed stays as plain furniture
-    draw(); this._twNow = () => { if (this._try == null && slot.isConnected && this._tview) this._twinView(slot.querySelector('.sh-tw3d'), w, at[0]?.[2]); if (slot.isConnected) this._twcShow?.(); }; // "Now" follows the real sensors
+    draw(); this._twNow = () => { if (this._try == null && slot.isConnected && this._tview) this._twinView(slot.querySelector('.sh-tw3d'), w, at[0]?.[2]); if (slot.isConnected) { this._twcShow?.(); this._exNow?.(); } }; // "Now" follows the real sensors
+  }
+  // a state: one sensor, or conditions on several (twins.js `exprHolds`), joined by and / or / none, with groups inside
+  _exprPick(es, w, r, one, done) {
+    const v = () => w.sensors?.[r.k], own = isExpr(v()); this._exNow = null;
+    es.innerHTML = `<div class="sh-exl">${t(r.label)}</div><div class="sh-chips" role="group" aria-label="${esc(t(r.label))}">${[['', 'mdi:access-point', 'One sensor'], ['1', 'mdi:sitemap-outline', 'Several conditions']].map(([k, i, n]) => `<button data-exm="${k}" class="${own === !!k ? 'on' : ''}" aria-pressed="${own === !!k}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>`;
+    es.querySelectorAll('[data-exm]').forEach(b => b.addEventListener('click', () => {
+      if (own === !!b.dataset.exm) return; const k = { group: 'on_state', car: 'parked_state' }[w.type], s = (w.sensors ||= {}), was = this._exWas?.id === w.id ? this._exWas : null; this._exWas = { id: w.id, v: clone({ v: v() ?? null, m: w[k] ?? null }) }; // going back gives what was there
+      if (was) { if (was.v.v == null) delete s[r.k]; else s[r.k] = was.v.v; if (k) { if (was.v.m == null) delete w[k]; else w[k] = was.v.m; } }
+      else if (own) { const L = exprIds(v()).filter(id => !r.d || r.d.includes(id.split('.')[0])), c = arr(exprGroup(v())?.list).find(x => x.entity === L[0]); if (L[0]) s[r.k] = L[0]; else delete s[r.k]; if (w.type === 'group') w.on_state = typeof c?.state === 'string' ? c.state : 'on'; }
+      else { const id = arr(v())[0], m = k && w[k]; s[r.k] = { condition: 'and', conditions: id ? [{ entity: id, state: m === false ? 'off' : m && m !== true ? String(m).split(',')[0].trim() : this._exStart(id).state ?? 'on' }] : [{ entity: '' }] }; if (k) delete w[k]; }
+      this._emit(); this._render();
+    }));
+    if (!own) return one();
+    const S = id => this._hass.states[id], get = S, box = document.createElement('div'), live = []; es.appendChild(box);
+    if (!exprGroup(v())) w.sensors[r.k] = { condition: 'and', conditions: [clone(v())] };
+    const word = h => (h === undefined ? t('Not finished') : h === null ? t('No reading') : h ? t('Met') : t('Not met')), changed = typing => { this._emit(typing); done(); this._exNow(); };
+    this._exNow = () => { if (!es.isConnected && live.length) return; for (const [el, f] of live) { const [tx, h] = f(); if (el.textContent !== tx) el.textContent = tx; el.className = `sh-exn${h ? ' ok' : h === false ? ' no' : ''}`; } };
+    const draw = () => { live.length = 0; box.replaceChildren(group(v(), null)); this._exNow(); };
+    // a group's list where it is kept, however it was written
+    const listOf = g => (Array.isArray(g.conditions) ? g.conditions : ['and', 'or', 'not'].map(k => g[k]).find(Array.isArray) || (g.conditions = [])), redo = () => { changed(false); draw(); };
+    const group = (g, drop) => {
+      const L = listOf(g), G = exprGroup(g), el = document.createElement('div'); el.className = 'sh-exg'; el.setAttribute('role', 'group');
+      el.innerHTML = `<div class="sh-exh"><div class="sh-chips">${[['and', 'All of them'], ['or', 'Any of them'], ['not', 'None of them']].map(([k, n]) => `<button data-exj="${k}" class="${G.join === k ? 'on' : ''}" aria-pressed="${G.join === k}">${t(n)}</button>`).join('')}</div>${drop ? `<button class="sh-x" data-exd aria-label="${esc(t('Remove the group'))}" title="${esc(t('Remove the group'))}"><ha-icon icon="mdi:close"></ha-icon></button>` : ''}</div>`;
+      el.querySelectorAll('[data-exj]').forEach(b => b.addEventListener('click', () => { for (const k of ['and', 'or', 'not']) delete g[k]; g.condition = b.dataset.exj; g.conditions = L; redo(); }));
+      el.querySelector('[data-exd]')?.addEventListener('click', drop);
+      L.forEach((c, i) => {
+        if (i) { const j = document.createElement('div'); j.className = 'sh-exj'; j.textContent = t(G.join === 'and' ? 'and' : 'or'); el.appendChild(j); }
+        const out = () => { L.splice(i, 1); redo(); }; if (typeof c === 'string') c = L[i] = { entity: c, state: 'on' }; el.appendChild(exprGroup(c) ? group(c, out) : leaf(c, out));
+      });
+      const add = document.createElement('div'); add.className = 'sh-row'; add.innerHTML = `<button data-exa><ha-icon icon="mdi:plus"></ha-icon>${t('Condition')}</button><button data-exga><ha-icon icon="mdi:code-parentheses"></ha-icon>${t('Group')}</button>`;
+      add.querySelector('[data-exa]').addEventListener('click', () => { L.push({ entity: '' }); redo(); }); add.querySelector('[data-exga]').addEventListener('click', () => { L.push({ condition: G.join === 'or' ? 'and' : 'or', conditions: [{ entity: '' }, { entity: '' }] }); redo(); }); el.appendChild(add);
+      if (!drop) { const n = document.createElement('div'); n.setAttribute('role', 'status'); el.appendChild(n); live.push([n, () => { const h = exprHolds(v(), get); return [t('Right now: {0}', h == null ? word(h) : t(h ? 'On' : 'Off')), h ?? undefined]; }]); }
+      return el;
+    };
+    const given = x => x != null && x !== '', opOf = c => (given(c.above) && given(c.below) ? 'between' : 'above' in c ? 'above' : 'below' in c ? 'below' : 'state_not' in c ? 'state_not' : 'state'), text = x => arr(x).map(y => (y === true ? 'on' : y === false ? 'off' : String(y))).join(', ');
+    const leaf = (c, out) => {
+      const el = document.createElement('div'); el.className = 'sh-exc'; el.innerHTML = `<div class="sh-exh"><span></span><button class="sh-x" data-exd aria-label="${esc(t('Remove the condition'))}" title="${esc(t('Remove the condition'))}"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
+      el.querySelector('[data-exd]').addEventListener('click', out); const n = el.querySelector('span'), id = c.entity || '', st = S(id);
+      const at = a => (a ? st?.attributes?.[a] : st?.state), say = (n, z = st) => { const f = !c.attribute && z && this._hass.formatEntityState?.(z, n); return f && f !== n ? f : { on: t('On'), off: t('Off') }[n] || n; };
+      live.push([n, () => { const h = exprHolds(c, get), z = S(id), now = !id ? '' : !z ? t('not found') : c.attribute ? z.attributes[c.attribute] : `${say(z.state, z)}${z.attributes.unit_of_measurement && !say(z.state, z).endsWith(z.attributes.unit_of_measurement) ? ' ' + z.attributes.unit_of_measurement : ''}`; return [id ? `${word(h)} (${t('now: {0}', now ?? '—')})` : word(h), h ?? undefined]; }]);
+      const put = (o, redraw) => { for (const k of Object.keys(c)) delete c[k]; Object.assign(c, o); if (redraw) redo(); else changed(true); };
+      el.appendChild(this._form([{ name: 'entity', selector: { entity: {} } }], { entity: id }, x => { if ((x.entity || '') !== (c.entity || '')) put({ entity: x.entity || '', ...(x.entity ? this._exStart(x.entity) : {}) }, true); }, { entity: 'Sensor' }));
+      if (!id) return el;
+      const op = opOf(c), attrs = EX_ATTRS.filter(a => st?.attributes?.[a] != null || a === c.attribute), known = op.startsWith('state') ? this._exStates(id, c.attribute) : [], cur = text(c[op]), L = known.length && !cur.includes(',') ? [...new Set([...known, ...(cur ? [cur] : [])])] : null, num = { number: { mode: 'box', step: 'any' } };
+      const opts = [['state', 'Is'], ['state_not', 'Is not'], ['above', 'Is above'], ['below', 'Is below'], ['between', 'Is between']].map(([value, label]) => ({ value, label: t(label) }));
+      el.appendChild(this._form([
+        ...(attrs.length ? [{ name: 'attribute', selector: { select: { mode: 'dropdown', options: [{ value: 'state', label: t('Its state') }, ...attrs.map(a => ({ value: a, label: t(EX_NAMES[a]) }))] } } }] : []),
+        { type: 'grid', name: '', column_min_width: '110px', schema: [{ name: 'op', selector: { select: { mode: 'dropdown', options: opts } } }, ...(op === 'between' ? [{ name: 'above', selector: num }, { name: 'below', selector: num }] : op === 'above' || op === 'below' ? [{ name: op, selector: num }] : [{ name: 'value', selector: L ? { select: { mode: 'dropdown', custom_value: true, options: L.map(x => ({ value: x, label: say(x) === x ? x : `${say(x)} (${x})` })) } } : { text: {} } }])] }],
+      { op, value: cur, ...(given(c.above) ? { above: Number(c.above) } : {}), ...(given(c.below) ? { below: Number(c.below) } : {}), attribute: c.attribute || 'state' }, x => {
+        const a = x.attribute && x.attribute !== 'state' ? x.attribute : undefined, base = { entity: id, ...(a ? { attribute: a } : {}) }, n = Number(at(a)), here = isNaN(n) || at(a) == null || at(a) === '' ? '' : Math.round(n * 10) / 10;
+        if (a !== c.attribute) return put({ ...base, ...this._exStart(id, a) }, true);
+        if (x.op !== op) return put({ ...base, ...(x.op === 'between' ? { above: given(c.above) ? c.above : here === '' ? 0 : here - 1, below: given(c.below) ? c.below : here === '' ? 1 : here + 1 } : x.op === 'above' || x.op === 'below' ? { [x.op]: c.above ?? c.below ?? (here === '' ? 0 : here) } : { [x.op]: op.startsWith('state') ? c[op] : text(at(a) ?? 'on') }) }, true);
+        if (op === 'between') put({ ...base, above: x.above ?? '', below: x.below ?? '' }); else if (op === 'above' || op === 'below') put({ ...base, [op]: x[op] ?? '' });
+        else { const z = String(x.value ?? '').split(',').map(q => q.trim()).filter(Boolean); put({ ...base, [op]: z.length > 1 ? z : z[0] ?? '' }); }
+      }, { op: 'Condition', value: 'Value', above: op === 'between' ? 'From' : 'Value', below: op === 'between' ? 'To' : 'Value', attribute: 'What to look at' }, true));
+      return el;
+    };
+    draw();
+  }
+  // a new condition on an entity: over what it reads now, or `on`, or the state it is in
+  _exStart(id, a) { const st = this._hass.states[id], v = a ? st?.attributes?.[a] : st?.state, n = Number(v); return v != null && v !== '' && !isNaN(n) ? { above: Math.round(n * 10) / 10 } : { state: a ? String(v ?? '') : this._exStates(id)[0] ?? (['unavailable', 'unknown', undefined].includes(v) ? 'on' : String(v)) }; }
+  // the states an entity can be in, when they are known
+  _exStates(id, a) {
+    const st = this._hass.states[id], A = st?.attributes || {}, d = id.split('.')[0]; if (a) return a === 'hvac_action' ? ['heating', 'cooling', 'drying', 'fan', 'idle', 'off'] : [];
+    return A.hvac_modes || (Array.isArray(A.options) ? A.options : { cover: ['open', 'closed', 'opening', 'closing'], valve: ['open', 'closed'], lock: ['unlocked', 'locked'], person: ['home', 'not_home'], device_tracker: ['home', 'not_home'], media_player: ['playing', 'paused', 'idle', 'on', 'standby', 'off'], vacuum: ['cleaning', 'returning', 'docked', 'paused', 'idle', 'error'], sun: ['above_horizon', 'below_horizon'], alarm_control_panel: ['disarmed', 'armed_home', 'armed_away', 'armed_night', 'triggered'] }[d] || (['switch', 'binary_sensor', 'input_boolean', 'light', 'fan', 'automation', 'script', 'siren', 'humidifier', 'remote', 'schedule'].includes(d) ? ['on', 'off'] : []));
   }
   // the card a tap on it opens: as it will look, then what it shows and how. `card` in its config; without it, the automatic one
   _twinCard(box, w) {
@@ -967,7 +1039,7 @@ class SweetHomeCardEditor extends HTMLElement {
       d.addEventListener('toggle', () => { if (d.open) this._twOpen = i; else if (this._twOpen === i) this._twOpen = null; fill(); }); fill(); list.appendChild(d);
     });
     const add = document.createElement('div'); add.className = 'sh-row'; add.innerHTML = [['entity', 'mdi:plus', 'Entity'], ['heading', 'mdi:format-title', 'Heading'], ['card', 'mdi:card-plus-outline', 'Home Assistant card']].map(([k, i, n]) => `<button data-iadd="${k}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('');
-    add.querySelectorAll('[data-iadd]').forEach(b => b.addEventListener('click', () => { L.push({ entity: { entity: '' }, heading: { heading: t('Heading') }, card: { card: { type: 'tile', entity: Object.values(w.sensors || {}).flat()[0] || '' } } }[b.dataset.iadd]); this._twOpen = L.length - 1; save(false, true); }));
+    add.querySelectorAll('[data-iadd]').forEach(b => b.addEventListener('click', () => { L.push({ entity: { entity: '' }, heading: { heading: t('Heading') }, card: { card: { type: 'tile', entity: twinSensors(w)[0] || '' } } }[b.dataset.iadd]); this._twOpen = L.length - 1; save(false, true); }));
     cf.appendChild(add);
   }
   // the 3D picture of a twin: the card's own 3D view with only this piece, in a state made up for it (twins.js `tryTwin`)
@@ -1233,7 +1305,7 @@ class SweetHomeCardEditor extends HTMLElement {
           if (!has(id)) out.push([i, `${nm}: ${id} was not found.`]);
         }
       }
-      for (const f of arr(r.furniture)) for (const id of furnEntities(this._full(f))) if (!has(id)) out.push([i, `${nm}: the ${String(FURN_TYPES[f.type]?.[0] || f.type).toLowerCase()} is linked to ${id}, which was not found.`]);
+      for (const f of arr(r.furniture)) for (const id of new Set([...furnEntities(this._full(f)).filter(id => !isMade(id)), ...exprsOf(this._twins.find(w => w.id === f.twin))])) if (!has(id)) out.push([i, `${nm}: the ${String(FURN_TYPES[f.type]?.[0] || f.type).toLowerCase()} is linked to ${id}, which was not found.`]);
     });
     arr(H.doors).forEach(d => { if (d.entity && !has(d.entity)) out.push([null, `Door sensor ${d.entity} was not found.`]); });
     arr(H.lock_badges).forEach(b => { const l = b.lock || b.entity; if (!l) out.push([null, 'A lock badge has no lock yet.']); else if (!has(l)) out.push([null, `Lock ${l} was not found.`]); });

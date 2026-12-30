@@ -28,7 +28,7 @@ import { streamPaths, tidy } from '../src/camlive.js';
 import { tvSource, cameraRoles, cameraOf, turnOf, reading, carLive } from '../src/sensorart.js';
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { configChanges, discardChange, valueText } from '../src/changes.js';
-import { cardOfTwin, linkTwins, twinLinks, withTwin, newTwin, triesOf, tryTwin, TWIN_TYPES } from '../src/twins.js';
+import { cardOfTwin, linkTwins, twinLinks, withTwin, newTwin, triesOf, tryTwin, TWIN_TYPES, exprHolds, withExprs, twinSensors, isMade } from '../src/twins.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { heatOf, heatOfAll, pipeRuns } from '../src/heatart.js';
 import { dashNames, setDashName, oneName } from '../src/names.js';
@@ -2422,6 +2422,22 @@ test('digital twins: linked pieces turn into twins and draw the same; a twin tel
   assert.deepEqual(cleanConfig({ house: { twins: [{ id: 'a', type: 'tv' }, { id: 'a', type: 'pc' }, 3, { type: 'tv' }] } }).house.twins, [{ id: 'a', type: 'tv' }]);
   for (const k of TWIN_TYPES) { const w = newTwin(k, []); for (const [s] of triesOf(w)) { const { twin, states } = tryTwin(w, s); assert.ok(Object.keys(states).every(id => id.includes('.sweet_home_try_')), k); assert.ok(twinLinks(twin)); } }
   const boiler = { id: 'b', type: 'group', on_state: 'off', sensors: { state: 'switch.block' } }; assert.equal(tryTwin(boiler, 'on').states['switch.sweet_home_try_state'].state, 'off'); assert.equal(tryTwin(boiler, 'off').states['switch.sweet_home_try_state'].state, 'on');
+});
+
+test('digital twins: a state worked out from several sensors', () => {
+  const S = { 'switch.block': 'off', 'sensor.t': '21.5', 'binary_sensor.w': 'on', 'sensor.gone': 'unavailable' }, get = id => (id === 'climate.c' ? { state: 'heat', attributes: { hvac_action: 'idle', current_temperature: 19 } } : S[id] === undefined ? undefined : { entity_id: id, state: S[id], attributes: {} });
+  const T = { entity: 'binary_sensor.w', state: 'on' }, F = { entity: 'binary_sensor.w', state: 'off' }, U = { entity: 'sensor.gone', state: 'on' }, H = e => exprHolds(e, get), G = (condition, ...conditions) => ({ condition, conditions });
+  for (const [e, v] of [[T, true], [F, false], [U, null], [{ entity: 'x.none', state: 'on' }, null], [{ entity: '' }, undefined], ['binary_sensor.w', true], [{ entity: 'switch.block', state: false }, true], [{ entity: 'switch.block', state_not: ['on', 'x'] }, true],
+    [{ entity: 'sensor.t', above: 21 }, true], [{ entity: 'sensor.t', above: '21', below: 21.2 }, false], [{ entity: 'sensor.t', above: '' }, undefined], [{ entity: 'binary_sensor.w', above: 1 }, null], [{ entity: 'sensor.gone', state: 'unavailable' }, true], [{ entity: 'climate.c', attribute: 'hvac_action', state: 'heating' }, false], [{ entity: 'climate.c', attribute: 'current_temperature', below: 20 }, true],
+    [G('and', T, F), false], [G('and', T, U), null], [G('and', F, U), false], [G('and', T, { entity: '' }), true], [G('or', F, U), null], [G('or', T, U), true], [G('not', F, F), true], [G('not', F, T), false], [G('not', U), null], [G('and'), undefined], [G('and', T, G('or', F, { entity: 'sensor.t', above: 20 })), true], [{ or: [F, T] }, true], [{ conditions: [T, F] }, false]]) assert.equal(H(e), v, JSON.stringify(e));
+  const boiler = { id: 'Boiler 1', type: 'group', on_state: 'off', sensors: { state: G('and', { entity: 'switch.block', state: 'off' }, { entity: 'sensor.t', below: 22 }), switch: 'switch.block' } }, id = 'binary_sensor.sweet_home_expr_boiler_1';
+  assert.deepEqual(twinSensors(boiler), ['switch.block', 'sensor.t']); assert.deepEqual(twinLinks(boiler), { entities: [id], on_state: 'on' }); assert.ok(isMade(id));
+  const states = Object.fromEntries(Object.keys(S).map(k => [k, get(k)])), was = new Map(), a = withExprs(states, [boiler], was), b = withExprs(states, [boiler], was);
+  assert.equal(a[id].state, 'on'); assert.equal(a[id], b[id]); assert.ok(!Object.keys(a).includes(id)); states['switch.block'] = { state: 'on', attributes: {} }; assert.equal(withExprs(states, [boiler], was)[id].state, 'off'); assert.equal(withExprs(states, [{ id: 'x', type: 'tv', sensors: {} }]), states);
+  const now = tryTwin(boiler, null, x => states[x]); assert.equal(now.states[now.twin.sensors.state].state, 'off'); for (const k of ['on', 'off']) { const w = tryTwin(boiler, k); assert.equal(w.states[w.twin.sensors.state].state, k); }
+  assert.equal(twinLinks({ id: 'a', type: 'ac', sensors: { state: G('and', T) } }).entities[0], 'climate.sweet_home_expr_a'); assert.equal(withExprs(states, [{ id: 'a', type: 'ac', sensors: { state: G('and', T) } }])['climate.sweet_home_expr_a'].state, 'heat');
+  assert.equal(withTwin({ type: 'car', twin: 'c' }, [{ id: 'c', type: 'car', parked_state: 'home', sensors: { state: G('and', T), plug: 'binary_sensor.p' } }]).parked, 'binary_sensor.sweet_home_expr_c');
+  assert.deepEqual(cardOfTwin(boiler, { states, entities: {} }).items.map(x => x.entity), ['switch.block', 'sensor.t']); // what a tap shows: the real ones
 });
 
 test('a digital twin\u2019s card: its sensors and their device by itself, or the items of its `card`; what is not an item is left out', () => {
