@@ -2065,23 +2065,21 @@ try {
     return (top > 100 && seen.every(x => Math.abs(x - top) <= 1) && !editor.style.minHeight) || JSON.stringify({ top, seen, mh: editor.style.minHeight });
   }); check('a redraw of the editor keeps the popup where it was scrolled (no jump)', r === true, r); }
   { const r = await p.evaluate(async () => {
-    // in Home Assistant's popup: the changes to save, old value → new, and on a touch screen a wide bar to scroll with
-    const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, E = editor, home = E.parentNode, next = E.nextSibling, mm = window.matchMedia, c0 = JSON.parse(JSON.stringify(E._config)), was = E._first;
-    out.none = !E.querySelector('.sh-rail') && E.querySelector('.sh-changes').hidden;
-    window.matchMedia = q => (/coarse/.test(q) ? { matches: true, addEventListener() {} } : mm.call(window, q));
+    // in Home Assistant's popup: the changes to save, old value → new, over the Save button wherever the editor is scrolled
+    const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, E = editor, home = E.parentNode, next = E.nextSibling, c0 = JSON.parse(JSON.stringify(E._config)), was = E._first;
+    out.none = E.querySelector('.sh-changes').hidden;
     const dlg = document.createElement('hui-dialog-edit-card'), sc = document.createElement('div'); sc.style.cssText = 'position:fixed;left:0;top:0;width:380px;height:500px;overflow:auto;background:#fff'; dlg.append(sc); document.body.append(dlg);
-    E._first = JSON.stringify(E._config); sc.append(E); await wait(700);
-    const rail = E.querySelector('.sh-rail'), R = rail.getBoundingClientRect(), th = rail.firstChild.getBoundingClientRect(), pe = (t, y) => rail.dispatchEvent(new PointerEvent(t, { clientX: R.left + 15, clientY: y, pointerId: 1, bubbles: true }));
-    out.wide = !rail.hidden && R.width >= 30 && R.height > 400; rail.setPointerCapture = () => {}; const j = E._last;
-    pe('pointerdown', th.top + 10); pe('pointermove', th.top + 110); pe('pointerup', th.top + 110); await wait(100); out.scrolls = sc.scrollTop > 100 && E._last === j && Math.abs(rail.getBoundingClientRect().top - R.top) < 3;
-    const box = () => E.querySelector('.sh-changes'); out.clean = box().hidden;
-    E._config.title = 'Another one'; E._emit(true); out.counts = !box().hidden && /1/.test(box().textContent); box().querySelector('button').click();
-    out.lists = box().querySelector('ins')?.textContent === 'Another one' && box().querySelectorAll('li').length === 1 && box().getBoundingClientRect().bottom <= 501;
+    const col = document.createElement('div'), pv = document.createElement('div'); col.style.overflowY = 'auto'; pv.style.height = '600px'; sc.append(col, pv); // as in Home Assistant: a box of its own around the editor, the preview under it
+    E._first = JSON.stringify(E._config); E._was = null; col.append(E); await wait(700);
+    const box = () => E.querySelector('.sh-changes'), low = () => box().getBoundingClientRect().bottom; out.clean = box().hidden;
+    E._config.title = 'Another one'; E._emit(true); out.counts = !box().hidden && /1/.test(box().textContent) && low() <= 500 && low() > 480; box().querySelector('button').click();
+    out.lists = box().querySelector('ins')?.textContent === 'Another one' && box().querySelectorAll('li').length === 1 && low() <= 500 && low() > 480;
+    sc.scrollTop = 200; await wait(80); out.stays = low() <= 500 && low() > 480; sc.scrollTop = 1e6; await wait(80); out.end = low() < 200; // past the editor: at its end, off the preview
     E._undo(); out.undone = box().hidden;
-    window.matchMedia = mm; dlg.dispatchEvent(new CustomEvent('dialog-closed', { bubbles: true, composed: true, detail: { dialog: 'hui-dialog-edit-card' } }));
-    home.insertBefore(E, next); dlg.remove(); E._was = null; E._first = was; E._chOpen = false; E.setConfig(c0); E._render(); await wait(300); out.back = !E.querySelector('.sh-rail');
+    dlg.dispatchEvent(new CustomEvent('dialog-closed', { bubbles: true, composed: true, detail: { dialog: 'hui-dialog-edit-card' } }));
+    home.insertBefore(E, next); dlg.remove(); E._was = null; E._first = was; E._chOpen = false; E.setConfig(c0); E._render(); await wait(300);
     return Object.values(out).every(Boolean) || JSON.stringify(out);
-  }); check('editor in the popup: the changes to save are listed, and a wide bar scrolls it on a touch screen', r === true, r); }
+  }); check('editor in the popup: the changes to save are listed over the Save button', r === true, r); }
   { const r = await p.evaluate(async () => {
     // a roof with `own_floor` is a floor of the editor, with its solar panels; the attic's plan and list leave them to it
     const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, E = editor, c0 = JSON.parse(JSON.stringify(E._config)), q = s => E.querySelector(s);

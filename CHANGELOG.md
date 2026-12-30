@@ -7,7 +7,6 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 - Editor: before saving, a bar over Home Assistant's Save button counts the changes made since the editor was opened; tapped, it lists each one, old value → new value.
-- Editor, on a touch screen: a wide bar on the right to scroll with, clear of the options.
 - Christmas decorations are off unless `christmas` is set in YAML; the editor no longer has the option.
 - Editor: a roof with `own_floor` is in the list of floors, with its solar panels: tap them to link their sensors, drag them, add more, rename the roof. The preview shows the roof meanwhile, and the attic's plan no longer mixes them with its furniture.
 - `facade`: walls and windows are cut clean, showing the brick or colour in the section, with no dark top or coping laid over them; the walls to a garden or a yard have the facade too.

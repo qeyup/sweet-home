@@ -335,8 +335,8 @@ class SweetHomeCardEditor extends HTMLElement {
     this.addEventListener('keydown', e => this._keys(e));
   }
   // the cards on the dashboard behind the editor popup stop drawing their 3D view while it is open (see the card's _syncHold)
-  connectedCallback() { window.__sweetHomeEditor = this; if (this._config && this._hass && !this.querySelector('.sh-rail') === this._railOn()) this._render(); /* made before it was put in the popup */ else { this._syncChanges(); this._railStart(); } setTimeout(() => window.dispatchEvent(new Event('sweet-home-editor'))); }
-  disconnectedCallback() { this._railRO?.disconnect(); if (this._railOnScroll) { window.removeEventListener('scroll', this._railOnScroll, { capture: true }); window.removeEventListener('resize', this._railOnScroll); this._railOnScroll = null; } if (window.__sweetHomeEditor === this) delete window.__sweetHomeEditor; window.dispatchEvent(new Event('sweet-home-editor')); }
+  connectedCallback() { window.__sweetHomeEditor = this; this._syncChanges(); this._barStart(); setTimeout(() => window.dispatchEvent(new Event('sweet-home-editor'))); }
+  disconnectedCallback() { this._barRO?.disconnect(); if (this._barScroll) { window.removeEventListener('scroll', this._barScroll, { capture: true }); window.removeEventListener('resize', this._barScroll); this._barScroll = null; } if (window.__sweetHomeEditor === this) delete window.__sweetHomeEditor; window.dispatchEvent(new Event('sweet-home-editor')); }
   // a change made in the card's 3D view (furniture dragged in arrange mode): taken like an edit here, with undo
   applyExternal(config) { this._config = cleanConfig(clone(config)); this._emit(); this._render(); }
   setConfig(config) {
@@ -546,7 +546,7 @@ class SweetHomeCardEditor extends HTMLElement {
       const frame = () => new Promise(r => requestAnimationFrame(r));
       Promise.race([Promise.all(forms), new Promise(r => setTimeout(r, 500))]).catch(() => {}).then(async () => {
         if (tok !== this._ksTok) return; put(); await frame(); if (tok !== this._ksTok) return; put(); await frame();
-        if (tok !== this._ksTok) return; this.style.minHeight = ''; if (this._ksDisp) { this.style.display = ''; this._ksDisp = false; } put(); this._railFit();
+        if (tok !== this._ksTok) return; this.style.minHeight = ''; if (this._ksDisp) { this.style.display = ''; this._ksDisp = false; } put(); this._barFit();
       });
     };
   }
@@ -557,7 +557,7 @@ class SweetHomeCardEditor extends HTMLElement {
     // the preview follows the step (it folds its 3D view on Tabs & panels: card.js _syncHold)
     // and the room: only the one being edited, like the plan (card.js _onlyNow)
     const r = this._step === 'rooms' ? this._onlyRoom() : null; this.onlyRoom = r ? this._sel : null; this.roofOn = this._step === 'rooms' && !!this._roof; this.floorOn = this._lvl;
-    this._syncChanges(); this._railStart();
+    this._syncChanges(); this._barStart();
     const sent = `${this._step}|${this.onlyRoom ?? ''}|${this.roofOn}`; if (sent !== this._stepSent) { this._stepSent = sent; window.dispatchEvent(new Event('sweet-home-editor')); }
   }
   // the popup this editor is in, or null
@@ -577,47 +577,39 @@ class SweetHomeCardEditor extends HTMLElement {
   }
   _syncChanges() {
     const box = this.querySelector('.sh-changes'); if (!box) return;
-    const L = this._changes(), open = !!this._chOpen, top = box.querySelector('ul')?.scrollTop || 0; box.hidden = !L.length; if (!L.length) { box.innerHTML = ''; return; }
+    const L = this._changes(), open = !!this._chOpen, top = box.querySelector('ul')?.scrollTop || 0; box.hidden = !L.length; if (!L.length) { box.innerHTML = ''; box.parentNode.style.height = ''; return; }
     const val = v => (v === undefined ? `<em>${t('nothing')}</em>` : esc(valueText(v)));
     box.innerHTML = `<button type="button" aria-expanded="${open}"><ha-icon icon="mdi:content-save-edit-outline"></ha-icon><span>${esc(t('Changes to save: {0}', L.length))}</span><ha-icon icon="mdi:chevron-${open ? 'down' : 'up'}"></ha-icon></button>${open ? `<ul>${L.slice(0, 150).map(c => `<li><small>${esc(c.path.filter((k, i) => !(i === 0 && k === 'house' && c.path.length > 1)).join(' › '))}</small>${c.order ? esc(t('Another order')) : `<del>${val(c.from)}</del> → <ins>${val(c.to)}</ins>`}</li>`).join('')}${L.length > 150 ? `<li>… +${L.length - 150}</li>` : ''}</ul>` : ''}`;
     box.querySelector('button').addEventListener('click', () => { this._chOpen = !open; this._syncChanges(); });
     if (open) box.querySelector('ul').scrollTop = top;
+    this._barFit();
   }
 
-  /* ---------------- a wide bar to scroll the popup with, on a touch screen: nothing under it to tap by accident ---------------- */
-  _railOn() { return !!this._dialog() && window.matchMedia?.('(any-pointer: coarse)').matches === true; }
   _scroller() {
     const se = document.scrollingElement;
     for (let n = this.assignedSlot || this.parentNode || this.getRootNode()?.host, i = 0; n && i < 80; i++) {
-      if (n.nodeType === 1 && n !== se && n.clientHeight > 150 && n.scrollHeight > n.clientHeight + 1 && /auto|scroll|overlay/.test(getComputedStyle(n).overflowY)) return n;
+      if (n.nodeType === 1 && n !== se && n.clientHeight > 150 && n.scrollHeight > n.clientHeight + 40 && /auto|scroll|overlay/.test(getComputedStyle(n).overflowY)) return n;
       n = n.assignedSlot || n.parentNode || n.host;
     }
     return se && se.scrollHeight > se.clientHeight + 1 ? se : null;
   }
-  _railStart() {
-    this._railRO?.disconnect(); const rail = this.querySelector('.sh-rail'); if (!rail) return;
-    (this._railRO ||= new ResizeObserver(() => this._railFit())).observe(this.querySelector('.sh-root'));
-    if (!this._railOnScroll) { this._railOnScroll = () => this._railFit(); window.addEventListener('scroll', this._railOnScroll, { capture: true, passive: true }); window.addEventListener('resize', this._railOnScroll); }
-    if (rail.dataset.set) return this._railFit(); rail.dataset.set = '1';
-    let grab = null; const y = e => e.clientY - rail.getBoundingClientRect().top;
-    const go = e => { const { S, H, h } = this._railAt; S.scrollTop = Math.max(0, Math.min(1, (y(e) - grab) / (H - h))) * (S.scrollHeight - S.clientHeight); };
-    rail.addEventListener('pointerdown', e => {
-      if (e.button > 0 || !this._railAt) return; e.preventDefault(); rail.setPointerCapture(e.pointerId); rail.classList.add('on');
-      const { h, top } = this._railAt, at = y(e); grab = at >= top && at <= top + h ? at - top : h / 2; go(e); // beside the thumb: it comes to the finger
-    });
-    rail.addEventListener('pointermove', e => { if (grab != null) go(e); });
-    for (const ev of ['pointerup', 'pointercancel']) rail.addEventListener(ev, () => { grab = null; rail.classList.remove('on'); });
-    this._railFit();
+  // Home Assistant's popup scrolls in one box with another around the editor, where `sticky` does not hold: the bar
+  // with the changes is fixed on the screen, at the bottom of what scrolls
+  _barStart() {
+    this._barRO?.disconnect(); if (!this._dialog() || !this.querySelector('.sh-root')) return;
+    (this._barRO ||= new ResizeObserver(() => this._barFit())).observe(this.querySelector('.sh-root'));
+    if (!this._barScroll) { this._barScroll = () => this._barFit(); window.addEventListener('scroll', this._barScroll, { capture: true, passive: true }); window.addEventListener('resize', this._barScroll); }
+    this._barFit();
   }
-  _railFit() {
-    const rail = this.querySelector('.sh-rail'), box = rail?.parentNode; if (!rail) return;
-    const S = this._scroller(), page = S === document.scrollingElement; rail.hidden = !S; if (!S) { this._railAt = null; return; }
-    const r = page ? { top: 0, bottom: innerHeight } : S.getBoundingClientRect(), up = Math.max(0, r.top) + 8, H = Math.max(80, Math.min(innerHeight, r.bottom) - up - 8), b = box.getBoundingClientRect();
-    const ch = page ? innerHeight : S.clientHeight, h = Math.max(64, Math.min(H * 0.8, H * ch / S.scrollHeight)), top = (H - h) * Math.min(1, S.scrollTop / Math.max(1, S.scrollHeight - ch));
-    rail.style.height = Math.min(H, b.height) + 'px'; const i = rail.firstChild; i.style.height = h + 'px'; i.style.top = top + 'px'; this._railAt = { S, H, h, top };
-    // where sticky does not hold (something between clips it): put there by hand
-    const off = this._railOff || 0, at = rail.getBoundingClientRect().top - (rail.style.transform ? off : 0), want = Math.max(b.top, Math.min(b.bottom - H, up)), d = Math.round(want - at);
-    this._railOff = Math.abs(d) > 2 ? d : 0; rail.style.transform = this._railOff ? `translateY(${this._railOff}px)` : '';
+  _barFit() {
+    const bar = this.querySelector('.sh-changes'), root = this.querySelector('.sh-root'); if (!root || !bar || bar.hidden || !this._dialog()) return;
+    const S = this._scroller(), page = S === document.scrollingElement, r = !S || page ? { top: 0, bottom: innerHeight } : S.getBoundingClientRect(), lo = Math.max(0, r.top), hi = Math.min(innerHeight, r.bottom), b = root.getBoundingClientRect();
+    // where on the screen: a popup with a transform counts `fixed` from its own corner, so measure and correct
+    const put = (el, x, y) => { el.style.left = x + 'px'; el.style.top = y + 'px'; const q = el.getBoundingClientRect(), dx = x - q.left, dy = y - q.top; if (Math.abs(dx) > 0.6 || Math.abs(dy) > 0.6) { el.style.left = x + dx + 'px'; el.style.top = y + dy + 'px'; } };
+    { // over the Save button while the editor goes on below, else at its end
+      const box = bar.parentNode; box.style.height = bar.querySelector('button').offsetHeight + 2 + 'px'; const q = box.getBoundingClientRect(), up = !!S && q.bottom > hi && b.top < hi - 80;
+      bar.classList.toggle('up', up); bar.style.width = up ? q.width + 'px' : ''; if (up) put(bar, q.left, hi - bar.offsetHeight - 4); else bar.style.left = bar.style.top = '';
+    }
   }
   _render0() {
     this._R = null; this._renderN = (this._renderN || 0) + 1;
@@ -629,12 +621,7 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-ed .sh-secb>ha-form:nth-child(n){margin:0}.sh-ed .sh-secb>ha-form+ha-form:nth-child(n){margin-top:4px}
       .sh-body>.sh-panel+.sh-panel{margin-top:10px}.sh-ditem>.sh-row+.sh-ent{margin-top:10px}.sh-panel>.sh-row+.sh-hint,.sh-panel>.sh-eshow+.sh-hint{margin-top:10px}
       .sh-ed .sh-row>ha-form:nth-child(n),.sh-ed .sh-ent>ha-form:nth-child(n){margin:0}.sh-ed .sh-segrow>ha-form:nth-child(n){margin:4px 0}
-      .sh-root{position:relative}.sh-root.railed{padding-inline-end:42px}
-      .sh-railbox{position:absolute;top:0;bottom:0;inset-inline-end:0;width:34px;pointer-events:none}
-      .sh-rail{position:sticky;top:8px;border-radius:17px;background:var(--secondary-background-color);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
-      .sh-rail i{position:absolute;left:3px;right:3px;top:0;border-radius:14px;background:var(--secondary-text-color);opacity:.55;display:flex;align-items:center;justify-content:center}.sh-rail.on i{background:var(--primary-color);opacity:1}
-      .sh-rail i::before{content:"";width:12px;height:14px;background:repeating-linear-gradient(var(--card-background-color,#fff) 0 2px,transparent 2px 6px)}
-      .sh-changes{position:sticky;bottom:0;z-index:4;border:1px solid var(--primary-color);border-radius:12px;background:var(--card-background-color,#fff);box-shadow:0 -2px 10px rgba(0,0,0,.14);overflow:hidden}.sh-changes[hidden]{display:none}
+      .sh-changes.up{position:fixed}.sh-changes{z-index:4;box-sizing:border-box;border:1px solid var(--primary-color);border-radius:12px;background:var(--card-background-color,#fff);box-shadow:0 -2px 10px rgba(0,0,0,.14);overflow:hidden}.sh-changes[hidden]{display:none}
       .sh-changes>button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;border:0;background:none;color:var(--primary-text-color);font:inherit;font-weight:600;text-align:start;cursor:pointer}.sh-changes>button span{flex:1}.sh-changes>button ha-icon{--mdc-icon-size:20px;color:var(--primary-color)}
       .sh-changes ul{list-style:none;margin:0;padding:0 12px 10px;max-height:40vh;overflow-y:auto;overscroll-behavior:contain}.sh-changes li{padding:8px 0;border-top:1px solid var(--divider-color);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
       .sh-changes li small{display:block;color:var(--secondary-text-color);font-size:12px}.sh-changes del{color:var(--error-color,#db4437);text-decoration:none}.sh-changes ins{color:var(--success-color,#2e7d32);text-decoration:none;font-weight:600}.sh-changes em{color:var(--secondary-text-color)}
@@ -789,11 +776,10 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-col input{width:92px}
       .sh-tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--divider-color);color:var(--secondary-text-color)}
     </style>
-    <div class="sh-ed sh-root${this._railOn() ? ' railed' : ''}" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}">
+    <div class="sh-ed sh-root" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}">
       <div class="sh-steps">${STEPS.filter(([k]) => !(this.solo && k === 'panels')).map(([k, n, i]) => `<button data-step="${k}" class="${this._step === k ? 'on' : ''}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>
       <div class="sh-body"></div>
-      <div class="sh-changes" hidden></div>
-      ${this._railOn() ? '<div class="sh-railbox"><div class="sh-rail" hidden aria-hidden="true"><i></i></div></div>' : ''}
+      <div class="sh-chbox"><div class="sh-changes" hidden></div></div>
     </div>`;
     this.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => { this._step = b.dataset.step; this._render(); }));
     const body = this.querySelector('.sh-body');
