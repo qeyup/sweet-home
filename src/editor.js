@@ -792,7 +792,7 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-col{display:flex;align-items:center;gap:8px;font-size:13px}.sh-col .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.sh-col .sw{width:22px;height:22px;flex:none;border-radius:6px;border:1px solid var(--divider-color)}
       .sh-chand{width:100%;box-sizing:border-box}.sh-col input,.sh-chand{direction:ltr}.sh-chand,.sh-col input{font:inherit;font-family:monospace;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
       .sh-col input{width:92px}
-      .sh-tag.new{background:var(--warning-color,#ffa600);color:#111}.sh-twin:empty{display:none}.sh-twin{display:flex;flex-direction:column;gap:10px;border:1px solid var(--primary-color);border-radius:12px;padding:10px 12px}.sh-tw3d{height:230px;border-radius:12px;overflow:hidden;background:var(--secondary-background-color)}.sh-tw3d>*{display:block;height:100%}.sh-twf{display:flex;flex-direction:column;gap:10px}.sh-twrow{align-items:center;margin-bottom:8px;font-size:13px}.sh-twrow:empty{display:none}.sh-twadd{align-self:flex-start}.sh-twlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px}.sh-twit{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border:1px solid var(--divider-color);border-radius:12px;background:none;color:var(--primary-text-color);font:inherit;text-align:start;cursor:pointer}.sh-twit>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}.sh-twit b{font-size:14px;font-weight:600}.sh-twit small{color:var(--secondary-text-color);font-size:12px}.sh-twit>ha-icon:last-child{color:var(--secondary-text-color)}
+      .sh-tag.new{background:var(--warning-color,#ffa600);color:#111}.sh-twin:empty{display:none}.sh-twin{display:flex;flex-direction:column;gap:10px;border:1px solid var(--primary-color);border-radius:12px;padding:10px 12px}.sh-tw3d{height:230px;border-radius:12px;overflow:hidden;background:var(--secondary-background-color)}.sh-tw3d>*{display:block;height:100%}.sh-twf{display:flex;flex-direction:column;gap:10px}.sh-twrow{align-items:center;margin-bottom:8px;font-size:13px}.sh-twrow:empty{display:none}.sh-twadd{align-self:flex-start}.sh-twadd[disabled]{opacity:.45;cursor:default}.sh-twty{display:flex;flex-direction:column;gap:4px;font-size:14px}.sh-twty small{font-size:13px;color:var(--secondary-text-color)}.sh-twty>span{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}.sh-twlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px}.sh-twit{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border:1px solid var(--divider-color);border-radius:12px;background:none;color:var(--primary-text-color);font:inherit;text-align:start;cursor:pointer}.sh-twit>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}.sh-twit b{font-size:14px;font-weight:600}.sh-twit small{color:var(--secondary-text-color);font-size:12px}.sh-twit>ha-icon:last-child{color:var(--secondary-text-color)}
       .sh-tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--divider-color);color:var(--secondary-text-color)}
     </style>
     <div class="sh-ed sh-root" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}">
@@ -855,37 +855,21 @@ class SweetHomeCardEditor extends HTMLElement {
     }
     body.querySelector('[data-undo]').addEventListener('click', () => this._undo()); body.querySelector('[data-redo]').addEventListener('click', () => this._undo(true)); this._syncUndo();
   }
-  // its name and its type, the first thing in its form
-  _twKindKey(w) { return w.type === 'group' && this._twKind(w) === TWIN_KINDS.boiler.label ? 'boiler' : w.type; }
-  _twinHead(v, onChange) {
-    const own = v.type && !TWIN_TYPES.includes(v.type) ? [v.type] : [], name = k => TWIN_KINDS[k]?.label || FURN_TYPES[k]?.[0] || k, options = [...own, ...TWIN_TYPES].map(k => ({ value: k, label: k === 'group' ? FURN_TYPES.group[0] : name(k) })).sort((a, b) => t(a.label).localeCompare(t(b.label)));
-    return this._form([{ name: 'name', selector: { text: {} } }, { name: 'type', selector: { select: { mode: 'dropdown', options } } }], { name: v.name || '', ...(v.type ? { type: v.type } : {}) }, onChange, {}, true);
-  }
-  // a new one: nothing is added until its type is chosen
+  // a new one: its name and its type, which stays as it is once it is made
   _twinFresh(slot) {
-    const n = this._twNew; slot.appendChild(this._twinHead(n, v => {
-      n.name = v.name || ''; if (!v.type) return;
-      const w = newTwin(v.type, this._twins); if (n.name) { w.id = freeId(n.name, this._twins); w.name = n.name; }
-      (this._H.twins ||= []).push(w); this._tw = w.id; this._twNew = null; this._emit(); this._render();
-    }));
-    slot.insertAdjacentHTML('beforeend', `<div class="sh-hint">${t('Choose its type to see its sensors and its 3D view.')}</div>`);
-  }
-  // another type: the sensors that fit it stay (the others come back with the old type), and where it is placed it becomes the new piece
-  _twType(w, kind) {
-    const had = ((this._twHad ||= {})[w.id] = { ...(this._twHad[w.id] || {}), ...(w.sensors || {}) }), n = newTwin(kind, []), at = this._twAt(w);
-    for (const k of Object.keys(w)) if (!['id', 'name'].includes(k)) delete w[k];
-    Object.assign(w, n, { id: w.id }); const free = id => id && !Object.values(w.sensors).flat().includes(id);
-    for (const r of rolesOfTwin(w.type)) { const v = arr(had[r.k]).filter(id => free(id) && (!r.d || r.d.includes(String(id).split('.')[0]))); if (v.length) w.sensors[r.k] = r.many ? v : v[0]; }
-    for (const [i, k, f] of at) {
-      const mid = j => (f.from && f.to ? r2((f.from[j] + f.to[j]) / 2) : f['xz'[j]]), B = roomBox(this._rooms[i]) || [0, 0, 0, 0], x = mid(0) ?? r2((B[0] + B[2]) / 2), z = mid(1) ?? r2((B[1] + B[3]) / 2);
-      const o = this._newPiece(w.type, x, z, w.id); if (f.facing && o.facing) o.facing = f.facing; if (f.name) o.name = f.name; this._rooms[i].furniture[k] = o;
-    }
-    this._tryOf = null; this._emit(); this._render();
+    const n = this._twNew, options = TWIN_TYPES.map(k => ({ value: k, label: TWIN_KINDS[k].label || FURN_TYPES[k]?.[0] || k })).sort((x, y) => t(x.label).localeCompare(t(y.label)));
+    slot.innerHTML = `<div class="sh-twh"></div><div class="sh-hint">${t('Its type cannot be changed later.')}</div><button class="sh-btn sh-twadd" data-twmake><ha-icon icon="mdi:check"></ha-icon>${t('Create')}</button>`;
+    const make = slot.querySelector('[data-twmake]'); make.disabled = !n.type;
+    slot.querySelector('.sh-twh').appendChild(this._form([{ name: 'name', selector: { text: {} } }, { name: 'type', selector: { select: { mode: 'dropdown', options } } }], { name: n.name || '', ...(n.type ? { type: n.type } : {}) }, v => { n.name = v.name || ''; n.type = v.type || ''; make.disabled = !n.type; }, {}, true));
+    make.addEventListener('click', () => {
+      const w = newTwin(n.type, this._twins); if (n.name) { w.id = freeId(n.name, this._twins); w.name = n.name; }
+      (this._H.twins ||= []).push(w); this._tw = w.id; this._twNew = null; this._emit(); this._render(); this.querySelector('.sh-steps')?.scrollIntoView({ block: 'start' });
+    });
   }
   _twinForm(slot, w) {
     const at = this._twAt(w), roles = rolesOfTwin(w.type), opts = kindOfTwin(w.type).opts || [];
     if (this._tryOf !== w.id) { this._tryOf = w.id; this._try = triesOf(w)[1]?.[0] ?? null; } // it opens switched on
-    slot.innerHTML = `<div class="sh-twh"></div>
+    slot.innerHTML = `<div class="sh-twh"></div><div class="sh-twty"><small>${t('Type')}</small><span><ha-icon icon="${esc(this._twIcon(w))}"></ha-icon>${esc(t(this._twKind(w)))}</span></div>
       <div class="sh-esec"><small>${t('Sensors and actuators')}</small></div>
       <div class="sh-twf"></div>
       <div class="sh-esec"><small>${t('3D view')}</small></div>
@@ -893,7 +877,7 @@ class SweetHomeCardEditor extends HTMLElement {
       <div class="sh-chips sh-tries" role="group" aria-label="${esc(t('Try its states'))}"></div>
       <div class="sh-hint">${t('Only this picture changes: the real device is not touched.')}</div>
       <div class="sh-row sh-twat"><span style="flex:1">${esc(at.length ? t('Placed in: {0}', [...new Set(at.map(([i]) => this._roomName(this._rooms[i], i)))].join(', ')) : t('Not on the plan yet'))}</span><button data-twplace><ha-icon icon="mdi:map-marker-plus-outline"></ha-icon>${t(at.length ? 'See it on the plan' : 'Place it')}</button><button class="del" data-twdel><ha-icon icon="mdi:delete-outline"></ha-icon>${t('Delete')}</button></div>`;
-    const key = this._twKindKey(w); slot.querySelector('.sh-twh').appendChild(this._twinHead({ name: w.name, type: key }, v => { if (v.name) w.name = v.name; else delete w.name; if (v.type && v.type !== key) this._twType(w, v.type); else this._emit(true); }));
+    slot.querySelector('.sh-twh').appendChild(this._form([{ name: 'name', selector: { text: {} } }], { name: w.name || '' }, v => { if (v.name) w.name = v.name; else delete w.name; this._emit(true); }, {}, true));
     const tries = slot.querySelector('.sh-tries'), draw = () => {
       const real = Object.values(w.sensors || {}).flat().some(Boolean); if (this._try == null && !real) this._try = triesOf(w)[0][0];
       tries.innerHTML = [...triesOf(w).map(([k, n, i]) => [k, n, i]), ...(real ? [['', 'Now', 'mdi:access-point']] : [])].map(([k, n, i]) => `<button data-try="${k}" class="${(this._try ?? '') === k ? 'on' : ''}" aria-pressed="${(this._try ?? '') === k}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('');
@@ -931,7 +915,7 @@ class SweetHomeCardEditor extends HTMLElement {
       this._tviewStop(); if (!customElements.get('sweet-home-twin-view')) return;
       v = this._tview = document.createElement('sweet-home-twin-view'); this._tviewId = w.id;
       const [r, y, angle] = { car: [9.5, 0.5, 0.75], solar: [5.4, 0.3], floorheat: [5.6, 0.1], camera: [6.4, 0.5, 0.7], sprinkler: [8, 0.2], thermometer: [2.3, 0.95, 0.3], router: [2.4, f.style === 'wall' ? 0.85 : 0.15], inverter: [3, 0.8], meter: [3, 0.8], irrigation: [3.2, 0.7], ac: [3.6, 1], group: [3.8, 1.2, 0.75], fridge: [5, 0.8], shed: [6, 1], fan: [5, 1.3], lamp: [5, f.style === 'ceiling' ? 0.8 : 0.7], kettle: [2.8, 0.7], coffee: [3, 0.9], airfryer: [3, 0.9], cooktop: [3, 0.85], charger: [2.8, 0.7], vacuum: [3, 0.1], marker: [3.4, 0.7] }[w.type] || [4.6, 0.6];
-      v.look = { angle: angle ?? 0.45, down: f.type === 'solar' || f.type === 'floorheat' ? 0.8 : 1.12, radius: r, height: y, z: (f.z ?? f.from?.[1] ?? 0) - house.rooms[0].rects[0][3] / 2 };
+      v.look = { angle: angle ?? 0.3, down: f.type === 'solar' || f.type === 'floorheat' ? 0.8 : 1.12, radius: r, height: y, z: (f.z ?? f.from?.[1] ?? 0) - house.rooms[0].rects[0][3] / 2 };
       v.setConfig({ type: 'custom:sweet-home-twin-view', house, height: 230, language: this._config.language, fill_screen: false, floor_menu: false, view_modes: false, hint: false, legend: false, device_cards: false }); v.style.setProperty('--solo-h', '230px'); this._tviewKey = key;
     } else if (this._tviewKey !== key) { this._tviewKey = key; v.setConfig({ ...v._config, house }); }
     v.hass = hass; if (v.parentNode !== slot) slot.replaceChildren(v);
@@ -3112,14 +3096,11 @@ class SweetHomeCardEditor extends HTMLElement {
     return r.furniture;
   }
   _addPiece(i, type, x, z, twin) {
-    const list = this._ownFurniture(i); list.push(this._newPiece(type, x, z, twin));
+    const list = this._ownFurniture(i); const tw = twin && this._twins.find(w => w.id === twin);
+    const o = { ...(tw ? { twin } : {}), ...clone(NEW_PIECE[type] || {}), ...clone(tw?.look || {}) }, span = o._span; delete o._span;
+    list.push(span ? { type, from: [r2(x - span[0]), r2(z - span[1])], to: [r2(x + span[0]), r2(z + span[1])], ...o } : { type, x, z, ...o });
     this._sel = i; this._fsel = list.length - 1; this._toWall(list[list.length - 1]);
     if (type === 'blinds' || type === 'curtain') this._toWindow(list[list.length - 1], x, z);
-  }
-  _newPiece(type, x, z, twin) {
-    const tw = twin && this._twins.find(w => w.id === twin);
-    const o = { ...(tw ? { twin } : {}), ...clone(NEW_PIECE[type] || {}), ...clone(tw?.look || {}) }, span = o._span; delete o._span;
-    return span ? { type, from: [r2(x - span[0]), r2(z - span[1])], to: [r2(x + span[0]), r2(z + span[1])], ...o } : { type, x, z, ...o };
   }
   // blinds or curtains placed near a window (up to 0.6 m from it) take its place and size: blinds fit the window,
   // curtains run 15 cm past each end of it, so they cover it whole when closed

@@ -104,7 +104,7 @@ export class SweetHomeCard extends HTMLElement {
   }
   // the card editor is open in Home Assistant's popup and this card is not the popup's preview (it is the one on the
   // dashboard behind it): its 3D view stops drawing until the popup closes, so the editor and the preview stay smooth
-  _inDialog(el) { for (let n = el, i = 0; n && i < 80; i++) { if (/-dialog$|^dialog$|^hui-card-preview$/i.test(n.tagName || '')) return true; n = n.host || n.parentNode; } return false; }
+  _inDialog(el) { for (let n = el, i = 0; n && i < 80; i++) { if (/-dialog$|^dialog$|-dialog-|^hui-card-preview$/i.test(n.tagName || '')) return true; n = n.host || n.parentNode; } return false; }
   _syncHold() {
     const inDialog = el => this._inDialog(el), ed = window.__sweetHomeEditor, held = !!(ed?.isConnected && this.isConnected && inDialog(ed) && !inDialog(this));
     // the editor's preview while Tabs & panels is open: the 3D view folds away, so the cards under it (the Home tab's side
@@ -112,7 +112,9 @@ export class SweetHomeCard extends HTMLElement {
     const fold = !!(!this._solo && ed?.isConnected && ed._step === 'panels' && this.isConnected && inDialog(ed) && inDialog(this));
     const was = this.hasAttribute('fold3d'); this.toggleAttribute('fold3d', fold);
     if (was && !fold && ed?.isConnected && ed._step === 'rooms' && this._built && this._tab !== 'home') this._setTab('home'); // back to the rooms: the 3D house
-    this._three?.hold?.(held || fold);
+    // …and while Digital twins is open the preview goes away whole: a twin has its own picture there
+    const away = !!(ed?.isConnected && ed._step === 'twins' && this.isConnected && inDialog(ed) && inDialog(this)); this.toggleAttribute('away3d', away);
+    this._three?.hold?.(held || fold || away);
     this._takeFocus(); this._followRoof();
     // another room picked in the editor (or the whole floor again): the house is drawn again with it
     if (this._built && this._onlyNow() !== (this._only ?? null)) { this._softNext = false; clearTimeout(this._rbT); this._rbT = setTimeout(() => { this._rbT = null; this._softNext = null; if (this.isConnected) this._rebuild(false); }, 200); }

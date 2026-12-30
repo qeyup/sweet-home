@@ -205,21 +205,26 @@ export function tryTwin(t, key, get = () => null) {
   }
   const { stream, ...rest } = t; return { twin: { ...rest, id: 'try', sensors }, states };
 }
-// the little house a twin is tried in: its floor, the wall behind it and the piece, facing the viewer. `look`: a piece placed
+// a piece made of parts whose lit part (a boiler's screen) looks sideways or back: its parts turned, so it looks at the viewer
+function partsToFront(parts) {
+  const lit = parts.find(q => isObj(q) && q.emissive), x = Number(lit?.x) || 0, z = Number(lit?.z) || 0; if (!lit || (z > 0 && z >= Math.abs(x)) || (!x && !z)) return parts;
+  const turn = q => { const o = { ...q, x: -(Number(q.z) || 0), z: Number(q.x) || 0 }; for (const [a, b] of [['w', 'd'], ['d', 'w']]) if (q[b] !== undefined) o[a] = q[b]; else delete o[a]; return o; };
+  let L = parts; for (let n = Math.abs(x) > Math.abs(z) ? (x > 0 ? 1 : 3) : 2; n; n--) L = L.map(q => (isObj(q) ? turn(q) : q)); return L;
+}
+// the little house a twin is tried in: a floor with the piece on it, facing the viewer, and no walls. `look`: a piece placed
 // with this twin (its size, colors, type), or a new one's settings. `fronted`: turned sideways, its width and depth swap
 export function tryHouse(t, look = {}, fronted = false) {
   const type = t.type, num = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v)), out = ['car', 'solar', 'sprinkler', 'tree', 'pool'].includes(type);
   const [W, D] = { car: [6.4, 6], solar: [3.6, 3], floorheat: [3, 2.6], camera: [3, 3.4], sprinkler: [5, 5], vacuum: [2.2, 2] }[type] || [2.6, 2.2];
   const f = { ...look, type, twin: 'try' }, span = f._span ? 2 * f._span[0] : f.from && f.to ? Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]) : null, turned = ['e', 'w'].includes(f.facing);
   for (const k of ['from', 'to', '_span', 'x', 'z', 'x0', 'x1', 'z0', 'z1', 'level', 'room', 'wallbox', 'bay', 'panels', 'pipes', 'name', 'badge']) delete f[k];
-  if (fronted && turned) [f.w, f.d] = [f.d, f.w]; for (const k of ['w', 'd']) if (f[k] === undefined) delete f[k]; if (f.facing !== undefined) f.facing = 's';
-  const house = { rooms: [{ id: 'try', name: ' ', rects: [[0, 0, W, D]], label: false, outdoor: out, floor: out ? (type === 'car' ? 'asphalt' : 'grass') : 'wood', walls: false, stairs: false, furniture: [f] }], walls: out ? [] : [[0, 0, W, 0]], twins: [t] };
-  if (type === 'blinds' || type === 'curtain') { const s = Math.min(2.2, span || 1.4), a = type === 'curtain' ? 0.15 : 0; f.from = [W / 2 - s / 2, 0.1]; f.to = [W / 2 + s / 2, 0.1]; house.windows = [[W / 2 - s / 2 + a, 0, W / 2 + s / 2 - a, 0]]; } else {
-    const back = !out && type !== 'group' && f.style !== 'cassette' && !['lamp', 'fan', 'marker', 'floorheat', 'vacuum', 'charger', 'kettle'].includes(type); // against the wall
-    f.x = W / 2; f.z = back ? num(f.d, 0.1) / 2 + 0.07 : D / 2; if (type === 'tv') f.z = 0.1; if (type === 'group') f.z = 0.45;
+  if (fronted && turned) [f.w, f.d] = [f.d, f.w]; for (const k of ['w', 'd']) if (f[k] === undefined) delete f[k]; if (f.facing !== undefined) f.facing = 's'; if (type === 'group' && Array.isArray(f.parts)) f.parts = partsToFront(f.parts);
+  const house = { rooms: [{ id: 'try', name: ' ', rects: [[0, 0, W, D]], label: false, outdoor: out, floor: out ? (type === 'car' ? 'asphalt' : 'grass') : 'wood', walls: false, stairs: false, furniture: [f] }], walls: [], twins: [t] };
+  if (type === 'blinds' || type === 'curtain') { const s = Math.min(2.2, span || 1.4); f.from = [W / 2 - s / 2, D / 2]; f.to = [W / 2 + s / 2, D / 2]; } else {
+    f.x = W / 2; f.z = D / 2;
   }
   if (type === 'car' && (t.sensors?.plug || t.sensors?.charging)) f.wallbox = [W / 2 + 1.7, D / 2 + 1.6, 1, 'w'];
   if (type === 'charger' || type === 'kettle') house.rooms[0].furniture.push({ type: 'table', x: W / 2, z: D / 2, w: 0.8, d: 0.6 });
-  if (['cooktop', 'coffee', 'airfryer'].includes(type) && f.y == null) house.rooms[0].furniture.push({ type: 'block', x: W / 2, z: 0.36, w: 1.3, d: 0.6, h: 0.9 }); // on a counter
+  if (['cooktop', 'coffee', 'airfryer'].includes(type) && f.y == null) house.rooms[0].furniture.push({ type: 'block', x: W / 2, z: D / 2, w: 1.3, d: 0.6, h: 0.9 }); // on a counter
   return house;
 }

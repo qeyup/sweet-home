@@ -3297,12 +3297,11 @@ try {
     const setT = (n, v) => { const i = editor.querySelector(`.sh-twin ha-form [name=${n}]`); i.value = v; i.dispatchEvent(new Event('change')); }, N0 = editor._config.house.twins.length;
     editor.querySelector('[data-step=twins]').click(); out.list = !editor.querySelector('.sh-twin') && editor.querySelectorAll('[data-tw]').length === N0; // the step opens on the list
     editor.querySelector('[data-tw]').click(); out.opens = !!editor.querySelector('.sh-twin') && !editor.querySelector('.sh-twlist'); editor.querySelector('[data-twback]').click(); out.back = !!editor.querySelector('.sh-twlist');
-    editor.querySelector('[data-twadd]').click(); setT('name', 'Night light'); out.waits = editor._config.house.twins.length === N0; setT('type', 'tv'); setT('type', 'lamp'); const w = editor._config.house.twins.at(-1);
-    out.made = editor._config.house.twins.length === N0 + 1 && w.id === 'night_light' && w.name === 'Night light' && w.type === 'lamp';
+    editor.querySelector('[data-twadd]').click(); setT('name', 'Night light'); out.waits = editor._config.house.twins.length === N0; setT('type', 'tv'); setT('type', 'lamp'); out.waits &&= editor._config.house.twins.length === N0; editor.querySelector('[data-twmake]').click(); const w = editor._config.house.twins.at(-1);
+    out.made = editor._config.house.twins.length === N0 + 1 && w.id === 'night_light' && w.name === 'Night light' && w.type === 'lamp' && !editor.querySelector('.sh-twin [name=type]') && !!editor.querySelector('.sh-twty');
     out.fields = ['state', 'switch', 'name', 'more'].every(n => editor.querySelector(`.sh-twin ha-form input[name=${n}]`)); out.stopped = V()?._config.house.rooms[0].furniture[0].type === 'lamp';
     w.sensors = { state: 'binary_sensor.gate', switch: 'light.kitchen' }; editor._emit(); editor._render(); editor.querySelector('[data-twplace]').click(); out.placing = editor._step === 'rooms' && editor._place === 'lamp' && !editor._tview;
     const n = editor._config.house.rooms[0].furniture.length; editor._addPiece(0, editor._place, 1, 1, editor._placeTw); editor._place = null; editor._emit(); editor._render();
-    editor._twType(w, 'fan'); const g = editor._config.house.rooms[0].furniture[n]; out.retyped = g.type === 'fan' && g.twin === w.id && g.radius === 0.6 && !w.sensors.state; editor._twType(w, 'lamp'); out.kept = w.sensors.state === 'binary_sensor.gate' && w.sensors.switch === 'light.kitchen'; editor._step = 'rooms'; editor._render();
     const f = editor._config.house.rooms[0].furniture[n]; out.placed = f.twin === w.id && !f.entity && editor.querySelector('.sh-twrow').textContent.includes(':');
     // a config with links of the older way: twins when it opens, nothing sent until something changes, one line in the changes
     const E = document.createElement('sweet-home-card-editor'), D = document.createElement('hui-dialog-edit-card'); let sent = null; E.solo = true; E.addEventListener('config-changed', e => { sent = e.detail.config; });
@@ -4721,6 +4720,8 @@ try {
         out.focusTab = pv._tab === 'media' && !window.__sweetHomeFocus;
         fake._step = 'rooms'; window.dispatchEvent(new Event('sweet-home-editor')); await wait(100);
         out.unfold = !pv.hasAttribute('fold3d') && pv._tab === 'home' && getComputedStyle(pv.shadowRoot.getElementById('viewport')).display !== 'none';
+        fake._step = 'twins'; window.dispatchEvent(new Event('sweet-home-editor')); await wait(50); out.away = getComputedStyle(pv).display === 'none' && getComputedStyle(card).display !== 'none'; // Digital twins: no preview
+        fake._step = 'rooms'; window.dispatchEvent(new Event('sweet-home-editor')); await wait(100); out.backAgain = getComputedStyle(pv).display !== 'none' && pv.shadowRoot.getElementById('viewport').clientWidth > 0;
         delete window.__sweetHomeEditor; dlg.remove(); window.__sweetHomeEditor = real; window.dispatchEvent(new Event('sweet-home-editor')); await wait(100); }
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('your own cards: any card in the Home tab\'s side column or on another tab, with hass, placed by card_order; panels.glance / panels.cards: false hide them; the editor\'s preview folds its 3D view on Tabs & panels and opens the tab being changed', r === true, r); }
