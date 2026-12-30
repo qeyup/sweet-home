@@ -1183,6 +1183,8 @@ export function buildModel(cfg = {}, hass) {
   // floor is no air conditioner: its room gets no automatic AC unit
   for (const f of furniture) if (['radiator', 'floorheat', 'thermometer'].includes(f.type)) {
     const r = rooms.find(x => x.id === f.room); if (!r) continue;
+    // a thermometer on the wall whose sensor has no data reads what its room does: the area's own thermometer (`temp2`)
+    if (f.type === 'thermometer' && r.temp2) { const own = furnEntities(f); if (own.includes(r.temp) && !own.includes(r.temp2) && own.every(id => ['unavailable', 'unknown', undefined].includes(R.states[id]?.state))) { delete f.entity; f.entities = [r.temp2, ...own]; } }
     if (!furnEntities(f).length && r.climate && !furniture.some(x => x.type === 'ac' && x.room === r.id)) f.entities = [r.climate];
     if (r.climate && furnEntities(f).includes(r.climate)) delete r.ac;
   }

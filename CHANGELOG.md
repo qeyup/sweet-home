@@ -6,8 +6,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
-- `facade`: walls and windows are cut clean, the outer walls showing their brick or colour in the section, with no dark top or coping laid over them; the walls to a garden or a yard have the facade too.
-- Rooms: when the room's own `temperature` sensor has no data, an indoor room shows its area's other thermometer.
+- `facade`: walls and windows are cut clean, showing the brick or colour in the section, with no dark top or coping laid over them; the walls to a garden or a yard have the facade too.
+- Rooms: when the room's own `temperature` sensor has no data, an indoor room shows its area's other thermometer, and so does the thermometer on its wall.
 - Rooms: `temperature` (and `humidity`) can be a weather entity, for a garden or a street: the room shows what it measures now.
 - 3D view: a TV that is on has a glow around it and its badge lit; it is also on when another player of the same device is, or a linked power sensor reads more than 5 W.
 - Editor: a floor's texture and its colour are picked apart, any texture in any colour (`floor_color`), with a picture of each texture. The same for a path (`surface_color`) and what fills a raised bed (`fill_color`).

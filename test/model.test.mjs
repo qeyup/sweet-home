@@ -225,6 +225,13 @@ test('an L made of two rectangles has no wall inside; a floor with no windows of
   const m = buildModel({ house: { windows: [[0, 0, 1, 0, 1]], rooms: [{ name: 'A', rects: [[0, 0, 4, 4]] }, { name: 'B', level: 1, rects: [[0, 0, 4, 4]] }] } }, hass);
   assert.equal(m.walls.filter(w => w[5] === 0 && w[0] === w[2]).length, 2, 'both side walls on the ground floor');
 });
+test('a wall thermometer whose sensor has no data reads the area\'s own one, like its room', () => {
+  const ents = (own, extra = {}) => { const h = { ...hass, states: { ...hass.states, 'sensor.real_temp': st('21.5', { device_class: 'temperature' }), ...extra }, entities: { ...hass.entities, 'sensor.real_temp': { area_id: 'zz' } }, areas: { ...hass.areas, zz: { area_id: 'zz', name: 'Zz' } } };
+    return buildModel({ house: { rooms: [{ name: 'Zz', area: 'zz', temperature: own, rects: [[0, 0, 4, 4]], furniture: [{ type: 'thermometer', x: 1, z: 1, entity: own }] }] } }, h).furniture[0].entities; };
+  assert.deepEqual(ents('sensor.gone'), ['sensor.real_temp', 'sensor.gone'], 'not there');
+  assert.deepEqual(ents('sensor.off', { 'sensor.off': st('unavailable') }), ['sensor.real_temp', 'sensor.off'], 'no data');
+  assert.deepEqual(ents('sensor.ok', { 'sensor.ok': st('19') }), ['sensor.ok'], 'its own data wins');
+});
 test('windows: a 6th item sets the bottom of the glass (sill); without it the window keeps the usual sill', () => {
   const m = buildModel({ house: { windows: [[1, 0, 3, 0, 0, 0.3], [1, 4, 3, 4], [0, 1, 0, 3, 0, 0]], rooms: [{ name: 'A', rects: [[0, 0, 4, 4]] }] } }, hass);
   const win = z => m.walls.find(w => w[4] === 'win' && w[1] === z && w[3] === z), side = m.walls.find(w => w[4] === 'win' && w[0] === 0 && w[2] === 0);

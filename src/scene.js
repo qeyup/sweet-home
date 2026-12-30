@@ -700,7 +700,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const wallMat = new T.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.85 });
     const capMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
     const facade = this.facade = MODEL.facade && facadeMaterial(T, MODEL.facade, toColor);
-    // with a facade the walls are cut clean: the section shows what they are made of (brick on the outer ones), level with their sides, no top laid over them
+    // with a facade the walls are cut clean: the section shows what they are made of (brick), level with their sides (and the skin of the outer ones), no top laid over them
     const brickCap = facade ? facade.clone() : null, CUT = facade ? 0.004 : 0.04;
     const glassMat = new T.MeshPhysicalMaterial({ color: 0x9ad7ff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.15 });
     const frameMat = new T.MeshStandardMaterial({ color: 0x5b6472, roughness: 0.5, metalness: 0.4 });
@@ -802,11 +802,11 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         if (low) add(winMat, x1, z1, x2, z2, sill, 0.04, t + 0.02, true, 0);
         add(glassMat, x1, z1, x2, z2, low, top - low, 0.04, false);
         if (top < WALL_H - 0.02) { add(winMat, x1, z1, x2, z2, top - 0.04, 0.04, t + 0.02, true, 0); add(wallMat, x1, z1, x2, z2, top, WALL_H - top, t); skin(top, WALL_H - top); }
-        if (!facade || top < WALL_H - 0.02) add(face ? brickCap : capMat, x1, z1, x2, z2, WALL_H, CUT, t); // else the glass itself is cut
+        if (!facade || top < WALL_H - 0.02) add(brickCap || capMat, x1, z1, x2, z2, WALL_H, CUT, face ? t + 0.032 : t); // else the glass itself is cut
       } else {
         const h = o?.h ? Math.min(WALL_H, o.h) : eave ?? WALL_H;
         add(wallMat, x1, z1, x2, z2, -dn, h + dn, t, true, over); if (!o) skin(0, h);
-        add(face ? brickCap : capMat, x1, z1, x2, z2, h, CUT, facade ? t : t + 0.005, false, over);
+        add(brickCap || capMat, x1, z1, x2, z2, h, CUT, face ? t + 0.032 : facade ? t : t + 0.005, false, over);
       }
       if (cur?.length) { // its own materials, so it can fade alone; `out`: the side away from the rooms
         const inN = inside(mx + nx, mz + nz, lvl ?? 0), out = [inN ? -nx / 0.3 : nx / 0.3, inN ? -nz / 0.3 : nz / 0.3];
