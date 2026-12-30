@@ -3616,34 +3616,24 @@ try {
   }); check('editor, Look: Theme Home Assistant: the colors, shadow, font and card-mod card rules of the Home Assistant theme in use (a spooky one, then a light one), no Appearance row', r === true, r); }
   { const r = await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
-    const row = () => editor.querySelector('[data-seg=christmas]'), out = {}, pick = v => row().querySelector(`[data-v="${v}"]`).click();
+    const c0 = card._config, out = {}, set = v => { const c = { ...c0 }; delete c.christmas; if (v !== undefined) c.christmas = v; card.setConfig(c); };
     const dec = new Date().getMonth() === 11 || (new Date().getMonth() === 0 && new Date().getDate() <= 6);
-    out.options = !!row() && [...row().querySelectorAll('[data-v]')].map(b => b.dataset.v).join() === 'season,on,off' && row().querySelector('.on').dataset.v === 'season';
-    out.seasonFirst = editor._config.christmas === undefined && card.hasAttribute('xmas') === dec;
-    pick('on'); await new Promise(r => setTimeout(r, 700));
+    out.noOption = !editor.querySelector('[data-seg=christmas]') && !!editor.querySelector('[data-seg]');
+    set(); await new Promise(r => setTimeout(r, 700)); out.offFirst = !card.hasAttribute('xmas');
+    set(true); await new Promise(r => setTimeout(r, 700));
     const X = card._three?.xm;
-    out.on = editor._config.christmas === true && card.hasAttribute('xmas') && card._three.xmas === true;
+    out.on = card.hasAttribute('xmas') && card._three.xmas === true;
     out.house = !!X && X.bulbs.length >= 2 && X.bulbs[0].list.length > 10 && !!X.star && !X.snow && !X.groups.some(g => g.isPoints), out.snowLayer = getComputedStyle(card.shadowRoot.querySelector('.xsnow')).display === 'block';
     out.garland = getComputedStyle(card.shadowRoot.querySelector('.card'), '::before').content !== 'none';
     out.pictures = card.shadowRoot.getElementById('xcss').textContent.includes('data:image/svg+xml') && getComputedStyle(card.shadowRoot.querySelector('.top'), '::after').backgroundImage.startsWith('url(');
-    pick('season'); await new Promise(r => setTimeout(r, 700));
-    out.season = editor._config.christmas === undefined && card.hasAttribute('xmas') === dec;
-    pick('off'); await new Promise(r => setTimeout(r, 700));
-    out.off = editor._config.christmas === false && !card.hasAttribute('xmas') && card._three.xmas === false && X.groups.every(g => !g.visible)
+    set('season'); await new Promise(r => setTimeout(r, 700));
+    out.season = card.hasAttribute('xmas') === dec;
+    set('off'); await new Promise(r => setTimeout(r, 700));
+    out.off = !card.hasAttribute('xmas') && card._three.xmas === false && X.groups.every(g => !g.visible)
       && getComputedStyle(card.shadowRoot.querySelector('.xsnow')).display === 'none';
-    editor._step = 'rooms'; editor._render();
+    card.setConfig(c0); await new Promise(r => setTimeout(r, 700)); editor._step = 'rooms'; editor._render();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
-  }); check('editor, Look: Christmas decorations in the season (default, not saved) / always / off (saved as false): lights, snow, holly, a garland and a frame on the cards, lights, a tree and snow on the house', r === true, r); }
-  check('Christmas decorations: a tip on how to turn them off, the first time only (admins)', await p.evaluate(async () => {
-    const h = card._hass, el = () => card.shadowRoot.getElementById('toast'), out = {};
-    localStorage.removeItem('sweet-home-xmas-tip'); card.toggleAttribute('xmas', true);
-    card._hass = { ...h, user: { ...(h.user || {}), is_admin: false } }; card._xmasTip(); out.notKid = !el().classList.contains('show') && localStorage.getItem('sweet-home-xmas-tip') === null;
-    card._hass = { ...h, user: { ...(h.user || {}), is_admin: true } }; card._xmasTip();
-    out.first = el().classList.contains('show') && /Look & access → General → Christmas decorations → Off/.test(el().textContent) && localStorage.getItem('sweet-home-xmas-tip') === '1';
-    el().className = 'toast'; card._xmasTip(); out.once = !el().classList.contains('show');
-    card._hass = h; card._applyLook();
-    return Object.values(out).every(Boolean) || JSON.stringify(out);
-  }) === true);
+  }); check('Christmas decorations: off unless set (no option in the editor), in the season / always / off: lights, snow, holly, a garland and a frame on the cards, lights, a tree and snow on the house', r === true, r); }
   check('PC speed: Home Assistant changes in a burst are drawn together (the first at once), room labels without a blur, the 3D view draws at most ~2.4 million pixels', await p.evaluate(async () => {
     const h = card._hass, ids = Object.keys(h.states), u0 = card._update; let n = 0; card._update = function () { n++; return u0.call(this); };
     await new Promise(r => setTimeout(r, 400));

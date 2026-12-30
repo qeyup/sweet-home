@@ -1564,14 +1564,12 @@ test('car: since the last charge, from the charging history or the battery alone
 });
 
 console.log('christmas');
-test('christmas: on, off, or only in the season (1 December to 6 January, the default)', () => {
+test('christmas: on, off, or only in the season (1 December to 6 January); off when not set', () => {
   assert.equal(xmasMode(true), 'on'); assert.equal(xmasMode('on'), 'on'); assert.equal(xmasMode('season'), 'season');
-  for (const v of [false, 'off']) assert.equal(xmasMode(v), '');
-  for (const v of [undefined, null, '', 1, {}]) assert.equal(xmasMode(v), 'season');
+  for (const v of [false, 'off', undefined, null, '', 1, {}]) assert.equal(xmasMode(v), '');
   const at = (m, d) => new Date(2026, m, d, 12);
   assert.ok(xmasOn({ christmas: true }, at(6, 1)), 'always on, in July too');
-  assert.ok(xmasOn({}, at(11, 25)) && xmasOn(null, at(0, 6)), 'on in the season when not set');
-  assert.ok(!xmasOn({}, at(6, 1)) && !xmasOn(null, at(0, 7)), 'not set: off out of the season');
+  assert.ok(!xmasOn({}, at(11, 25)) && !xmasOn(null, at(0, 6)), 'not set: off in the season too');
   assert.ok(!xmasOn({ christmas: false }, at(11, 25)) && !xmasOn({ christmas: 'off' }, at(11, 25)), 'turned off: off in the season too');
   assert.ok(xmasOn({ christmas: 'season' }, at(11, 1)) && xmasOn({ christmas: 'season' }, at(11, 31)) && xmasOn({ christmas: 'season' }, at(0, 6)));
   assert.ok(!xmasOn({ christmas: 'season' }, at(10, 30)) && !xmasOn({ christmas: 'season' }, at(0, 7)));

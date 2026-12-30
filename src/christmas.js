@@ -3,9 +3,8 @@
 // scene.js (the house) and by the `xmas` attribute in styles.js (the cards).
 import { roomWords, inPoly } from './model.js';
 
-// `christmas`: true / 'on' (always), 'season' (1 December to 6 January), anything else off
-// on (`true`), off (`false` / 'off') or, by default (not set), only in the season
-export const xmasMode = v => (v === true || v === 'on' ? 'on' : v === false || v === 'off' ? '' : 'season');
+// `christmas`: true / 'on' (always), 'season' (1 December to 6 January), anything else, or not set: off
+export const xmasMode = v => (v === true || v === 'on' ? 'on' : v === 'season' ? 'season' : '');
 export const inSeason = (d = new Date()) => (d.getMonth() === 11) || (d.getMonth() === 0 && d.getDate() <= 6);
 export const xmasOn = (cfg, d = new Date()) => { const m = xmasMode(cfg?.christmas); return m === 'on' || (m === 'season' && inSeason(d)); };
 

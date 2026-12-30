@@ -25,7 +25,7 @@ theme: carbon
 appearance: auto     # dark (default), light, or auto
 ```
 
-Christmas decorations go on top of any theme from 1 December to 6 January: see [`christmas`](README.md#look).
+Christmas decorations can go on top of any theme: see [`christmas`](README.md#look).
 
 ## Your Home Assistant theme
 

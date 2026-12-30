@@ -280,7 +280,7 @@ the theme you already use. Each comes dark or light, or follows Home Assistant.
 </tr>
 <tr>
 <td width="50%" align="center"><img src="docs/screenshots/theme-carbon.webp" alt="The Home tab in the Carbon theme"><br><b>Carbon</b><br><sub>Matte graphite, calm and quiet on a wall panel.</sub></td>
-<td width="50%" align="center"><img src="docs/screenshots/theme-christmas.webp" alt="The Home tab with Christmas decorations"><br><b>Christmas</b><br><sub>Garlands, snow and fairy lights on any style, from 1 December to 6 January.</sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/theme-christmas.webp" alt="The Home tab with Christmas decorations"><br><b>Christmas</b><br><sub>Garlands, snow and fairy lights on any style, set with `christmas`.</sub></td>
 </tr>
 </table>
 
