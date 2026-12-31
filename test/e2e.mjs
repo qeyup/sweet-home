@@ -2520,6 +2520,18 @@ try {
     const gone = !editor._config.my_view && !editor._config.default_view;
     return (off && on && gone) || JSON.stringify({ off, on, gone, c: editor._config.my_view });
   }) === true);
+  check('Look: the view the card opens with: locked until Adjust; Cancel goes back; Save keeps view, floor and angle for every device; Back to automatic forgets it', await p.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), cfg0 = JSON.parse(JSON.stringify(editor._config)), b = k => card.shadowRoot.querySelector(`#vset [data-do=${k}]`), out = {};
+    editor.setConfig({ ...cfg0, default_view: { phone: 'top' } }); editor._step = 'look'; card._inDialog = () => true; card._syncHold(); await wait(50); // as in Home Assistant's popup
+    out.locked = getComputedStyle(card.shadowRoot.querySelector('#viewport')).pointerEvents === 'none' && !!b('adjust') && !b('save');
+    b('adjust').click(); await wait(50); out.open = getComputedStyle(card.shadowRoot.querySelector('#viewport')).pointerEvents !== 'none' && !!b('save');
+    const g = card._three.goal, t0 = g.theta; Object.assign(g, { theta: 1.3, phi: 0.7 }); b('no').click(); await wait(50); out.cancel = Math.abs(g.theta - t0) < 0.01 && !editor._config.my_view;
+    b('adjust').click(); card._three.view('reset'); Object.assign(g, { theta: 1.3, phi: 0.7 }); b('save').click(); await wait(50);
+    const m = editor._config.my_view; out.saved = !!m && ['phone', 'tablet', 'pc'].every(d => m[d]?.view === '3d' && Math.abs(m[d].angle?.theta - 1.3) < 0.01) && !editor._config.default_view;
+    editor.takeView(null); out.auto = !editor._config.my_view;
+    delete card._inDialog; card._syncHold(); out.off = card.shadowRoot.querySelector('#vset').hidden && !card.hasAttribute('viewset');
+    editor.setConfig(cfg0); editor._render(); await wait(50); return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }) === true);
   check('Look: "Open doors flash red" is on by default; off writes door_flash: false, on removes it', await p.evaluate(() => {
     const i = () => editor.querySelector('ha-form input[name=door_flash]'); if (!i()) return 'no field'; const def = i().checked;
     i().checked = false; i().dispatchEvent(new Event('change')); const off = editor._config.door_flash;

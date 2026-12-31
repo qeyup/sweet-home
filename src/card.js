@@ -118,6 +118,7 @@ export class SweetHomeCard extends HTMLElement {
     const away = !!(ed?.isConnected && ed._step === 'twins' && this.isConnected && inDialog(ed) && inDialog(this)); this.toggleAttribute('away3d', away);
     this.toggleAttribute('noname', !!(ed?.isConnected && this.isConnected && this._config?.show_title !== true && inDialog(ed) && inDialog(this))); // the editor's preview: no title over it
     this._three?.hold?.(held || fold || away);
+    this._vsSync(!!(ed?.isConnected && ed._step === 'look' && ed.takeView && this.isConnected && inDialog(ed) && inDialog(this)));
     this._takeFocus(); this._followRoof();
     // another room picked in the editor (or the whole floor again): the house is drawn again with it
     if (this._built && this._onlyNow() !== (this._only ?? null)) { this._softNext = false; clearTimeout(this._rbT); this._rbT = setTimeout(() => { this._rbT = null; this._softNext = null; if (this.isConnected) this._rebuild(false); }, 200); }
@@ -473,6 +474,7 @@ export class SweetHomeCard extends HTMLElement {
             ${!this._solo && this._config?.room_backdrop !== false ? '<div class="rback" id="rback" data-act="roomclose"></div>' : ''}
             ${this._solo ? '' : '<aside class="drawer" id="drawer"></aside>'}
           </div>
+          <div class="vset" id="vset" hidden></div>
         </section>
         <aside class="col">
           <div class="card" id="glance"></div>
@@ -619,8 +621,9 @@ export class SweetHomeCard extends HTMLElement {
       this._three = K.scene;
       // a new start view / floor picked in Look: shown right away
       const defs = JSON.stringify([this._config?.default_view, this._config?.default_floor]);
-      { const fit = this._startSig(); if (this._three._fitWas != null && this._three._fitWas !== fit) this._startReframe(); this._three._fitWas = fit; } // Fill the window turned on / off, or My view saved / forgotten: shown the new way at once: framed the new way at once
-      if (this._defsJSON != null && defs !== this._defsJSON) { this._three.view(this._defView()); const L = MODEL.levels || [{ level: 0 }]; this._setLevel(this._focus ? ROOM[this._focus].level : this._defFloor(L)); if (ROOM[this._reselect]?.level !== this._level) this._reselect = null; }
+      let again = false;
+      { const fit = this._startSig(); if (this._three._fitWas != null && this._three._fitWas !== fit) { this._startReframe(); again = true; } this._three._fitWas = fit; } // Fill the window turned on / off, or My view saved / forgotten: shown the new way at once: framed the new way at once
+      if (!again && this._defsJSON != null && defs !== this._defsJSON) { this._three.view(this._defView()); const L = MODEL.levels || [{ level: 0 }]; this._setLevel(this._focus ? ROOM[this._focus].level : this._defFloor(L)); if (ROOM[this._reselect]?.level !== this._level) this._reselect = null; }
       if (this._three._focusWas !== this._focus) { // Sweet Home 3D: another room picked (or none): frame it, on its floor
         this._three._focusWas = this._focus;
         if (this._three.level !== this._level) this._three.setLevel(this._level);
@@ -1196,6 +1199,7 @@ export class SweetHomeCard extends HTMLElement {
         break;
       }
       case 'startview': this._openStartView(); break; // edit mode: 📷 → the Start view sheet (panels/startview.js)
+      case 'vset': this._vsAct(t.dataset.do); break; // the view the card opens with, set in the editor's preview
       case 'sv': this._svAct(t); break; // …its choices
       case 'spin': { const on = this._three?.toggleSpin(); t.classList.toggle('on', !!on); break; }
       case 'room':
@@ -1689,7 +1693,7 @@ export class SweetHomeCard extends HTMLElement {
     let scene;
     try { scene = new HouseScene(THREE, this); scene.arrange = !!this._arrange; await scene.ready; if (n !== this._initN) { scene.pause(); scene.renderer?.dispose(); scene.ro?.disconnect(); scene.io?.disconnect(); return; } }
     catch (e) { console.warn('sweet-home: 3D view', e); setLiteGL(); /* the GPU may have crashed: light graphics next time */ this.$('loading').innerHTML = `<span>${tr("The 3D view needs WebGL, which this browser could not start. The other tabs work as usual.")} ${tr('Close and reopen the app (or reload the page) to try again.')}</span>`; return; }
-    this._three = scene; scene._key = this._houseKey(); scene._only = this._only ?? null; // the house it shows
+    this._three = scene; scene._fitWas = this._startSig(); scene._key = this._houseKey(); scene._only = this._only ?? null; // the house it shows
     scene.setXmas(xmasOn(this._config)); // Christmas decorations
     scene.setAccent(this._ha?.accent); // the Home Assistant theme's accent (`theme: home-assistant`)
     scene._focusWas = this._focus;

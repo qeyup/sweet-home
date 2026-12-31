@@ -98,4 +98,27 @@ export class StartViewPanels {
     const who = scope === 'device' ? tr(ONE[d]) : tr('all {0}', tr(KIND[d]));
     this._toast(m ? tr('Saved: {0} will open like this', who) : tr('Back to automatic ({0})', who));
   }
+  // The editor's preview while Look & access is open: a bar under its 3D view sets the view and floor the card opens with, on
+  // every device. The 3D view is locked on it until Adjust; Save hands what it shows to the editor (takeView), Cancel goes back.
+  _vsSync(on) {
+    if (!on) { if (this._vsAdj && this._three) this._startReframe(); this._vsAdj = false; }
+    this.toggleAttribute('viewset', on); this.toggleAttribute('viewadj', on && !!this._vsAdj);
+    const el = this.$?.('vset'); if (!el) return;
+    el.hidden = !on; if (!on) { el.innerHTML = ''; return; }
+    const mine = this._myView(), adj = !!this._vsAdj, b = (what, icon, label, cls = '') => `<button class="${cls}" data-act="vset" data-do="${what}">${ic(icon)}<span>${esc(label)}</span></button>`;
+    const html = `<div class="vsh"><b>${esc(tr('View the card opens with'))}</b><span>${esc(adj ? tr('Turn, move and zoom the 3D view and pick the floor. Then tap Save view.') : this._viewWords(mine))}</span></div>`
+      + `<div class="vsb">${adj ? b('no', 'mdi:close', tr('Cancel')) + b('save', 'mdi:check', tr('Save view'), 'on') : (mine ? b('auto', 'mdi:backup-restore', tr('Back to automatic')) : '') + b('adjust', 'mdi:tune-variant', tr('Adjust'), 'on')}</div>`;
+    if (el._html !== html || !el.firstChild) { el._html = html; el.innerHTML = html; }
+  }
+  _vsAct(what) {
+    const ed = window.__sweetHomeEditor;
+    if (what === 'adjust') { this._vsAdj = true; this._startReframe(); }
+    else if (what === 'no') { this._vsAdj = false; this._startReframe(); }
+    else {
+      const m = what === 'save' ? this._viewNow() : null; if (what === 'save' && !m) return;
+      this._vsAdj = false; ed?.takeView?.(m); this.haptic('success');
+    }
+    this._vsSync(true);
+    this.$('vset')?.querySelector('button.on')?.focus({ preventScroll: true });
+  }
 }

@@ -164,6 +164,10 @@ tap beside it, swipe it down or press Escape to close it. In a Sections view it 
 Its editor has the Rooms and Look steps of the full card. `default_view` and `default_floor` work the same way, so one
 card per floor is possible.
 
+**View it opens with.** In Look & access, the bar under the preview's 3D view: *Adjust* unlocks it, turn, move and zoom it and
+pick the floor, then *Save*. The card opens like that on every device (`my_view: { phone, tablet, pc }`, each with `view`,
+`floor` and `angle`). *Back to automatic* forgets it.
+
 **Room zoom.** With `room` (Look & access → *Zoom on one room*), the card opens framed on that room, on its floor, with no floor
 buttons. That works in 3D and in the floor plan. Tapping another room still opens it; closing its pop-up, or tapping
 the 3D / floor plan buttons, comes back to your room. One card per room, such as a *Kitchen* card on the kitchen tablet, is

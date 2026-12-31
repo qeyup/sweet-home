@@ -382,6 +382,14 @@ class SweetHomeCardEditor extends HTMLElement {
     if (!on) { this._ghost = null; this._applyPlan(); }
   }
   _applyPlan() { if (!this._held) return; this._held = false; this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: clone(this._config) }, bubbles: true, composed: true })); this._syncChanges(); }
+  // the view the card opens with, set in the preview's 3D view (Look & access → Adjust, Save): the same on every device, so
+  // this browser's own (📷 → Only this…) gives way to it. null: automatic
+  takeView(m) {
+    const C = this._config; for (const k of ['my_view', 'default_view', 'default_floor', 'default_angle']) delete C[k];
+    if (m) C.my_view = { phone: clone(m), tablet: clone(m), pc: clone(m) };
+    if (ownView()) { forgetOwn(); saveUserView(this._hass, null); }
+    this._emit(); this._render();
+  }
   _emit(typing, hold) {
     const H = this._config.house;
     if (H && Array.isArray(H.rooms) && !H.rooms.length) delete H.rooms;

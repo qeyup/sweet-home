@@ -775,6 +775,15 @@ main{scroll-margin-top:84px}
 .svsave ha-icon{color:#042f2a}.svsave:disabled{opacity:.45;cursor:default}
 .svback{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:8px;padding:11px;border-radius:14px;border:1px solid var(--line);color:var(--mu);font-size:13px;cursor:pointer}
 .svback:disabled{opacity:.4;cursor:default}
+.vset{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 4px 4px}.vset[hidden]{display:none}
+.vsh{flex:1 1 200px;display:flex;flex-direction:column;gap:2px}.vsh b{font-size:14px}.vsh span{font-size:12.5px;color:var(--mu)}
+.vsb{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 auto;justify-content:flex-end}
+.vsb button{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);font-size:13.5px;font-weight:600;cursor:pointer}
+.vsb button.on{background:var(--teal);border-color:var(--teal);color:#042f2a}.vsb ha-icon{--mdc-icon-size:18px;color:inherit}
+:host([viewset]:not([viewadj])) :is(.viewport,.pickrow,.stage-top .tools,.navb){pointer-events:none}
+:host([viewset]:not([viewadj])) :is(.pickrow,.stage-top .tools,.navb,.zoomb){opacity:.45}
+:host([viewset]:not([viewadj])) .viewport canvas{touch-action:auto!important}
+:host([viewadj]) .viewport{outline:2px solid var(--teal);outline-offset:2px}
 .svnow{margin-top:10px;font-size:12px;color:var(--mu);text-align:center}
 .svnote{display:flex;align-items:center;gap:6px;margin:8px 2px 0;font-size:11.5px;line-height:1.35;color:var(--mu)}.svnote ha-icon{--mdc-icon-size:15px;flex:none;color:var(--teal)}
 .lrow,.mrow{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);margin-bottom:6px;font-size:12.5px;text-align:start;cursor:pointer}
