@@ -769,6 +769,19 @@ try {
   if (part('card2')) {
   console.log('card, part 2');
   p = await open('?config=demo');
+  { const r = await p.evaluate(async () => {
+      const T = card._three, wait = ms => new Promise(r => setTimeout(r, ms)), P = T?.fpieces?.find(q => (q.f.level ?? 0) === T.level && q.bb && !q.bb.isEmpty()); if (!P) return 'no piece';
+      const solid = card._solid; card._solid = true; T.focusPiece(P.f.idx, { l: -0.8, r: 0.8, t: 0.8, b: -0.8 });
+      const g = T.goal, V = g.target.constructor, s = Math.sin(g.phi), c = P.bb.getCenter(new V()), eye = new V(g.target.x + g.radius * s * Math.sin(g.theta), g.target.y + g.radius * Math.cos(g.phi), g.target.z + g.radius * s * Math.cos(g.theta));
+      let wall = null; T.scene.traverse(m => { if (!wall && m.isMesh && m.userData.wall != null && !Array.isArray(m.material)) wall = m; }); if (!wall) return 'no wall';
+      const m = wall.clone(); m.userData = {}; m.material = wall.material.clone(); m.material.opacity = 1; m.material.transparent = false; m.geometry = wall.geometry.clone(); m.geometry.computeBoundingBox(); const z = m.geometry.boundingBox.getSize(new V());
+      m.scale.set(3 / z.x, 3 / z.y, 0.05 / z.z); m.geometry.boundingBox.getCenter(z); m.geometry.translate(-z.x, -z.y, -z.z); m.position.copy(eye).lerp(c, 0.4); m.lookAt(eye); T.scene.add(m); m.updateMatrixWorld(true); T._dirty = true; T._wake?.(); for (let i = 0; i < 40 && !T.veil; i++) await wait(100); T.veil.key = ''; T.veil.t = 0; T._wake?.();
+      const own = m.material, unit = () => [...T.veil.units].find(([u]) => u.meshes.includes(m))?.[1]; let seen = 1; const R = T.renderer, draw = R.render; R.render = function (...q) { seen = m.material.opacity; return draw.apply(this, q); }; // what it is drawn with
+      for (let i = 0; i < 40 && !(unit()?.f > 0.95 && seen < 0.2); i++) await wait(100);
+      const on = unit()?.f > 0.95 && seen < 0.2 && m.material === own && own.opacity === 1; R.render = draw; T.unfocus();
+      for (let i = 0; i < 40 && T.veil.units.size; i++) await wait(100);
+      const off = !T.veil.units.size; T.scene.remove(m); T.veil.of = null; card._solid = solid; return (on && off) || JSON.stringify({ on, off, seen });
+    }); check('3D view: what stands in front of the device the camera is on turns clear, with the see-through button off too, and its own look is kept; back once the camera leaves', r === true, String(r)); }
   // ---- Jellyfin + JellyHA: Now Watching, clients and library from JellyHA; playing on the TV through the official integration
   // a shared setup: JellyHA's players and sensor, the official integration's phone app, a Shield (Android TV over ADB)
   const jfSetup = `(() => {

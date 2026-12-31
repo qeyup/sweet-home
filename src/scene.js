@@ -9,6 +9,7 @@ import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN
 import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildFloorHeat, buildRadiator, tendHeat, heatOfAll } from './heatart.js';
 import { facadeMaterial, metreUV } from './facade.js';
+import { Veil } from './veil.js';
 import { pieceHides, wallHides, wallMeets, wallOutline, wallSolid } from './walljoin.js';
 import { buildDoor } from './doorart.js';
 import { drawSurface, hexColor } from './surfaces.js';
@@ -709,13 +710,14 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const winMat = this.winMat = MODEL.frames != null ? new T.MeshStandardMaterial({ color: toColor(MODEL.frames, 0xffffff), roughness: 0.55 }) : frameMat; // the windows' frames
     // a wall piece in any direction (slanted and bent walls too: a bent one is many short pieces that overlap a little)
     // `side`: a skin on one side of a wall, `thick` deep. Where walls meet (`join`, walljoin.js) their ends are cut to fit
+    let segNo = 0; // the wall being drawn: what is made for it goes together (veil.js)
     const add = (mat, x1, z1, x2, z2, y0, h, thick, cast = true, over = thick, side = 0) => {
       const at = side ? (join?.t ?? 0) / 2 + 0.005 : 0, across = side < 0 ? [-at - thick / 2, -at + thick / 2] : [at - thick / 2, at + thick / 2];
       const len = Math.hypot(x2 - x1, z2 - z1), g = join && (over || side) ? wallSolid(T, wallOutline([x1, z1, x2, z2], join.t, join.meets, { from: across[0], to: across[1], free: over / 2 }), h) : new T.BoxGeometry(len + over, h, thick), u0 = ((x1 + x2) * (x2 - x1) + (z1 + z2) * (z2 - z1)) / 2 / (len || 1);
       const brick = mat === facade || mat === brickCap; if (facade && brick) metreUV(g, h, u0, y0);
       const m = new T.Mesh(g, mat); if (facade && brick) m.userData.uv = [u0, y0];
       const [cx, cz] = this.w((x1 + x2) / 2, (z1 + z2) / 2);
-      m.position.set(cx, y0 + h / 2, cz); m.rotation.y = -Math.atan2(z2 - z1, x2 - x1); m.castShadow = cast; m.receiveShadow = true; this._at().add(m); cur?.push(m); yard?.push(m);
+      m.position.set(cx, y0 + h / 2, cz); m.rotation.y = -Math.atan2(z2 - z1, x2 - x1); m.castShadow = cast; m.receiveShadow = true; m.userData.wall = segNo; this._at().add(m); cur?.push(m); yard?.push(m);
       if (cut) { m.userData.y0 = y0; m.userData.h = h; m.userData.cap = [capMat, brickCap, kerbMat].includes(mat); cut.push(m); }
       return m;
     };
@@ -739,7 +741,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       wallMeets(S).forEach((meets, i) => joins.set(L[i], { t: S[i].t, meets }));
     }
     for (const wallSeg of WALLS) {
-      const [x1, z1, x2, z2, type, lvl, opt] = wallSeg; join = joins.get(wallSeg) || null;
+      segNo++; const [x1, z1, x2, z2, type, lvl, opt] = wallSeg; join = joins.get(wallSeg) || null;
       const eave = (MODEL.roofs || []).find(R => R.level === (lvl ?? 0) && roofEdge(R, x1, z1, x2, z2))?.eave; // under a sloped roof the walls end at its eaves
       const o = type === 'win' ? null : opt, win = type === 'win' ? opt : null; // a window's options are its size, not a separate wall's
       this._cl = lvl ?? 0;
@@ -2490,7 +2492,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     this.cam.position.set(o.target.x + o.radius * sp * Math.sin(o.theta), o.target.y + o.radius * Math.cos(o.phi), o.target.z + o.radius * sp * Math.cos(o.theta));
     this.cam.lookAt(o.target);
     if (this.below && this._belowOn() !== this.deepOn) { this.deepOn = this._belowOn(); this._lowerGround(); this.renderer.shadowMap.needsUpdate = true; }
-    mv += this._fadeWalls(k) + this._fadeRoofs(k);
+    mv += this._fadeWalls(k) + this._fadeRoofs(k) + (this.veil ||= new Veil(T, this)).step(k);
 
     const day = this.day ?? 0.6;
     this.hemi.intensity = 1.05 + 0.5 * day;
@@ -2732,7 +2734,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const zbOn = this.mode === 'zigbee';
     for (const L of this.zbLines || []) L.line.visible = zbOn && L.lvl === this.level; // Zigbee mode: the arcs
     this._rlUpdate();
-    this.renderer.render(this.scene, this.cam);
+    this.veil?.on(); try { this.renderer.render(this.scene, this.cam); } finally { this.veil?.off(); }
     // labels
     const W = this.vp.clientWidth, H = this.vp.clientHeight; const v = new T.Vector3();
     const plain = !!this.card?._noLabels?.(); this.lblLayer.classList.toggle('plain', plain); // no labels over the rooms: only the degrees, written on them, in the temperature layer
