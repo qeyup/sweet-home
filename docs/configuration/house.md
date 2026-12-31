@@ -21,6 +21,7 @@ The [card editor](../editor.md) draws all of this for you. Everything on this pa
 | `wall_height` | In metres (default 1.35, a cut-away dollhouse height) |
 | `facade` | The outside of the outer walls: `brick` (salmon red), a colour (`'#e8d8c0'`), or `{material: brick, color: '#ffb896'}`. Left out: like the inside |
 | `frames` | The colour of the window frames, skylights too (e.g. `white`) |
+| `facing` | The compass direction the bottom of the plan faces, in degrees (north 0, east 90, south 180, west 270; default 180, a plan with north up): where the sun comes from (`environment`) |
 | `storey_height` | From one floor to the next, in metres (default 2.7): how high the floors under the shown one are drawn with `floors_below: true` |
 | `walls` | Your own wall segments `[x1, z1, x2, z2, type]`, where type is `w` (wall), `win` (window) or `rail` (glass railing). By default, walls are drawn around the rooms. |
 | `extra_walls` | Walls that stand on their own, on top of the room walls: `from: [x, z]`, `to: [x, z]`, `type` (`wall`, `half`, `glass`, `fence` or `trellis`; a fence is 1.2 m high unless `height` says otherwise; a trellis is a square lattice between posts with a top rail, 1.8 m high, in `color`), `height` (m), `bow` (bends the wall into an arc: how many metres its middle moves to one side, negative for the other side), `level`. A plain `[x1, z1, x2, z2]` works too. Doors and openings cut them. |

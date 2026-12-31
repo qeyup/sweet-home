@@ -1,3 +1,4 @@
+import { moodOf, dirOf, WEATHER } from '../src/skyart.js';
 import { ownRooms } from '../src/ownrooms.js';
 import { leftOf } from '../src/ironart.js';
 import { pcOn, netState, wetOf, powerOf, powerText, inverterOf, onRoof, panelsOnRoof, gridOf } from '../src/netart.js';
@@ -2505,4 +2506,15 @@ test('editor: the changes to save, old value and new, things in a list told apar
   const L = configChanges(a, b), key = c => JSON.stringify([c.path, c.from, c.order ? 0 : c.to]); assert.ok(L.length >= 7);
   L.forEach(c => { const rest = configChanges(a, discardChange(b, c)); assert.equal(rest.length, L.length - 1, key(c)); });
   for (const last of [0, -1]) { let o = b, n = 0; while (configChanges(a, o).length && n++ < 30) o = discardChange(o, configChanges(a, o).at(last)); assert.deepEqual(o, a); }
+});
+test('the sky round the house: where the sun is on the plan, and the light by hour and weather', () => {
+  const at = (...a) => dirOf(...a).map(v => Math.round(v * 100) / 100 + 0);
+  assert.deepEqual(at(180, 0), [0, 0, 1]); assert.deepEqual(at(90, 0), [1, 0, 0]); assert.deepEqual(at(270, 0), [-1, 0, 0]); // north up: south is the bottom of the plan, east its right
+  assert.deepEqual(at(140, 0, 140), [0, 0, 1]); assert.deepEqual(at(50, 0, 140), [1, 0, 0]); assert.equal(at(140, 90, 140)[1], 1);
+  const noon = moodOf(50, 'sunny'), dusk = moodOf(1, 'sunny'), night = moodOf(-25, 'clear-night'), sum = c => c[0] + c[1] + c[2];
+  assert.ok(noon.sun > 2.5 && dusk.sun < 1 && night.sun < 1 && noon.hemi > night.hemi); assert.ok(night.stars === 1 && noon.stars === 0 && moodOf(-25, 'cloudy').stars === 0);
+  assert.ok(dusk.sunC[2] < noon.sunC[2] && night.sunC[2] > night.sunC[0]); assert.ok(sum(noon.top) > sum(night.top));
+  assert.ok(moodOf(50, 'cloudy').sun < 1 && moodOf(50, 'cloudy').shadow < 0.4);
+  assert.ok(moodOf(20, 'snowy').snow && moodOf(20, 'pouring').rain > moodOf(20, 'rainy').rain && moodOf(20, 'fog').fog && moodOf(20, 'lightning').storm);
+  for (const w of [...Object.keys(WEATHER), 'unavailable', undefined]) for (const el of [-90, -18, -5, 0, 3, 45, 90]) assert.ok(Object.values(moodOf(el, w)).flat().every(Number.isFinite), `${w} ${el}`);
 });

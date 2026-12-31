@@ -673,6 +673,12 @@ main{scroll-margin-top:84px}
 .tools{display:flex;gap:6px}
 .viewport{--day:.6;position:relative;flex:none;width:100%;height:clamp(440px,calc(100vh - 280px),900px);border-radius:18px;overflow:hidden;
   background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,#1e3a8a calc(var(--day)*100%),#0b1020) 0%,#070b16 70%);border:1px solid var(--line)}
+.sky{position:absolute;inset:0;overflow:hidden;pointer-events:none}.sky[hidden]{display:none}
+.sky>*{position:absolute;pointer-events:none}.sky .st{inset:0;background-size:512px}
+.sky .cl{inset:0 0 auto;height:min(60%,320px);background-size:1024px 100%;-webkit-mask:linear-gradient(#000 40%,transparent);mask:linear-gradient(#000 40%,transparent)}
+.sky .orb{width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:radial-gradient(closest-side,#fffbe8 55%,#ffe9b0);box-shadow:0 0 60px 26px rgba(255,226,160,.55)}
+.sky .orb.moon{width:40px;height:40px;margin:-20px 0 0 -20px;background:radial-gradient(circle at 35% 40%,#c9d2e4 0 9%,transparent 10%),radial-gradient(circle at 62% 62%,#ccd5e6 0 12%,transparent 13%),#eef2fb;box-shadow:0 0 34px 10px rgba(190,210,255,.35)}
+.sky svg{top:0;width:26%;height:45%;margin-left:-8%;opacity:0;fill:none;stroke:#f4f1ff;stroke-width:1.4;filter:drop-shadow(0 0 6px #b9b4ff)}.sky .fl{inset:0;background:#dfe4ff;opacity:0}
 .viewport canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
 .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lbl{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:12px;background:rgba(var(--s1),.86);border:1px solid rgba(var(--ink),.12);font-size:11.5px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.4);transition:border-color .3s,background .3s,opacity .3s;will-change:transform}

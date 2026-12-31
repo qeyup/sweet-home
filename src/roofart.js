@@ -59,7 +59,7 @@ export function tileMaterial(T, color) {
   }
   g.putImageData(im, 0, 0);
   const tx = new T.CanvasTexture(c); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(1 / 0.88, 1 / 0.8); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8;
-  return new T.MeshStandardMaterial({ color, roughness: 0.9, side: T.DoubleSide, map: tx, bumpMap: tx, bumpScale: 2 });
+  return new T.MeshStandardMaterial({ color, roughness: 0.9, side: T.DoubleSide, map: tx, bumpMap: tx, bumpScale: 2, userData: { sky: true } });
 }
 // a lean-to with its tiles, and the triangles and the high wall that close it
 export function buildLean(T, L, w, color, wallMat, frames) {

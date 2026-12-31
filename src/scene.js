@@ -16,6 +16,7 @@ import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
 import { ironPanel, leftOf } from './ironart.js';
 import { boxSeen, dropOf, findBalls, seenFar } from './seenfar.js';
 import { focusView } from './twins.js';
+import { Sky } from './skyart.js';
 import { Veil } from './veil.js';
 import { NET_SIZE, buildPc, buildRouter, buildIrrigation, buildInverter, buildMeter, buildFusebox, buildSolar, onRoof, panelsOnRoof, panelsFlat } from './netart.js';
 import { turnOf, tvSource, buildCamera, buildThermo, buildCarLive, buildCable, syncSensor, sensorSig, tendSensor, follow } from './sensorart.js';
@@ -52,6 +53,7 @@ export class HouseScene {
     this.cam = new T.PerspectiveCamera(38, 1, 0.1, 200);
     this.mode = 'lights'; this.sel = null; this.hover = null;
     this.rooms = {}; this.pick = []; this.doors = []; this.acs = []; this.stairDots = [];
+    this.skyU = { value: new T.Vector2() }; // snow and rain on what lies in the open (skyart.js)
     this.lv = {}; this.level = card._level ?? 0; this._cl = 0; // one group per floor; only the shown floor is visible
     // default camera: angled 3D view on a PC (mouse), top-down floor plan on phones / tablets (touch)
     this.vmode = card._defView ? card._defView() : 'top'; // Look → default view (per device type, or this device's own)
@@ -246,7 +248,7 @@ export class HouseScene {
         if (!m.isMeshStandardMaterial || seen.has(m)) continue;
         seen.add(m);
         m.onBeforeCompile = sh => {
-          Object.assign(sh.uniforms, U);
+          Object.assign(sh.uniforms, U, { skyOn: m.userData.sky ? this.skyU : { value: new this.T.Vector2() } });
           sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRlPos;')
             .replace('#include <project_vertex>', `#include <project_vertex>
   vec4 rlW = vec4( transformed, 1.0 );
@@ -261,7 +263,12 @@ export class HouseScene {
 varying vec3 vRlPos;
 uniform highp sampler2D rlTex;
 uniform int rlN;
+uniform vec2 skyOn; // x: snow lying on it, y: how wet it is
 vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }`)
+            .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  float skyUp = clamp( dot( normal, viewMatrix[ 1 ].xyz ) * 1.8 - 0.35, 0.0, 1.0 );
+  roughnessFactor = mix( roughnessFactor, 0.32, skyOn.y * skyUp );
+  diffuseColor.rgb = mix( diffuseColor.rgb * ( 1.0 - 0.3 * skyOn.y ), vec3( 0.86, 0.9, 0.96 ), 0.88 * skyOn.x * skyUp );`)
             .replace('#include <lights_fragment_end>', `#if defined( RE_Direct )
   for ( int i = 0; i < rlN; i ++ ) {
     vec4 rC = rlAt( 4 * i + 2 ), rX = rlAt( 4 * i + 3 ); // where its regions are / the box around them
@@ -394,7 +401,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const mats = [];
       let minx = 1e9, minz = 1e9, maxx = -1e9, maxz = -1e9, area = 0, sx = 0, sz = 0;
       const rep = SURF_REP[r.floor] || 2.5, fk = r.floorColor ? `${r.floor}|${r.floorColor}` : r.floor;
-      const floorMat = map => new T.MeshStandardMaterial({ map, roughness: r.floor === 'marble' || r.floor === 'tile' ? 0.35 : r.floor === 'asphalt' ? 0.85 : 0.95, metalness: 0.0, emissive: 0x000000 });
+      const floorMat = map => new T.MeshStandardMaterial({ map, roughness: r.floor === 'marble' || r.floor === 'tile' ? 0.35 : r.floor === 'asphalt' ? 0.85 : 0.95, metalness: 0.0, emissive: 0x000000, userData: { sky: !!r.outdoor } });
       if (r.poly) { // an outline (slanted or bent edges): one floor slab cut to its shape, with a hole for each stairwell
         const P = r.poly.map(([x, z]) => this.w(x, z)), sh = new T.Shape(P.map(([x, z]) => new T.Vector2(x, -z)));
         for (const [x1, z1, x2, z2] of r.holes || []) { const [a, b] = this.w(x1, z1), [c, d] = this.w(x2, z2); sh.holes.push(new T.Path([new T.Vector2(a, -b), new T.Vector2(c, -b), new T.Vector2(c, -d), new T.Vector2(a, -d)])); }
@@ -2441,7 +2448,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     for (const s of this.stairDots) s.on = c.v(s.id) === 'on';
     // day / night from sun
     const el = c.s(E.sun)?.attributes.elevation; const day = el == null ? 0.6 : clamp((el + 6) / 24, 0, 1);
-    this.day = day;
+    this.day = day; this._skySet(c, E);
     const dv = day.toFixed(2); if (this._dayV !== dv) { this._dayV = dv; this.vp.style.setProperty('--day', dv); }
     // battery: HA pushes state changes all the time; redraw only when something the scene shows changed
     const sg = [Object.values(this.rooms).map(R => [R.litT, R.stripT || 0, R.spotT || 0, R.tvT || 0, R.stripCol ? R.stripCol.getHex() : 0, R.tvCol ? R.tvCol.getHex() : 0, R.motion, R.anyLit, R.temp]),
@@ -2512,6 +2519,14 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     return true;
   }
 
+  // what is around the house: the time of day and the weather (`environment`; not for one device's picture nor one room's)
+  _skySet(c, E) {
+    const C = c._config || {}, a = c.s(E.sun)?.attributes || {}, N = v => (v == null || v === '' || !isFinite(v) ? null : Number(v)), on = C.environment !== false && !c.constructor.ALONE && !MODEL.only;
+    if (!on && !this.sky) return;
+    this.sky ||= new Sky(this.T, this, { size: [PLAN_W, PLAN_D], few: COARSE, calm: CALM, house: (x, z) => { const X = x + CX, Z = z + CZ; return (MODEL.allRooms || ROOMS).some(r => !r.outdoor && (r.poly ? inPoly(X, Z, r.poly) : r.rects.some(([p, q, s, t]) => X > p && X < s && Z > q && Z < t))); } });
+    this.sky.set({ on, el: N(a.elevation), az: N(a.azimuth), weather: c.s(E.weather)?.state, facing: N(C.house?.facing) ?? 180 });
+  }
+
   _frame(dt) {
     const T = this.T; const now = performance.now(); const tt = now / 1000;
     const k = 1 - Math.exp(-dt * 6);
@@ -2526,11 +2541,14 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     if (this.below && this._belowOn() !== this.deepOn) { this.deepOn = this._belowOn(); this._lowerGround(); this.renderer.shadowMap.needsUpdate = true; }
     mv += this._fadeWalls(k) + this._fadeRoofs(k) + (this.veil ||= new Veil(T, this)).step(k);
 
-    const day = this.day ?? 0.6;
-    this.hemi.intensity = 1.05 + 0.5 * day;
-    this.sun.intensity = 1.1 + 1.6 * day;
-    this.sun.color.setRGB(0.65 + 0.35 * day, 0.72 + 0.26 * day, 1.0 - 0.12 * day);
-    this.renderer.toneMappingExposure = 0.95 + 0.15 * day;
+    const sky = this.sky?.step(dt, tt); if (sky) { mv += sky.mv; if (sky.fast) anim = true; } // the real sky (skyart.js)…
+    if (!this.sky?.on) { // …or the card's own background
+      const day = this.day ?? 0.6;
+      this.hemi.intensity = 1.05 + 0.5 * day;
+      this.sun.intensity = 1.1 + 1.6 * day;
+      this.sun.color.setRGB(0.65 + 0.35 * day, 0.72 + 0.26 * day, 1.0 - 0.12 * day);
+      this.renderer.toneMappingExposure = 0.95 + 0.15 * day;
+    }
 
     const warm = new T.Color(0xffb86b), lampWarm = new T.Color(0xffc27a);
     const cdiff = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b);
@@ -2759,7 +2777,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       P.glow.material.opacity = P.t === 1 ? 0.25 : 0; if (P.t === 1) anim = true;
     }
     if (this.tvOn || this.stairDots.some(s => s.on) || this.mode === 'presence') anim = true;
-    const slow = this._xmasFrame(dt, tt); // Christmas: twinkling lights (a slow effect: see slowDt)
+    const slow = this._xmasFrame(dt, tt) || !!sky?.slow; // Christmas: twinkling lights (a slow effect: see slowDt)
     this._busy = mv > 0.002; this._anim = anim; this._animSlow = slow;
     for (const s of this.stairDots) { s.m.material.opacity = s.on ? 0.6 + 0.4 * Math.sin(tt * 6) : 0.12; s.m.scale.setScalar(s.on ? 1.6 : 1); }
 
