@@ -3,6 +3,7 @@
  * them), wall thermometers / thermostats with their reading, and what a car says about itself (doors, windows, boot,
  * bonnet, sunroof, its charging cable). cameraRoles / reading / carLive are pure; the build functions get three.js as `T`.
  */
+import { fix } from './i18n.js';
 import { BAD } from './core.js';
 import { tendNet } from './netart.js';
 
@@ -147,7 +148,7 @@ function drawThermo(S) {
   const { c, r } = S, x = c.getContext('2d'), W = c.width, H = c.height, hot = r.heat === 2;
   x.fillStyle = hot ? '#7c2d12' : '#0f172a'; x.fillRect(0, 0, W, H); x.textAlign = 'center'; x.textBaseline = 'middle';
   const two = r.h != null; x.fillStyle = r.t == null ? '#64748b' : hot ? '#fdba74' : r.t < 18 ? '#93c5fd' : r.t > 25 ? '#fca5a5' : '#86efac';
-  x.font = `700 ${Math.round(H * (two ? 0.5 : 0.62))}px system-ui, sans-serif`; x.fillText(r.t == null ? '--' : `${r.t.toFixed(1)}°`, W / 2, H * (two ? 0.38 : 0.53), W * 0.92);
+  x.font = `700 ${Math.round(H * (two ? 0.5 : 0.62))}px system-ui, sans-serif`; x.fillText(r.t == null ? '--' : `${fix(r.t)}°`, W / 2, H * (two ? 0.38 : 0.53), W * 0.92);
   if (two) { x.fillStyle = '#cbd5e1'; x.font = `600 ${Math.round(H * 0.26)}px system-ui, sans-serif`; x.fillText(`${Math.round(r.h)} %`, W / 2, H * 0.8); }
   S.tex.needsUpdate = true;
 }

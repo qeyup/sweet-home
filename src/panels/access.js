@@ -4,7 +4,7 @@
 // This is a lock on the card only: Home Assistant itself still lets those users control their devices elsewhere (its
 // app, other dashboards), as Home Assistant has no per-device permissions.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
-import { t as tr } from '../i18n.js';
+import { t as tr, haSay } from '../i18n.js';
 import { esc, ic, tc, pretty, ago, E } from '../core.js';
 import { viewMay, viewList } from '../viewonly.js';
 
@@ -106,7 +106,7 @@ export class AccessPanels {
     const rows = Object.entries(a).filter(([k, v]) => !skip.test(k) && v != null && v !== '' && typeof v !== 'object').slice(0, 10)
       .map(([k, v]) => `<div class="mrow"><span>${esc(tc(pretty(k)))}</span><b>${esc(String(v))}</b></div>`).join('');
     return head('mdi:eye-outline', tc(a.friendly_name || id), tr('View only'))
-      + `<div class="mrow"><span>${tr('State')}</span><b>${esc(tc(pretty(this._hass.formatEntityState?.(st) ?? st.state)))}</b></div>`
+      + `<div class="mrow"><span>${tr('State')}</span><b>${esc(tc(pretty(haSay(this._hass, st) || st.state)))}</b></div>`
       + `<div class="mrow"><span>${tr('Changed')}</span><b>${esc(ago(st.last_changed, lang))}</b></div>` + rows
       + (this._viewPin() ? `<button class="almore" data-act="vounlock">${ic('mdi:lock-open-variant-outline')} ${tr('Unlock with the PIN')}</button>` : '');
   }

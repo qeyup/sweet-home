@@ -2,14 +2,16 @@
 // doing and how long is left, its temperatures, program, start / pause / stop, options and what needs care, for whatever the
 // brand's integration provides. src/devcard.js finds the appliances and reads them; src/devart.js draws the picture.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
-import { isRTL, t as tr, uiLang } from '../i18n.js';
-import { MODEL, FURN, ROOM, esc, ic, bidi, clamp, ago, pretty, BAD, BIN_LABEL, DC_ICON, domIcon, furnName, furnIcon } from '../core.js';
+import { isRTL, t as tr, uiLang, dec, haSay } from '../i18n.js';
+import { twinsOf } from '../twins.js';
+import { MODEL, FURN, ROOM, esc, ic, bidi, clamp, ago, pretty, BAD, BIN_LABEL, DC_ICON, domIcon, furnName, furnIcon, STAGE_SAY, stageSay } from '../core.js';
 import { DEV_KINDS, COLD, QUICK, PIECE_KINDS, deviceIndex, pieceDevice, pieceLinks, kindOf, readDevice, rootOf, keyOf } from '../devcard.js';
+import { stateWord } from '../appliances.js';
 import { devArt } from '../devart.js';
 
 const dom = id => String(id).split('.')[0];
 // the state in the card's words, when the entity itself has none that says it better (a plug, a vacuum, a hood's fan)
-const STAGE = { run: 'Running', pause: 'Paused', wait: 'Waiting to start', action: 'Needs attention', error: 'Problem', done: 'Finished', idle: 'Ready', off: 'Off', on: 'On' };
+const STAGE = STAGE_SAY;
 const ZONE = { fridge: ['Fridge', 'mdi:fridge-outline'], freezer: ['Freezer', 'mdi:snowflake'], flex: ['Flex zone', 'mdi:fridge-variant-outline'], chiller: ['Chiller', 'mdi:fridge-variant-outline'], chiller_left: ['Left chiller', 'mdi:fridge-variant-outline'], chiller_right: ['Right chiller', 'mdi:fridge-variant-outline'], wine: ['Wine cooler', 'mdi:glass-wine'],
   top_zone: ['Top zone', 'mdi:fridge-top'], middle_zone: ['Middle zone', 'mdi:fridge-variant-outline'], bottom_zone: ['Bottom zone', 'mdi:fridge-bottom'], zone_1: ['Zone 1', 'mdi:thermometer'], zone_2: ['Zone 2', 'mdi:thermometer'], zone_3: ['Zone 3', 'mdi:thermometer'] };
 // an option's icon, by its key
@@ -34,7 +36,8 @@ export class DevicePanels {
     if (k.startsWith('ap:')) {
       const f = FURN[Number(v)]; if (!f?.entities?.length) return null;
       const a = pieceDevice(H, f.type, f.entities, ix);
-      return { ...a, key: k, f, name: f.name || (a.device ? dn(a.device) : '') || furnName(f), icon: f.icon || DEV_KINDS[a.kind]?.[1] || furnIcon(f), room: ROOM[f.room]?.name || '', main: f.entities[0] };
+      const w = f.twin != null && twinsOf(this._config).find(x => String(x.id) === String(f.twin)), said = w && typeof w.sensors?.state === 'string' ? w.sensors.state : null; // the status its twin was given
+      return { ...a, said, key: k, f, name: f.name || (a.device ? dn(a.device) : '') || furnName(f), icon: f.icon || DEV_KINDS[a.kind]?.[1] || furnIcon(f), room: this._whereOf(f), main: f.entities[0] };
     }
     const ids = ix.get(v), D = H.devices[v], kind = D && ids && kindOf(H, v, ids); if (!kind) return null;
     const r = Object.values(ROOM).find(x => x.appliances?.some(a => a.device === v));
@@ -54,8 +57,7 @@ export class DevicePanels {
   // a state or an option as Home Assistant words it in the user's language; a raw key (heavy_duty, dishcare_…_eco_50) made readable
   _apTxt(id, v) {
     const st = this.s(id); if (!st) return '';
-    const raw = v ?? st.state; let s;
-    try { s = this._hass.formatEntityState?.(st, v); } catch (e) { /* not ready */ }
+    const raw = v ?? st.state; let s = haSay(this._hass, st, v);
     if (!s || s === String(raw)) s = isNaN(Number(raw)) ? pretty(String(raw).replace(/^.*_program_/, '').replace(/^[a-z]+(-[a-z]+)+$/, w => w.replace(/-/g, ' '))) : `${raw}${v == null && st.attributes.unit_of_measurement ? ' ' + st.attributes.unit_of_measurement : ''}`;
     return s;
   }
@@ -69,23 +71,25 @@ export class DevicePanels {
   _apDur(min) { const m = Math.max(1, Math.round(min)), h = Math.floor(m / 60); return !h ? tr('{0} min', m) : m % 60 ? tr('{0} h {1} min', h, m % 60) : tr('{0} h', h); }
   _apClock(ms) { return new Date(ms).toLocaleTimeString(uiLang(), { hour: 'numeric', minute: '2-digit' }); }
   // (kept left to right inside Arabic text: -18°, not °18-)
-  _apDeg(v) { const x = v == null || isNaN(v) ? '' : `${Math.round(v * 10) / 10}°`; return x && isRTL() ? `\u2066${x}\u2069` : x; }
+  _apDeg(v) { const x = v == null || isNaN(v) ? '' : `${dec(Math.round(v * 10) / 10)}°`; return x && isRTL() ? `\u2066${x}\u2069` : x; }
   // a compartment's reading and target
   _apZone(z) {
     const cur = z.cur ? this.n(z.cur) : z.own ? Number(this.s(z.own)?.attributes.current_temperature) : null;
     const goal = z.set && dom(z.set) !== 'select' ? this._apT(z.set) : z.goal ? this.n(z.goal) : null;
     return { cur, goal };
   }
+  // its status word: as Home Assistant says it, else in the card's words
+  _apWord(id, stage) { const st = this.s(id), s = haSay(this._hass, st); return s && stateWord(s) !== stateWord(st.state) ? s : stageSay(st?.state, stage); }
   // what it is doing, in one line: [text, class]
   _apSay(a, d) {
     const w = d.word;
     if (d.offline) return [tr('Offline'), 'na'];
-    const word = d.stage === 'on' || d.stage === 'off' || (w?.id && !['sensor'].includes(dom(w.id))) ? tr(STAGE[d.stage] || '—') : w?.text ? tr(pretty(w.text)) : w?.id ? this._apTxt(w.id) : d.stage ? tr(STAGE[d.stage]) : '';
+    const word = d.stage === 'on' || d.stage === 'off' || (w?.id && !['sensor'].includes(dom(w.id))) ? tr(STAGE[d.stage] || '—') : w?.text ? tr(pretty(w.text)) : w?.id ? this._apWord(w.id, d.stage) : d.stage ? tr(STAGE[d.stage]) : '';
     if (w?.id && dom(w.id) === 'vacuum') return [tr(pretty(this.v(w.id))), d.stage === 'run' ? 'run' : d.stage === 'error' ? 'bad' : ''];
     if (['error', 'action'].includes(d.stage)) return [word, 'bad'];
     if (d.stage) return [word, d.stage === 'run' || d.stage === 'on' ? 'run' : d.stage];
     if (w && word) return [word, '']; // a word not known here: as the brand gives it
-    if (COLD.includes(a.kind)) return d.doors.some(x => x.open) ? [tr('Door open'), 'bad'] : [d.temps.length ? tr('Cooling') : '', ''];
+    if (COLD.includes(a.kind)) return d.doors.some(x => x.open) ? [tr('Door open'), 'bad'] : [d.temps.length ? tr('Cooling') : d.doors.length ? tr('Door closed') : '', ''];
     return ['', ''];
   }
 
@@ -207,7 +211,7 @@ export class DevicePanels {
   _apVal(id) {
     const st = this.s(id), dc = st.attributes.device_class; if (BAD.includes(st.state)) return tr(pretty(st.state));
     if (dc === 'timestamp') { const m = (Date.parse(st.state) - Date.now()) / 6e4; return m > 0 && m < 48 * 60 ? tr('in {0}', this._apDur(m)) : ago(st.state, this._hass?.locale?.language); }
-    if (dom(id) === 'binary_sensor') { const s = this._hass.formatEntityState?.(st); return s && s !== st.state ? s : tr(BIN_LABEL[dc]?.[st.state === 'on' ? 0 : 1] || (st.state === 'on' ? 'On' : 'Off')); }
+    if (dom(id) === 'binary_sensor') { const s = haSay(this._hass, st); return s && s !== st.state ? s : tr(BIN_LABEL[dc]?.[st.state === 'on' ? 0 : 1] || (st.state === 'on' ? 'On' : 'Off')); }
     return this._apTxt(id);
   }
   // a slider row (a number, a fan's speed, the humidity target)

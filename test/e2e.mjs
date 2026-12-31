@@ -771,17 +771,11 @@ try {
   p = await open('?config=demo');
   { const r = await p.evaluate(async () => {
       const T = card._three, wait = ms => new Promise(r => setTimeout(r, ms)), P = T?.fpieces?.find(q => (q.f.level ?? 0) === T.level && q.bb && !q.bb.isEmpty()); if (!P) return 'no piece';
-      const solid = card._solid; card._solid = true; T.focusPiece(P.f.idx, { l: -0.8, r: 0.8, t: 0.8, b: -0.8 });
-      const g = T.goal, V = g.target.constructor, s = Math.sin(g.phi), c = P.bb.getCenter(new V()), eye = new V(g.target.x + g.radius * s * Math.sin(g.theta), g.target.y + g.radius * Math.cos(g.phi), g.target.z + g.radius * s * Math.cos(g.theta));
-      let wall = null; T.scene.traverse(m => { if (!wall && m.isMesh && m.userData.wall != null && !Array.isArray(m.material)) wall = m; }); if (!wall) return 'no wall';
-      const m = wall.clone(); m.userData = {}; m.material = wall.material.clone(); m.material.opacity = 1; m.material.transparent = false; m.geometry = wall.geometry.clone(); m.geometry.computeBoundingBox(); const z = m.geometry.boundingBox.getSize(new V());
-      m.scale.set(3 / z.x, 3 / z.y, 0.05 / z.z); m.geometry.boundingBox.getCenter(z); m.geometry.translate(-z.x, -z.y, -z.z); m.position.copy(eye).lerp(c, 0.4); m.lookAt(eye); T.scene.add(m); m.updateMatrixWorld(true); T._dirty = true; T._wake?.(); for (let i = 0; i < 40 && !T.veil; i++) await wait(100); T.veil.key = ''; T.veil.t = 0; T._wake?.();
-      const own = m.material, unit = () => [...T.veil.units].find(([u]) => u.meshes.includes(m))?.[1]; let seen = 1; const R = T.renderer, draw = R.render; R.render = function (...q) { seen = m.material.opacity; return draw.apply(this, q); }; // what it is drawn with
-      for (let i = 0; i < 40 && !(unit()?.f > 0.95 && seen < 0.2); i++) await wait(100);
-      const on = unit()?.f > 0.95 && seen < 0.2 && m.material === own && own.opacity === 1; R.render = draw; T.unfocus();
-      for (let i = 0; i < 40 && T.veil.units.size; i++) await wait(100);
-      const off = !T.veil.units.size; T.scene.remove(m); T.veil.of = null; card._solid = solid; return (on && off) || JSON.stringify({ on, off, seen });
-    }); check('3D view: what stands in front of the device the camera is on turns clear, with the see-through button off too, and its own look is kept; back once the camera leaves', r === true, String(r)); }
+      const was = T.cam.near; T.focusPiece(P.f.idx, { l: -0.8, r: 0.8, t: 0.8, b: -0.8 }); for (let i = 0; i < 60 && !(T._cut?.f === 1 && !T._busy); i++) await wait(100);
+      const V = T.goal.target.constructor, dir = T.cam.getWorldDirection(new V()), at = p => p.clone().sub(T.cam.position).dot(dir), { min: a, max: b } = P.bb, front = Math.min(...[a.x, b.x].flatMap(x => [a.y, b.y].flatMap(y => [a.z, b.z].map(z => at(new V(x, y, z))))));
+      const on = T.cam.near > front - 0.06 && T.cam.near < front, near = T.cam.near; T.unfocus(); for (let i = 0; i < 60 && T._cut.f; i++) await wait(100);
+      const off = Math.abs(T.cam.near - was) < 1e-3; return (on && off) || JSON.stringify({ on, off, front, near, now: T.cam.near });
+    }); check('3D view: while the camera is on a device, nothing nearer than it is drawn; the whole house again once the camera leaves', r === true, String(r)); }
   // ---- Jellyfin + JellyHA: Now Watching, clients and library from JellyHA; playing on the TV through the official integration
   // a shared setup: JellyHA's players and sensor, the official integration's phone app, a Shield (Android TV over ADB)
   const jfSetup = `(() => {
@@ -2106,7 +2100,7 @@ try {
     const room = (id, level, furniture) => ({ id, name: id, level, rects: [[0, 0, 8, 6]], furniture });
     E.setConfig({ ...c0, house: { rooms: [room('low', 0, []), room('attic', 1, [{ type: 'pc', x: 2, z: 2 }, { type: 'solar', x: 4, z: 4.4 }, { type: 'solar', x: 1, z: 1, y: 0 }])], roofs: [{ from: [0, 0], to: [8, 6], own_floor: 'Top', level: 1 }] } });
     E._step = 'rooms'; E._mode = 'furniture'; E._render(); await wait(50);
-    out.button = /^Top · 1$/.test(q('[data-rooflv]')?.textContent.trim() || '');
+    out.button = /^Top$/.test(q('[data-rooflv]')?.textContent.trim() || '');
     q('[data-lv="1"]').click(); out.attic = E.querySelectorAll('[data-pick]').length === 2 && E._pieceAt([4, 4.4], 0) === null && !E.roofOn;
     q('[data-clear]').click(); const F = () => E._rooms[1].furniture; out.clearKeeps = F().length === 1 && F()[0].type === 'solar' && F()[0].y == null; q('[data-undo]').click();
     q('[data-rooflv]').click(); out.roof = E.roofOn === true && E.onlyRoom === null && E._fsel === 1 && !!q('[data-roof]') && E.querySelectorAll('[data-panel]').length === 1 && !!q('.sh-piece ha-form') && !q('.sh-modes') && !q('[data-room]');
@@ -2275,10 +2269,11 @@ try {
     check('…a room without a shape says so on its card, in amber', await p.evaluate(() => { const r = editor._config.house.rooms[0], k = r.rects, kp = r.points; delete r.rects; delete r.points; editor._render(); const s = editor.querySelector('.sh-rc[data-room="0"] small'); const ok = s.classList.contains('warn') && s.textContent === 'No shape yet'; if (k) r.rects = k; if (kp) r.points = kp; editor._render(); return ok; }));
     const room0 = () => p.evaluate(() => editor._config.house.rooms[0]);
     { // the plan is locked until Edit; what is drawn goes to the card with Save, or when anything outside the editor is pressed
-      await p.evaluate(() => { window.sentN = 0; editor.addEventListener('config-changed', window.sentF = () => { sentN++; }); editor._rsel = 0; lockPlan(); });
+      await p.evaluate(() => { window.sentN = 0; editor.addEventListener('config-changed', window.sentF = () => { sentN++; }); editor._rsel = 0; const shapes = () => editor.querySelectorAll('[data-shape], [data-stool]').length; window.shapes0 = shapes(); lockPlan(); window.shapes1 = shapes(); });
       const st = () => p.evaluate(() => [JSON.stringify(editor._config.house.rooms[0].rects), sentN, editor.querySelector('.sh-plan').classList.contains('lock'), editor.querySelector('[data-pledit]').textContent.trim(), getComputedStyle(editor.querySelector('.sh-plan')).touchAction]);
       const q = await p.evaluate(() => editor._config.house.rooms[0].rects[0]), c = [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2], mv = () => drag(c, [c[0] + 1, c[1]]), s0 = await st(); await mv(); const s1 = await st();
       check('the plan is locked: a drag on it changes nothing and a finger scrolls', s1[0] === s0[0] && s1[1] === 0 && s1[2] && s1[3] === 'Edit' && s1[4] === 'auto', JSON.stringify(s1));
+      check('…nor do the shape tools show', await p.evaluate(() => shapes0 > 0 && shapes1 === 0));
       await p.evaluate(() => editor.querySelector('[data-pledit]').click()); await mv(); const s2 = await st(); await p.evaluate(() => editor.querySelector('[data-pledit]').click()); const s3 = await st();
       check('…Edit opens it, and Save applies the change and locks it again', s2[0] !== s0[0] && s2[1] === 0 && !s2[2] && s2[3] === 'Save' && s2[4] === 'none' && s3[1] === 1 && s3[2], JSON.stringify([s2, s3]));
       await p.evaluate(() => editor.querySelector('[data-pledit]').click()); await mv(); const s4 = await st(); await p.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))); const s5 = await st();

@@ -3,6 +3,7 @@
  * powerOf / inverterOf / onRoof / gridOf / flowOf are pure; the
  * build functions get three.js as `T`. All look to +z and are live objects of sensorart.js (`kind`, `sync`, `tend`).
  */
+import { fix } from './i18n.js';
 import { BAD } from './core.js';
 import { runs } from './appliances.js';
 
@@ -142,7 +143,7 @@ export function powerOf(ids, s) {
   for (const id of ids) { const st = s(id), u = st?.attributes?.unit_of_measurement, k = { W: 1, kW: 1000, MW: 1e6 }[u]; if (!k && st?.attributes?.device_class !== 'power') continue; const n = parseFloat(st.state); return { has: true, w: isNaN(n) ? null : Math.max(0, n * (k || 1)) }; }
   return { has: false, w: null };
 }
-export const powerText = w => (w == null ? '–' : w >= 9995 ? `${(w / 1000).toFixed(1)} kW` : w >= 1000 ? `${(w / 1000).toFixed(2)} kW` : `${Math.round(w)} W`);
+export const powerText = w => (w == null ? '–' : w >= 9995 ? `${fix(w / 1000)} kW` : w >= 1000 ? `${fix(w / 1000, 2)} kW` : `${Math.round(w)} W`);
 // an inverter: its power, and 1 working / 0 resting (at night, or no answer) / -1 it says it has a fault
 export function inverterOf(ids, s) {
   const p = powerOf(ids, s), bad = ids.some(id => { const st = s(id); return st && !BAD.includes(word(st)) && ((dom(id) === 'binary_sensor' && st.attributes?.device_class === 'problem' && word(st) === 'on') || (dom(id) === 'sensor' && /fault|error|alarm|fallo|averia/.test(word(st)) && !/^(no|sin|0)[ _]/.test(word(st)))); });

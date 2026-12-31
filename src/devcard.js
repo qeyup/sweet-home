@@ -254,7 +254,7 @@ const CARE = /filter|descal|clean|salt|rinse_aid|rinse_level|softening|detergent
 const SKIP = ['event', 'update', 'calendar', 'image', 'camera', 'notify', 'todo', 'conversation', 'scene', 'remote', 'device_tracker', 'media_player', 'tts', 'stt', 'assist_satellite'];
 
 // Everything a card needs, from its entities now. `now` in ms.
-export function readDevice(H, { ids, kind = null }, now = Date.now()) {
+export function readDevice(H, { ids, kind = null, said = null }, now = Date.now()) {
   const S = H.states || {}, live = ids.filter(id => S[id] && !SKIP.includes(dom(id))), up = live.filter(id => !BADV.includes(S[id].state) || (['button', 'input_button', 'select'].includes(dom(id)) && S[id].state === 'unknown')); // never pressed, or nothing picked: still usable
   const offline = live.length > 0 && !up.some(id => S[id].state !== 'unknown') || (() => { const c = live.filter(id => !['button', 'light', 'switch'].includes(dom(id))); return c.length > 1 && c.every(id => S[id].state === 'unavailable'); })();
   const R = rolesOf(H, up), first = l => l[0] || null, st = id => S[id];
@@ -263,7 +263,8 @@ export function readDevice(H, { ids, kind = null }, now = Date.now()) {
   const box = up.find(id => S[id].attributes?.run_state !== undefined || S[id].attributes?.remain_time !== undefined), A = box ? S[box].attributes : {};
 
   /* the state: the status word, sharpened by the phase; else the thing itself (a plug, a kettle, a hood's fan) */
-  const word = first(R.status), phase = R.phase.find(id => !['none', 'normal', 'no'].includes(stateWord(S[id].state))) || null;
+  const told = said && ['sensor', 'binary_sensor', 'input_boolean'].includes(dom(said)) && S[said] && !BADV.includes(S[said].state) && !isNum(S[said].state) ? said : null; // the one picked for it, whatever its name
+  const word = told || first(R.status), phase = R.phase.find(id => !['none', 'normal', 'no'].includes(stateWord(S[id].state))) || null;
   let stage = word ? stageOf(S[word].state) || (stateWord(S[word].state) === 'on' ? 'on' : null) : null, src = word;
   const ph = phase && stageOf(S[phase].state);
   if ((!stage || stage === 'run') && ph && ['run', 'done', 'wait', 'pause'].includes(ph) && (!word || ph !== 'wait' || stage !== 'run')) { if (!word || ph !== 'run') stage = ph; }

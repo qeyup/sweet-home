@@ -1,6 +1,6 @@
 // Sweet Home — Energy and Energy History.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
-import { t as tr } from '../i18n.js';
+import { t as tr, dec, fix } from '../i18n.js';
 import { flowOf, powerText, FLOWS } from '../netart.js';
 import { E, FURN, tc, esc, ic, clamp, skl, skPill, pretty, fmtW, bidi } from '../core.js';
 import { pickGrid, stepMonth, pickMonths, pickYears } from '../daterange.js';
@@ -96,7 +96,7 @@ export class EnergyPanels {
     const lang = this._hass?.locale?.language || 'en', hm = d => d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
     const F = this._efc ? forecastSum(this._efc, this._eSrc().forecasts) : null;
     if (F) {
-      const kwh = v => `${v.toFixed(1)} kWh`, names = (this._efcNames || []).filter(Boolean);
+      const kwh = v => `${fix(v)} kWh`, names = (this._efcNames || []).filter(Boolean);
       return `<div class="fc">${ic('mdi:weather-sunny-alert')}
         <div><span>${tr("Solar Forecast")}</span><b>${tr("Today")} ${kwh(F.today)} · ${tr('Tomorrow')} ${kwh(F.tomorrow)}</b>
         <em>${F.remaining > 0.05 ? tr('{0} still to come today', kwh(F.remaining)) : ''}${F.peak ? `${F.remaining > 0.05 ? ' · ' : ''}${tr('peak at {0}', '')}${hm(F.peak)}` : ''}</em>
@@ -259,7 +259,7 @@ export class EnergyPanels {
   }
   _flowDeps() { const F = this._flowSrc(), c = this._config?.energy_flow; return F ? [...new Set([...F.solar, ...F.home, ...F.grid, ...[].concat(c?.solar ?? [], c?.grid ?? []), ...FURN.filter(f => ['meter', 'solar', 'inverter'].includes(f.type)).flatMap(f => f.entities)])] : []; }
   _rFlow() {
-    const el = this.$('eflow'), F = this._flowSrc(), v = F && flowOf(F, id => this.s(id)); el.hidden = !v || (v.solar == null && v.home == null && v.grid == null); if (el.hidden) return '';
+    const el = this.$('eflow'), F = this._flowSrc(), v = F && flowOf(F, id => this.s(id)); el.hidden = !v || this._only != null || (v.solar == null && v.home == null && v.grid == null); if (el.hidden) return '';
     const up = w => w != null && Math.abs(w) >= FLOWS, sun = up(v.solar), exp = up(v.grid) && v.grid < 0, imp = up(v.grid) && v.grid > 0;
     const node = (k, on, icon, w, word, id) => `<button class="ef ${k}${on ? ' on' : ''}" ${id ? `data-act="more" data-id="${id}"` : 'disabled'}>${ic(icon)}<b>${powerText(w == null ? null : Math.abs(w))}</b><span>${word}</span></button>`;
     const line = (k, on) => `<i class="efl ${on ? k : ''}" aria-hidden="true"></i>`;
@@ -321,7 +321,7 @@ export class EnergyPanels {
     if (v == null || !isFinite(v)) return '—';
     const cur = this._hass?.config?.currency || 'EUR', dp = Math.abs(v) >= 100 ? 0 : 2;
     try { return bidi(new Intl.NumberFormat(this._hass?.locale?.language || 'en', { style: 'currency', currency: cur, minimumFractionDigits: dp, maximumFractionDigits: dp }).format(v)); }
-    catch (e) { return bidi(`${v.toFixed(dp)} ${esc(cur)}`); }
+    catch (e) { return bidi(`${fix(v, dp)} ${esc(cur)}`); }
   }
   // the price per kWh picked in the card ('own'): a sensor (its statistics' hourly mean, else its state) or a number
   _priceNow() { const p = this._eSrc().price; if (p == null || p === '') return null; if (typeof p === 'number') return p; return isFinite(Number(p)) ? Number(p) : this.n(p); }
@@ -377,7 +377,7 @@ export class EnergyPanels {
           ${st ? `<div data-act="more" data-id="${st}"><span>${tr("Stored")}</span><b class="${g(this.n(st))}">${this.f(st, 0)}</b></div>` : ''}
         </div>`;
   }
-  _eKwh(k, dp) { const v = this._etot?.[k]; return v == null ? '—' : bidi(`${v.toFixed(dp)}<small>kWh</small>`); }
+  _eKwh(k, dp) { const v = this._etot?.[k]; return v == null ? '—' : bidi(`${fix(v, dp)}<small>kWh</small>`); }
   // the Electricity Maps (CO2 Signal) sensor with the grid's fossil fuel share (%), as HA's Energy dashboard uses it
   _co2Id() {
     const E2 = this._hass?.entities || {}, S2 = this._hass?.states || {};
@@ -466,7 +466,7 @@ export class EnergyPanels {
     if (!d && this._hass) this._ehLoad(key, R);
     this._ehCur = d;
     const lang = this._hass?.locale?.language || 'en', fd = (x, o) => x.toLocaleDateString(lang, o);
-    const kwh = v => v == null ? '—' : v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+    const kwh = v => v == null ? '—' : v >= 100 ? v.toFixed(0) : v >= 10 ? fix(v) : fix(v, 2);
     const kU = v => v == null ? '—' : bidi(`${kwh(v)}<small>kWh</small>`); // a number with its small grey unit
     const seg = ['day', 'week', 'month', 'year', 'custom'].map(k => `<button class="${p === k ? 'on' : ''}${k === 'custom' ? ' ehcust' : ''}" data-act="ehp" data-p="${k}"${k === 'custom' ? ` title="${tr(tc(k))}" aria-label="${tr(tc(k))}"` : ''}>${k === 'custom' ? ic('mdi:calendar-range') : ''}<span>${tr(tc(k))}</span></button>`).join('')
       + (SH.compare ? `<button class="ehcmp${cmpOn ? ' on' : ''}" data-act="ehcmp" aria-pressed="${cmpOn}" title="${tr('Compare with the previous period')}" aria-label="${tr('Compare')}">${ic('mdi:compare-horizontal')}<span>${tr('Compare')}</span></button>` : '');
@@ -581,7 +581,7 @@ export class EnergyPanels {
     const gw = !SH.gas_water ? '' : [['gas', 'mdi:fire', tr('Gas'), '#fb923c'], ['water', 'mdi:water', tr('Water'), '#38bdf8']].map(([k, icon, name, col]) => {
       const M = d[k]; if (!M) return '';
       const unit = this.s(M.id)?.attributes?.unit_of_measurement || 'm³', T = sum(M.a), pa = d.prev?.[k];
-      const ch = pa ? compareSum(M.a, pa, upto).pct : null, mxx = Math.max(0.0001, ...M.a), fmt = v => v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+      const ch = pa ? compareSum(M.a, pa, upto).pct : null, mxx = Math.max(0.0001, ...M.a), fmt = v => v >= 100 ? v.toFixed(0) : v >= 10 ? fix(v) : fix(v, 2);
       const perDay = k === 'water' && days >= 1 ? (u => { const L = /^m³|m3$/i.test(u) ? T * 1000 / days : /^l$/i.test(u) ? T / days : null; return L != null ? tr('{0} L / day', Math.round(L)) : ''; })(unit) : '';
       const subs = [M.cost != null ? this._money(M.cost) : '', ch != null ? tr('{0} vs {1}', `${ch > 0 ? '+' : ch < 0 ? '−' : ''}${Math.abs(ch)} %`, esc(pName)) : '', perDay].filter(Boolean).join(' · ');
       return `<div class="gwt" data-act="more" data-id="${M.id}" style="--c:${col}"><div class="gwh">${ic(icon)}<span>${name}</span></div><b>${bidi(`${fmt(T)}<small>${esc(unit)}</small>`)}</b><small>${subs}</small>
@@ -656,7 +656,7 @@ export class EnergyPanels {
     const sTop = i => vis('solar') ? S[i] : 0, bTop = i => sTop(i) + (vis('battery') ? Bt[i] : 0), cBot = i => -(vis('battery') ? C[i] : 0);
     const grid = [];
     for (let v = -yMin; v <= yMax; v += step) grid.push(`<line x1="0" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="${v === 0 ? 'z' : ''}"/>`);
-    const kw = v => v === 0 ? '0' : String(+(v / 1000).toFixed(2));
+    const kw = v => v === 0 ? '0' : dec(+(v / 1000).toFixed(2));
     const homeL = (x => x === 'Home use' ? 'Home' : x)(tr('Home use')); // the house's own use (not the Home tab)
     const yl = []; for (let v = -yMin; v <= yMax; v += step) yl.push(`<span style="top:${(y(v) / Ht * 100).toFixed(2)}%">${kw(v)}</span>`);
     const hh = h => `<span style="left:${(h / 24 * 100).toFixed(2)}%">${String(h).padStart(2, '0')}</span>`;

@@ -1,6 +1,7 @@
 // Sweet Home — Header, tabs, At a glance, Climate, Modes, the room panel.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
-import { t as tr, uiLang } from '../i18n.js';
+import { t as tr, uiLang, dec, fix } from '../i18n.js';
+import { twinsOf } from '../twins.js';
 import { peopleIn } from '../people.js';
 import { carSensor } from '../model.js';
 import { VERSION, E, MODEL, ROOMS, ROOM, DOOR_INFO, FURN, tc, ago, agoShort, esc, ic, BAD, FAHR, tempRGB, rgb, skl, pretty, TOGGLE_DOMAINS, BIN_LABEL, DC_ICON, NAMED_DOMAINS, SMART, nameIcon, plugCharger, plugIcon, domIcon, furnName, furnIcon, fmtW, wxName, WEATHER_ICON, HVAC_ICON, HVAC_COLOR, ALARM, alarmInfo, bidi, lightCss } from '../core.js';
@@ -68,7 +69,7 @@ export class HomePanels {
     }
     return head(icon(w.state), tr("Weather"), `${tc(a.friendly_name || 'Outside')} · now`)
       + `<div class="wxnow ${mood}" data-act="more" data-id="${E.weather}">${ic(icon(w.state), 'wxbig')}
-          <div class="wxt"><b style="color:${col(a.temperature)}">${a.temperature != null ? Number(a.temperature).toFixed(1) : '—'}°</b><span>${esc(wxName(w.state))}</span></div>
+          <div class="wxt"><b style="color:${col(a.temperature)}">${a.temperature != null ? fix(a.temperature) : '—'}°</b><span>${esc(wxName(w.state))}</span></div>
           ${today ? `<div class="wxhl"><span>${ic('mdi:arrow-up')}${deg(today.temperature)}</span><span>${ic('mdi:arrow-down')}${deg(today.templow)}</span></div>` : ''}</div>`
       + `<div class="wxstats">${stats}</div>`
       + (hours ? `<div class="dsec">${tr("Next 24 Hours")}</div>${hours}` : '')
@@ -105,7 +106,7 @@ export class HomePanels {
       ${!show('doors') || !E.doors.length ? '' : `<div class="chip ${open.length ? 'warn' : 'good'}">${ic(open.length ? 'mdi:door-open' : 'mdi:door-closed-lock')}<span>${open.length ? tr('{0} open', open.map(d => d.name).join('، ')) : tr('All doors closed')}</span></div>`}
       ${show('locks') && unlocked.length ? `<div class="chip warn">${ic('mdi:lock-open-variant')}<span>${tr('{0} unlocked', unlocked.map(l => l.name).join(', '))}</span></div>` : ''}
       ${show('lights') && lit ? `<div class="chip" style="--c:${lit ? '#fbbf24' : '#94a3b8'}" data-act="info" data-kind="lights">${ic(lit ? 'mdi:lightbulb-on' : 'mdi:lightbulb-outline')}<span>${lit === 1 ? tr('1 light on') : tr('{0} lights on', lit)}</span></div>` : ''}
-      ${!show('temperature') || avg == null ? '' : `<div class="chip" style="--c:${avg != null ? rgb(tempRGB(avg)) : '#94a3b8'}" data-act="info" data-kind="temps">${ic('mdi:home-thermometer')}<span>${avg != null ? tr('{0}° inside', avg.toFixed(1)) : '—'}</span></div>`}
+      ${!show('temperature') || avg == null ? '' : `<div class="chip" style="--c:${avg != null ? rgb(tempRGB(avg)) : '#94a3b8'}" data-act="info" data-kind="temps">${ic('mdi:home-thermometer')}<span>${avg != null ? tr('{0}° inside', fix(avg)) : '—'}</span></div>`}
       ${!show('power') || !(E.energy.grid || E.energy.solar) ? '' : `<div class="chip" data-act="info" data-kind="power" data-id="${E.energy.grid || E.energy.solar}"${E.energy.solar && E.energy.grid ? ` data-id2="${this._solId() || E.energy.solar}"` : ''} style="--c:#fbbf24">${ic('mdi:flash')}<span>${tr('{0} now', fmtW(this._homeW()).replace(/<\/?small>/g, ''))}</span></div>`}
       ${show('people') ? `<div class="persons">${persons}</div>` : ''}`;
   }
@@ -152,7 +153,7 @@ export class HomePanels {
     // a tile shows only while its panel does: switched off in the card editor (Panels), its tile goes too
     const tiles = `
       ${this._secOff('security') ? '' : tile('security', al[1], al[2], 'Security', tr(al[0]), open ? tr('{0} open / unlocked', open) : esc(tr('All closed & locked')))}
-      ${this._secOff('climate') ? '' : tile('climate', 'mdi:home-thermometer', '#22d3ee', 'Climate', avg != null ? avg.toFixed(1) + '°' : '—', acOn ? tr('{0} AC running', acOn) : tr('All ACs off'))}
+      ${this._secOff('climate') ? '' : tile('climate', 'mdi:home-thermometer', '#22d3ee', 'Climate', avg != null ? fix(avg) + '°' : '—', acOn ? tr('{0} AC running', acOn) : tr('All ACs off'))}
       ${this._secOff('energy') ? '' : tile('energy', 'mdi:lightning-bolt', '#fbbf24', 'Power now', fmtW(home), tr('Today {0}', this._eKwh('d', 1)))}
       ${this._secOff('water') || !E.water.tank ? '' : tile('water', 'mdi:water', '#38bdf8', 'Water Tank', tank != null ? tank.toFixed(0) + '%' : '—', E.water.pumps.some(p => this.on(p.id)) ? tr('Pump running') : tr('Pumps idle'))}
       ${this._secOff('car') && this._secOff('vehicle') ? '' : tile('car', E.car.battery || !E.car.fuel ? 'mdi:car-electric' : 'mdi:car', '#34d399', 'Car', ch ? tr('Charging') : soc != null ? `${Math.round(soc)}%` : esc(tr(pretty(this.v(E.car.parking) || '—'))), ch ? fmtW(this.n(E.car.power) * (/^kw$/i.test(this.s(E.car.power)?.attributes.unit_of_measurement || '') ? 1000 : 1)) : this._secOff('vehicle') ? tr('Charger idle') : esc([this.v(E.car.lock) === 'unlocked' ? tr('Unlocked') : this.v(E.car.lock) === 'locked' ? tr('Locked') : '', this._carWhere() || ''].filter(Boolean).join(' · ') || tr('Charger idle')), this._secOff('vehicle') ? 'car' : 'vehicle')}
@@ -193,13 +194,13 @@ export class HomePanels {
         <div class="acrow" data-act="more" data-id="${a.id}"${a.power ? ` data-id2="${a.power}"` : ''}>
           <div class="acic ${on ? 'spin-' + mode : ''}">${ic(on ? (HVAC_ICON[mode] || 'mdi:air-conditioner') : 'mdi:air-conditioner')}</div>
           <div class="acn"><b>${esc(a.name)}</b><span>${on ? `${esc((m => { const x = tr(tc(m)); return x === tc(m) ? m : x; })(mode.replace(/_/g, ' ')))} → ${this._acT(a.id) ?? '—'}°` : tr("Off")}${p != null && p > 0 ? ` · ${Math.round(p)} W` : ''}</span></div>
-          <div class="act"><b style="color:${rgb(tempRGB(t))}">${t != null ? Number(t).toFixed(1) + '°' : '—'}</b>${h != null ? `<span>${ic('mdi:water-percent')}${Math.round(h)}%</span>` : ''}</div>
+          <div class="act"><b style="color:${rgb(tempRGB(t))}">${t != null ? fix(t) + '°' : '—'}</b>${h != null ? `<span>${ic('mdi:water-percent')}${Math.round(h)}%</span>` : ''}</div>
           <button class="pow ${on ? 'on' : ''}" data-act="acpow" data-id="${a.id}">${ic('mdi:power')}</button>
         </div>${ctl}</div>`;
     }).join('');
     const rooms = ROOMS.filter(r => r.temp && this.s(r.temp)).map(r => {
       const t = this.n(r.temp), h = r.hum ? this.n(r.hum) : null;
-      return `<button class="rtemp" data-act="more" data-id="${r.temp}"${r.hum ? ` data-id2="${r.hum}"` : ''} style="--c:${rgb(tempRGB(t))}">${ic(r.icon)}<span>${esc(r.name)}</span><b>${t != null ? t.toFixed(1) + '°' : '—'}</b>${h != null ? `<em>${Math.round(h)}%</em>` : ''}</button>`;
+      return `<button class="rtemp" data-act="more" data-id="${r.temp}"${r.hum ? ` data-id2="${r.hum}"` : ''} style="--c:${rgb(tempRGB(t))}">${ic(r.icon)}<span>${esc(r.name)}</span><b>${t != null ? fix(t) + '°' : '—'}</b>${h != null ? `<em>${Math.round(h)}%</em>` : ''}</button>`;
     }).join('');
     return `<div class="ch">${ic('mdi:air-conditioner')}<h3>${tr("Climate")}</h3><span class="pill">${tr('{0} running', E.acs.filter(a => this.climOn(a.id)).length)}</span></div>
       <div class="rtemps">${rooms}</div>
@@ -275,7 +276,7 @@ export class HomePanels {
     ];
     const plugs = (r.plugs || []).filter(p => this.s(p.id)).map(p => {
       const on = this.on(p.id); const w = this.n(p.power); const drawing = on && (w ?? 0) > 1.5, chg = drawing && plugCharger(p);
-      const val = !on ? tr('Off') : chg ? tr('Charging · {0} W', w.toFixed(1)) : drawing ? tr('On · {0} W', w < 10 ? w.toFixed(1) : Math.round(w)) : p.power ? tr('On · idle') : tr('On');
+      const val = !on ? tr('Off') : chg ? tr('Charging · {0} W', fix(w)) : drawing ? tr('On · {0} W', w < 10 ? fix(w) : Math.round(w)) : p.power ? tr('On · idle') : tr('On');
       return [p.id, `<button class="lrow ${on ? 'on cool' : ''}" data-act="toggle" data-id="${p.id}"${p.power ? ` data-id2="${p.power}"` : ''}>${ic(chg ? 'mdi:battery-charging' : plugIcon(this, p), on && SMART && nameIcon(p.id, p.name) === 'mdi:fan' ? 'spin' : '')}<span>${esc(p.name)}</span><b>${val}</b></button>`];
     });
     // on / off sensors say someone is there, not how many (people.js)
@@ -291,7 +292,7 @@ export class HomePanels {
     const apList = this._apList(r), apIds = new Set(apList.map(a => a.f?.idx)), aps = apList.map(a => [a.main, this._apRow(a)]);
     const pieces = FURN.filter(f => f.room === r.id && f.entities?.length && !apIds.has(f.idx));
     const focus = pieces.find(f => f.idx === this._fsel);
-    const carVal = (f, id) => (f.type === 'car' && id === carSensor(f) ? (this.carParked(id, f.parked_state) ? { val: tr('Parked'), on: true, icon: 'mdi:car' } : { val: tr('Away'), icon: 'mdi:car-off' }) : {});
+    const carVal = (f, id) => (f.type === 'car' && id === carSensor(f) ? (BAD.includes(this.v(id) ?? 'unavailable') ? { val: tr('Unavailable'), icon: 'mdi:car-off' } : this.carParked(id, f.parked_state) ? { val: tr('Parked'), on: true, icon: 'mdi:car' } : { val: tr('Away'), icon: 'mdi:car-off' }) : {});
     const piece = (f, ids, cls = '') => `<div class="fgrp ${cls}"><div class="fhd">${ic(furnIcon(f))}<span>${esc(furnName(f))}</span></div>${ids.map(id => this._entRow(id, { name: r.names?.[id], ...carVal(f, id) })).join('')}</div>`;
     if (focus && grouped) { // a piece tapped in the 3D view: only what it is linked to, device by device, as in the room's own pop-up
       const ids = this._pieceIds(focus), ds = [...new Set(ids.map(dev.of))], one = ds.length === 1 && ds[0] ? dev.name(ds[0]) : '';
@@ -338,9 +339,9 @@ export class HomePanels {
       ${ordering ? `<div class="ordhint">${ic("mdi:information-outline")}<span>${tr('Drag rows by their grip or use the arrows, then tap ✓ to save the order.')}</span></div>` : ''}
       ${focus && !ordering ? piece(focus, focus.entities, 'focus') : ''}
       ${!ordering && (t != null || h != null || reads.length) ? `<div class="dstats">
-        ${t != null ? `<div data-act="more" data-id="${r.temp}"><b style="color:${rgb(tempRGB(t))}">${t.toFixed(1)}°</b><span>${rdName('temperature', r.temp)}</span></div>` : ''}
+        ${t != null ? `<div data-act="more" data-id="${r.temp}"><b style="color:${rgb(tempRGB(t))}">${fix(t)}°</b><span>${rdName('temperature', r.temp)}</span></div>` : ''}
         ${h != null ? `<div data-act="more" data-id="${r.hum}"><b class="blue">${Math.round(h)}%</b><span>${rdName('humidity', r.hum)}</span></div>` : ''}
-        ${reads.map(([k, id]) => `<div data-act="more" data-id="${id}"><b>${k === 'temperature' || k === 'humidity' ? (this.n(id, k) == null ? '—' : k === 'temperature' ? this.n(id).toFixed(1) + '°' : Math.round(this.n(id, k)) + '%') : this.f(id, k === 'illuminance' || k === 'co2' ? 0 : 1)}</b><span>${rdName(k, id)}</span></div>`).join('')}
+        ${reads.map(([k, id]) => `<div data-act="more" data-id="${id}"><b>${k === 'temperature' || k === 'humidity' ? (this.n(id, k) == null ? '—' : k === 'temperature' ? fix(this.n(id)) + '°' : Math.round(this.n(id, k)) + '%') : this.f(id, k === 'illuminance' || k === 'co2' ? 0 : 1)}</b><span>${rdName(k, id)}</span></div>`).join('')}
       </div>` : ''}
       ${grouped ? byDev : `${ordering ? '' : ac}
       ${!ordering && lights.length > 1 && this._allLightsOn(r) ? this._allLightsHead(r) + fold('l', sorted(lights).map(p => p[1])) : sec('Lights', 'l', lights)}
@@ -361,13 +362,17 @@ export class HomePanels {
     const placed = FURN.filter(f => f.room === r.id && (f.level ?? 0) === (r.level ?? 0) && (f.entities?.length || f.twin != null)); // what is on the roof over it is seen on the roof
     for (const f of placed) { const k = f.twin != null ? 't' + f.twin : `${f.type}|${[...f.entities].sort().join()}`; if (on.has(k)) on.get(k).ix.push(f.idx); else on.set(k, { f, ix: [f.idx] }); }
     const say = f => {
-      const id = f.entities[0]; if (!id) return [tr('No sensors'), false]; if (aps.has(f.idx)) { const x = this._apRow(aps.get(f.idx)); return [cell(x), isOn(x)]; }
+      const id = f.entities[0]; if (!id) return [tr('No sensors'), false];
+      if (f.entities.every(e => this.s(e) && BAD.includes(this.v(e)) && !/^(input_)?(button|select)\.|^scene\./.test(e))) return [tr('Unavailable'), false];
+      const w = f.type === 'router' && twinsOf(this._config).find(x => String(x.id) === String(f.twin)), io = w ? [['↓', w.sensors?.download], ['↑', w.sensors?.upload]].filter(([, e]) => e && this.s(e)) : [];
+      if (io.length && !(w.sensors.state && ['off', 'not_home', ...BAD].includes(this.v(w.sensors.state)))) return [io.map(([a, e]) => `${a} ${cell(this._entRow(e))}`).join(' · '), false]; // a router: what comes down and what goes up
+      if (aps.has(f.idx)) { const x = this._apRow(aps.get(f.idx)); return [cell(x), isOn(x)]; }
       if (f.on_state != null) { const v = f.entities.map(e => this.v(e)).filter(v => v != null && !BAD.includes(v)), lit = v.includes(f.on_state === true ? 'on' : f.on_state === false ? 'off' : String(f.on_state)); return [v.length ? tr(lit ? 'On' : 'Off') : tr('Unavailable'), lit]; }
       const x = this._entRow(id, carVal(f, id)); return [cell(x), isOn(x) || (id.startsWith('climate.') && this.climOn(id))];
     };
     const row = ({ f, ix }) => { const [v, lit] = say(f), k = ix.join(), nm = f.name || (f.entities[0] && this.s(f.entities[0])?.attributes.friendly_name) || furnName(f); return [nm, `<button class="mrow rdev${lit ? ' on' : ''}${this._rdev === k ? ' cur' : ''}" data-act="rdev" data-k="${k}" aria-pressed="${this._rdev === k}">${ic(furnIcon(f))}<span>${esc(nm)}</span><b>${v}</b>${ic('mdi:crosshairs-gps', 'rgo')}</button>`]; };
     const byName = (a, b) => a[0].localeCompare(b[0], uiLang()), A = [...on.values()].map(row).sort(byName);
-    const says = [t != null ? `${t.toFixed(1)}°` : '', h != null ? `${Math.round(h)}%` : '', ...reads.map(([k, id]) => (k === 'temperature' ? (this.n(id) == null ? '' : this.n(id).toFixed(1) + '°') : k === 'humidity' ? (this.n(id) == null ? '' : Math.round(this.n(id)) + '%') : this.f(id, k === 'illuminance' || k === 'co2' ? 0 : 1)))].filter(Boolean).join(' · ');
+    const says = [t != null ? `${fix(t)}°` : '', h != null ? `${Math.round(h)}%` : '', ...reads.map(([k, id]) => (k === 'temperature' ? (this.n(id) == null ? '' : fix(this.n(id)) + '°') : k === 'humidity' ? (this.n(id) == null ? '' : Math.round(this.n(id)) + '%') : this.f(id, k === 'illuminance' || k === 'co2' ? 0 : 1)))].filter(Boolean).join(' · ');
     return `<div class="dh">${ic(r.icon)}<h3>${esc(r.name)}${says ? `<small class="rsay">${says}</small>` : ''}</h3><button class="ibtn" data-act="close" aria-label="${tr('Close')}">${ic('mdi:close')}</button></div>
       ${A.map(x => x[1]).join('')}
       ${A.length ? '' : `<div class="empty">${ic('mdi:information-outline')} ${tr('This room has no devices yet. Add them in the card editor: Rooms → Sensors and Digital twins.')}</div>`}`;
@@ -496,7 +501,7 @@ export class HomePanels {
     const name = esc(o.name || tc(a.friendly_name || id));
     const icon = o.icon || (SMART && !(a.device_class && DC_ICON[a.device_class]) && NAMED_DOMAINS.includes(d) && nameIcon(id, o.name || a.friendly_name)) || a.icon || domIcon(d, v, a);
     if (o.val != null) return `<div class="mrow ${o.on ? 'on' : ''}" data-act="more" data-id="${id}">${ic(icon)}<span>${name}</span><b>${esc(o.val)}</b></div>`;
-    if (bad) return `<div class="mrow na" data-act="more" data-id="${id}">${ic(icon)}<span>${name}</span><b>${esc(pretty(v))}</b></div>`;
+    if (bad) return `<div class="mrow na" data-act="more" data-id="${id}">${ic(icon)}<span>${name}</span><b>${esc(tr(v === 'unknown' ? 'Unknown' : 'Unavailable'))}</b></div>`;
     if ((d === 'cover' || d === 'valve') && (a.supported_features & 4 || a.supported_features & 8)) return this._posRow(id, d, a, v, name, icon);
     if (TOGGLE_DOMAINS.includes(d)) {
       const on = ['on', 'open', 'opening'].includes(v);
@@ -512,7 +517,7 @@ export class HomePanels {
     if (d === 'button' || d === 'input_button') return `<button class="lrow" data-act="press" data-id="${id}">${ic(icon)}<span>${name}</span><b>${tr('Press')}</b></button>`;
     let val;
     if (d === 'binary_sensor') val = tr(BIN_LABEL[a.device_class]?.[v === 'on' ? 0 : 1] || (v === 'on' ? 'On' : tr("Off")));
-    else if (!isNaN(parseFloat(v)) && isFinite(v)) { const x = parseFloat(v); val = `${Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 10) / 10}${a.unit_of_measurement ? ' ' + a.unit_of_measurement : ''}`; }
+    else if (!isNaN(parseFloat(v)) && isFinite(v)) { const x = parseFloat(v); val = `${Math.abs(x) >= 100 ? Math.round(x) : dec(Math.round(x * 10) / 10)}${a.unit_of_measurement ? ' ' + a.unit_of_measurement : ''}`; }
     else val = tr(pretty(v));
     const active = this.on(id) || (d === 'climate' && this.climOn(id));
     return `<div class="mrow ${active ? 'on' : ''}" data-act="more" data-id="${id}">${ic(icon)}<span>${name}</span><b>${bidi(esc(val))}</b></div>`; // "12.5 L/min" stays in its order in Arabic

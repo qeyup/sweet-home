@@ -11,7 +11,7 @@ import INTER_TR from './fonts/inter-turkish-wght-normal.woff2'; // …and its Tu
 import MARCELLUS_EXT from './fonts/marcellus-latin-ext-400-normal.woff2';
 import MARCELLUS from './fonts/marcellus-latin-400-normal.woff2'; // Marcellus, the Frieren theme's titles and clock (SIL Open Font License 1.1, see src/fonts/OFL-Marcellus.txt)
 import { buildModel, PLACED_TYPE, cleanConfig, movePiece, tabLabels, tabBadge, ownCardIds, tabCards, cardsOff } from './model.js';
-import { t as tr, setLang, isRTL, uiLang } from './i18n.js';
+import { t as tr, setLang, isRTL, uiLang, fix } from './i18n.js';
 import { VERSION, furnName, furnIcon, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
 import './twincard.js';
 import { twinsOf, focusOf, cardOfTwin, withExprs, hasExpr, isMade } from './twins.js';
@@ -311,7 +311,7 @@ export class SweetHomeCard extends HTMLElement {
     const st = this.s(id); if (!st || BAD.includes(st.state)) return '—';
     const x = parseFloat(st.state); if (isNaN(x)) return esc(st.state);
     const u = unit ? (st.attributes.unit_of_measurement || '') : '';
-    return bidi(`${x.toFixed(d)}${u ? `<small>${esc(u)}</small>` : ''}`);
+    return bidi(`${fix(x, d)}${u ? `<small>${esc(u)}</small>` : ''}`);
   }
   // an entrance (gate, garage door…): open / closed / moving / bad (unavailable) / unknown (a relay without a sensor)
   // Sensors: a contact sensor (on = open), a cover or lock, or a text sensor such as Frigate's state classification
@@ -342,8 +342,9 @@ export class SweetHomeCard extends HTMLElement {
   carParked(id, want) {
     if (!id) return true;
     const v = String(this.v(id) ?? ''), d = id.split('.')[0];
-    if (want != null) return String(want).toLowerCase().split(',').some(w => w.trim() === v.toLowerCase());
-    if (BAD.includes(v)) return true;
+    if (want != null && String(want).toLowerCase().split(',').some(w => w.trim() === v.toLowerCase())) return true;
+    if (!v || BAD.includes(v)) return true; // it says nothing: left where it is
+    if (want != null) return false;
     if (d === 'binary_sensor' || d === 'input_boolean' || d === 'switch') return v === 'on';
     if (d === 'device_tracker' || d === 'person') return v === 'home';
     return ['on', 'home', 'parked', 'present', 'occupied', 'detected', 'true', 'yes'].includes(v.toLowerCase()) || (!isNaN(parseFloat(v)) && parseFloat(v) > 0);
@@ -925,13 +926,13 @@ export class SweetHomeCard extends HTMLElement {
     } else {
       const rows = ROOMS.filter(r => r.temp && this.s(r.temp) || r.temp2).map(r => {
         const t = this.roomTemp(r), h = r.hum ? this.n(r.hum, 'humidity') : null, ac = r.climate && this.climOn(r.climate);
-        return `<div class="mrow trow" data-act="more" data-id="${r.temp}">${ic(r.icon)}<span>${esc(r.name)}</span>${ac ? acIcon(this.s(r.climate)) : ''}${h != null ? `<em>${Math.round(h)}%</em>` : ''}<b style="color:${t != null ? rgb(tempRGB(t)) : 'inherit'}">${t != null ? t.toFixed(1) + '°' : '—'}</b></div>`;
+        return `<div class="mrow trow" data-act="more" data-id="${r.temp}">${ic(r.icon)}<span>${esc(r.name)}</span>${ac ? acIcon(this.s(r.climate)) : ''}${h != null ? `<em>${Math.round(h)}%</em>` : ''}<b style="color:${t != null ? rgb(tempRGB(t)) : 'inherit'}">${t != null ? fix(t) + '°' : '—'}</b></div>`;
       }).join('');
       const inside = ROOMS.filter(r => r.temp && !r.outdoor).map(r => this.roomTemp(r)).filter(x => x != null);
       const avg = inside.length ? inside.reduce((a, b) => a + b, 0) / inside.length : null;
       const w = this.s(E.weather);
-      const out = w ? `<div class="dsec">${tr("Outside")}</div><div class="mrow trow" data-act="info" data-kind="weather" data-id="${E.weather}">${ic(WEATHER_ICON[w.state] || 'mdi:weather-partly-cloudy')}<span>${esc(wxName(w.state))}</span>${w.attributes.humidity != null ? `<em>${Math.round(w.attributes.humidity)}%</em>` : ''}${isFinite(parseFloat(w.attributes.temperature)) ? `<b style="color:${rgb(tempRGB(Number(w.attributes.temperature)))}">${Number(w.attributes.temperature).toFixed(1)}°</b>` : '<b>—</b>'}</div>` : '';
-      html = head('mdi:home-thermometer', tr("Temperatures"), avg != null ? `Average ${avg.toFixed(1)}° · ${Math.min(...inside).toFixed(1)}° – ${Math.max(...inside).toFixed(1)}°` : tr("No readings"))
+      const out = w ? `<div class="dsec">${tr("Outside")}</div><div class="mrow trow" data-act="info" data-kind="weather" data-id="${E.weather}">${ic(WEATHER_ICON[w.state] || 'mdi:weather-partly-cloudy')}<span>${esc(wxName(w.state))}</span>${w.attributes.humidity != null ? `<em>${Math.round(w.attributes.humidity)}%</em>` : ''}${isFinite(parseFloat(w.attributes.temperature)) ? `<b style="color:${rgb(tempRGB(Number(w.attributes.temperature)))}">${fix(w.attributes.temperature)}°</b>` : '<b>—</b>'}</div>` : '';
+      html = head('mdi:home-thermometer', tr("Temperatures"), avg != null ? `${tr('Average')} ${fix(avg)}° · ${fix(Math.min(...inside))}° – ${fix(Math.max(...inside))}°` : tr("No readings"))
         + `<div class="dsec">${tr("Rooms")}</div>${rows}${out}`;
     }
     if (this._ha) html = haInline(html); // the Home Assistant theme: inline colours in its colours
@@ -1589,18 +1590,19 @@ export class SweetHomeCard extends HTMLElement {
     if (idx != null) { const f = FURN[idx]; if (!mesh || f?.type !== 'floorheat' || !ROOM[f.room]) return false; room = f.room; }
     return room == null || !!this._three?.hasBall?.(room);
   }
-  // the twin whose card a tap on this piece opens: one with a card of its own, or any that is not a camera (its live window) nor an
-  // appliance (its device card)
+  // the twin whose card a tap on this piece opens: one with a card of its own, or any that is not a camera (its live window)
   _twinOf(f) {
     const w = f?.twin != null && twinsOf(this._config).find(x => String(x.id) === String(f.twin)); if (!w || !this._hass) return null;
-    if (cardOfTwin(w, this._hass).auto && !hasExpr(w) && ((f.type === 'camera' && this.cameraOf(f)) || this._apPiece(f))) return null; return w;
+    if (cardOfTwin(w, this._hass).auto && !hasExpr(w) && f.type === 'camera' && this.cameraOf(f)) return null; return w;
   }
+  // where a piece is: its room, or the roof it stands on
+  _whereOf(f) { const r = ROOM[f.room], l = (f.level ?? 0) !== (r?.level ?? 0) && (MODEL.levels || []).find(x => x.level === f.level && x.over != null); return l ? tr(l.name || 'Roof') : r?.name || ''; }
   // its card, made once in the sheet and given each new state
   _twinSheet(box) {
     const idx = Number(this._info.slice(3)), f = FURN[idx], w = this._twinOf(f); if (!w) { this._closeSheet(); return; }
     let e = box.querySelector('sweet-home-twin-card'); if (e) { e.hass = this._hass; return; }
     e = document.createElement('sweet-home-twin-card');
-    e.data = { twin: w, name: f.name || w.name || furnName(f), icon: furnIcon(f), room: ROOM[f.room]?.name || '', api: { call: (d, s, x) => { this.haptic('light'); return this.call(d, s, x); }, more: id => this.more(id), cam: id => this._openCam(f, id), close: () => this._closeSheet() } };
+    e.data = { twin: w, name: f.name || w.name || furnName(f), icon: furnIcon(f), room: this._whereOf(f), api: { call: (d, s, x) => { this.haptic('light'); return this.call(d, s, x); }, more: id => this.more(id), cam: id => this._openCam(f, id), close: () => this._closeSheet() } };
     e.hass = this._hass; box.replaceChildren(e);
   }
   _selectFurn(idx) {

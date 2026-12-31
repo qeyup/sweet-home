@@ -2,8 +2,10 @@
 // title, 1 to 3 columns and a list of items, each an entity shown as a row, a large value, a graph or a bar, a heading, or any
 // Home Assistant card. Without `card` it lists the twin's sensors and the rest of their devices. The same element shows it in
 // the card's pop-up and, with nothing it does reaching a device, in the editor. What it lists (`cardOfTwin`, in twins.js) is unit-tested in test/model.test.mjs.
-import { t as tr, isRTL, uiLang } from './i18n.js';
-import { esc, ic, pretty, domIcon, BAD, BIN_LABEL } from './core.js';
+import { t as tr, isRTL, uiLang, dec, haSay } from './i18n.js';
+import { esc, ic, pretty, domIcon, BAD, BIN_LABEL, stageSay } from './core.js';
+import { stageOf, stateWord } from './appliances.js';
+import { PIECE_KINDS } from './devcard.js';
 import { cardOfTwin, domOf, SHOW_AS } from './twins.js';
 
 const num = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v));
@@ -14,17 +16,17 @@ function shortName(id, H) {
   const st = H.states[id], full = String(st?.attributes.friendly_name || id), D = H.devices?.[H.entities?.[id]?.device_id], n = D?.name_by_user || D?.name || '';
   const rest = n && full.toLowerCase().startsWith(n.toLowerCase() + ' ') ? full.slice(n.length + 1).trim() : full; return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
-export function valueOf(st, H) {
+// `stage`: the status of an appliance, said by what it means when its own word has no translation
+export function valueOf(st, H, stage) {
   if (!st) return '—'; const v = st.state, a = st.attributes, d = domOf(st.entity_id);
   if (v === 'unavailable') return tr('Unavailable'); if (v === 'unknown') return tr('Unknown');
-  if (d === 'climate') return a.current_temperature != null ? `${a.current_temperature}°` : v === 'off' ? tr('Off') : pretty(v);
+  if (d === 'climate') return a.current_temperature != null ? `${dec(a.current_temperature)}°` : v === 'off' ? tr('Off') : pretty(v);
   if (a.unit_of_measurement && !isNaN(Number(v))) return `${Number(v).toLocaleString(uiLang(), { maximumFractionDigits: 2 })} ${a.unit_of_measurement}`;
-  let s; try { s = H.formatEntityState?.(st); } catch (e) { /* not ready */ }
-  if (s && s !== v) return s;
+  const s = haSay(H, st); if (s && s !== v && !(stage && stateWord(s) === stateWord(v))) return s;
   if (d === 'binary_sensor' && ['on', 'off'].includes(v)) { const L = BIN_LABEL[a.device_class]; return tr(L ? L[v === 'on' ? 0 : 1] : v === 'on' ? 'On' : 'Off'); }
   if (['on', 'off', 'open', 'closed'].includes(v)) return tr({ on: 'On', off: 'Off', open: 'Open', closed: 'Closed' }[v]);
   if (['button', 'input_button', 'scene'].includes(d)) return '';
-  return pretty(v);
+  return stage ? stageSay(v, stageOf(v)) : pretty(v);
 }
 
 /* ---------- its element ---------- */
@@ -77,7 +79,7 @@ export class SweetHomeTwinCard extends (globalThis.HTMLElement || Object) {
     const d = domOf(id), at = st.attributes, B = (a, i, n) => `<button data-a="${a}" data-id="${esc(id)}" aria-label="${esc(n)}" title="${esc(n)}">${i.startsWith('mdi:') ? ic(i) : i}</button>`; if (BAD.includes(st.state) && !PRESSED[d]) return '';
     const sw = on => `<button class="sw" role="switch" data-a="sw" data-id="${esc(id)}" aria-checked="${on}" aria-label="${esc(shortName(id, this._h))}"></button>`;
     if (SWITCHED.includes(d)) return sw(st.state === 'on');
-    if (d === 'climate') return `${at.temperature != null ? B('-', '−', tr('Lower')) + `<b>${at.temperature}°</b>` + B('+', '+', tr('Raise')) : ''}${sw(st.state !== 'off')}`;
+    if (d === 'climate') return `${at.temperature != null ? B('-', '−', tr('Lower')) + `<b>${dec(at.temperature)}°</b>` + B('+', '+', tr('Raise')) : ''}${sw(st.state !== 'off')}`;
     if (d === 'media_player') return `${['playing', 'paused'].includes(st.state) ? B('play', st.state === 'playing' ? 'mdi:pause' : 'mdi:play', tr(st.state === 'playing' ? 'Pause' : 'Play')) : ''}${sw(!['off', 'standby'].includes(st.state))}`;
     if (d === 'cover' || d === 'valve') return B('open', 'mdi:arrow-up', tr('Open')) + B('stop', 'mdi:stop', tr('Stop')) + B('close', 'mdi:arrow-down', tr('Close'));
     if (PRESSED[d]) return B('press', 'mdi:gesture-tap-button', tr('Press'));
@@ -105,7 +107,7 @@ export class SweetHomeTwinCard extends (globalThis.HTMLElement || Object) {
     const d = domOf(id), name = x.name || shortName(id, this._h), icon = x.icon || st.attributes.icon || domIcon(d, st.state, st.attributes) || 'mdi:shape-outline', show = SHOW_AS.some(([k]) => k === x.show) ? x.show : 'row';
     if (d === 'camera') return `<div class="it cam${full}"><button class="p" data-a="cam" data-id="${esc(id)}">${st.attributes.entity_picture ? `<img alt="" src="${esc(this._h.hassUrl?.(st.attributes.entity_picture) ?? st.attributes.entity_picture)}">` : ''}<div class="m">${ic(icon)}<span>${esc(name)}</span></div></button></div>`;
     const c = this._ctrl(id, st), on = SWITCHED.includes(d) && st.state === 'on', lo = num(x.min, 0), hi = num(x.max, 100), v = Number(st.state);
-    const val = SWITCHED.includes(d) && show === 'row' ? '' : valueOf(st, this._h);
+    const val = SWITCHED.includes(d) && show === 'row' ? '' : valueOf(st, this._h, PIECE_KINDS[this._d.twin.type] && this._d.twin.sensors?.state === id);
     return `<div class="it ${show}${on ? ' on' : ''}${full}"><button class="m" data-a="more" data-id="${esc(id)}">${ic(icon)}<span>${esc(name)}</span>${val ? `<b>${esc(val)}</b>` : ''}</button>${c ? `<div class="c">${c}</div>` : ''}${show === 'bar' ? `<div class="prog"><i style="width:${isNaN(v) ? 0 : Math.min(100, Math.max(0, (v - lo) / (hi - lo || 1) * 100)).toFixed(1)}%"></i></div>` : show === 'graph' ? this._graph(id, x) : ''}</div>`;
   }
   _draw() {

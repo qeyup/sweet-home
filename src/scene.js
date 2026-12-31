@@ -2,14 +2,13 @@
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { doorColor, doorMaterial, grain, grainUV, isStone, pieceColor, pieceMaterial, topColor, wallTable } from './doormat.js';
 import { toColor, lineOf, inPoly, clipBox, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions, groupParts, carSensor } from './model.js';
-import { t as tr } from './i18n.js';
+import { t as tr, fix } from './i18n.js';
 import { plantParts } from './plants.js';
 import { outerWalls, bulbsAlong, treeSpot, BULB_COLORS } from './christmas.js';
 import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon, liteGL, lightsCss } from './core.js';
 import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildFloorHeat, buildRadiator, tendHeat, heatOfAll } from './heatart.js';
 import { facadeMaterial, metreUV } from './facade.js';
-import { Veil } from './veil.js';
 import { pieceHides, wallHides, wallMeets, wallOutline, wallSolid } from './walljoin.js';
 import { buildDoor } from './doorart.js';
 import { drawSurface, hexColor } from './surfaces.js';
@@ -710,14 +709,13 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const winMat = this.winMat = MODEL.frames != null ? new T.MeshStandardMaterial({ color: toColor(MODEL.frames, 0xffffff), roughness: 0.55 }) : frameMat; // the windows' frames
     // a wall piece in any direction (slanted and bent walls too: a bent one is many short pieces that overlap a little)
     // `side`: a skin on one side of a wall, `thick` deep. Where walls meet (`join`, walljoin.js) their ends are cut to fit
-    let segNo = 0; // the wall being drawn: what is made for it goes together (veil.js)
     const add = (mat, x1, z1, x2, z2, y0, h, thick, cast = true, over = thick, side = 0) => {
       const at = side ? (join?.t ?? 0) / 2 + 0.005 : 0, across = side < 0 ? [-at - thick / 2, -at + thick / 2] : [at - thick / 2, at + thick / 2];
       const len = Math.hypot(x2 - x1, z2 - z1), g = join && (over || side) ? wallSolid(T, wallOutline([x1, z1, x2, z2], join.t, join.meets, { from: across[0], to: across[1], free: over / 2 }), h) : new T.BoxGeometry(len + over, h, thick), u0 = ((x1 + x2) * (x2 - x1) + (z1 + z2) * (z2 - z1)) / 2 / (len || 1);
       const brick = mat === facade || mat === brickCap; if (facade && brick) metreUV(g, h, u0, y0);
       const m = new T.Mesh(g, mat); if (facade && brick) m.userData.uv = [u0, y0];
       const [cx, cz] = this.w((x1 + x2) / 2, (z1 + z2) / 2);
-      m.position.set(cx, y0 + h / 2, cz); m.rotation.y = -Math.atan2(z2 - z1, x2 - x1); m.castShadow = cast; m.receiveShadow = true; m.userData.wall = segNo; this._at().add(m); cur?.push(m); yard?.push(m);
+      m.position.set(cx, y0 + h / 2, cz); m.rotation.y = -Math.atan2(z2 - z1, x2 - x1); m.castShadow = cast; m.receiveShadow = true; this._at().add(m); cur?.push(m); yard?.push(m);
       if (cut) { m.userData.y0 = y0; m.userData.h = h; m.userData.cap = [capMat, brickCap, kerbMat].includes(mat); cut.push(m); }
       return m;
     };
@@ -741,7 +739,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       wallMeets(S).forEach((meets, i) => joins.set(L[i], { t: S[i].t, meets }));
     }
     for (const wallSeg of WALLS) {
-      segNo++; const [x1, z1, x2, z2, type, lvl, opt] = wallSeg; join = joins.get(wallSeg) || null;
+      const [x1, z1, x2, z2, type, lvl, opt] = wallSeg; join = joins.get(wallSeg) || null;
       const eave = (MODEL.roofs || []).find(R => R.level === (lvl ?? 0) && roofEdge(R, x1, z1, x2, z2))?.eave; // under a sloped roof the walls end at its eaves
       const o = type === 'win' ? null : opt, win = type === 'win' ? opt : null; // a window's options are its size, not a separate wall's
       this._cl = lvl ?? 0;
@@ -1932,10 +1930,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
 
   _input() {
     const T = this.T; const el = this.cv; const ptrs = new Map(); let drag = null; let pinch = null;
-    const ray = new T.Raycaster(); const v2 = new T.Vector2();
+    const ray = new T.Raycaster(); const v2 = new T.Vector2(), fwd = new T.Vector3(), aim = () => { ray.setFromCamera(v2, this.cam); ray.near = this._cut?.f ? this.cam.near / ray.ray.direction.dot(this.cam.getWorldDirection(fwd)) : 0; }; // what the cut hides is not touched
     const pickAt = (cx, cy) => {
       const b = el.getBoundingClientRect(); v2.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1);
-      ray.setFromCamera(v2, this.cam); const hit = ray.intersectObjects(this.pick, false).find(h => this._hit(h.object)); return hit?.object.userData.room || null;
+      aim(); const hit = ray.intersectObjects(this.pick, false).find(h => this._hit(h.object)); return hit?.object.userData.room || null;
     };
     // the room whose ball (its ceiling lamp) is under the finger, or a finger's width from it: the ball is small, and what is behind it is not what was meant
     const ballAt = this.ballAt = (cx, cy, most) => {
@@ -1951,14 +1949,14 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     // a furniture piece with entities under the pointer (its index), or null
     // also one behind a see-through piece that has none (`furniture_opacity`), and behind any wall: walls take no taps
     const furnAt = (cx, cy) => {
-      const b = el.getBoundingClientRect(); v2.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1); ray.setFromCamera(v2, this.cam);
+      const b = el.getBoundingClientRect(); v2.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1); aim();
       for (const { object: m } of ray.intersectObjects(this.pick, false)) if (this._hit(m)) { if (m.userData.furn != null) return m.userData.furn; if (![m.material].flat().every(q => q.transparent && q.opacity < 0.9)) return null; }
       return null;
     };
     // arrange mode: a piece under the finger is dragged across the floor instead of turning the view
     const fiAt = (cx, cy) => {
       const b = el.getBoundingClientRect(); v2.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1);
-      ray.setFromCamera(v2, this.cam); const u = ray.intersectObjects(this.pick, false).find(h => this._hit(h.object))?.object.userData; return u && u.fi != null ? u.fi : null;
+      aim(); const u = ray.intersectObjects(this.pick, false).find(h => this._hit(h.object))?.object.userData; return u && u.fi != null ? u.fi : null;
     };
     const floorPt = (cx, cy) => {
       const b = el.getBoundingClientRect(); v2.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1);
@@ -2207,6 +2205,22 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     }
     return { r, t };
   }
+  // While the camera is on a digital twin, nothing nearer to it than the device is drawn: a plane facing the camera, just in front
+  // of the device, cuts the house there (walls, doors, furniture, other devices), whatever `wall_fade` says. What is beyond it is as
+  // always. It is the camera's near plane, so it follows the view as it turns; it comes and goes with the camera's move.
+  _cutStep(k) {
+    const F = this._foc, T = this.T, cam = this.cam, on = F && F.back.level === this.level && !this.rooms[F.idx], C = (this._cut ||= { f: 0, at: null });
+    if (on) { const ids = String(F.idx).split(','), b = new T.Box3(); for (const q of this.fpieces || []) if (ids.includes(String(q.f.idx)) && q.bb && !q.bb.isEmpty()) b.union(q.bb); C.at = b.isEmpty() ? null : b; }
+    const goal = on && C.at ? 1 : 0, d = goal - C.f; if (Math.abs(d) < 0.01) C.f = goal; else C.f += d * k;
+    let near = 0.1;
+    if (C.f && C.at) {
+      const { min: a, max: z } = C.at, dir = cam.getWorldDirection(new T.Vector3()), p = new T.Vector3(); let m = Infinity;
+      for (const x of [a.x, z.x]) for (const y of [a.y, z.y]) for (const w of [a.z, z.z]) m = Math.min(m, p.set(x, y, w).sub(cam.position).dot(dir));
+      near = Math.max(0.1, 0.1 + (m - 0.13) * C.f);
+    } else C.at = null;
+    if (Math.abs(near - cam.near) > 1e-4) { cam.near = near; cam.updateProjectionMatrix(); }
+    return C.f === goal ? 0 : Math.abs(d);
+  }
   unfocus() {
     const F = this._foc; this._foc = null; if (!F || F.back.level !== this.level || F.back.vmode !== this.vmode) return;
     Object.assign(this.goal, { theta: F.back.theta, phi: F.back.phi, radius: F.back.radius }); this.goal.target.copy(F.back.target); this._dirty = true; this._wake?.();
@@ -2351,7 +2365,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (el._sig !== sig) {
         el._sig = sig;
         el.className = `lbl ${R.anyLit ? 'lit' : ''} ${R.motion ? 'mo' : ''} ${this.sel === id ? 'sel' : ''} ${t == null ? 'nodata' : ''} ${keep ? 'keep' : ''}`;
-        el.innerHTML = `<b>${esc(r.name)}</b>${t != null ? `<span class="t" style="color:${rgb(tempRGB(t))}">${t.toFixed(1)}°</span>` : ''}${h != null ? `<span class="h">${Math.round(h)}%</span>` : ''}
+        el.innerHTML = `<b>${esc(r.name)}</b>${t != null ? `<span class="t" style="color:${rgb(tempRGB(t))}">${fix(t, 1)}°</span>` : ''}${h != null ? `<span class="h">${Math.round(h)}%</span>` : ''}
           <span class="ics">${R.anyLit ? `<ha-icon${lc ? ` class="lit" style="--lc:${lc}"` : ''} icon="mdi:lightbulb-on"></ha-icon>` : ''}${ac ? acIcon(c.s(r.climate)) : ''}${R.motion ? '<ha-icon class="mo" icon="mdi:motion-sensor"></ha-icon>' : ''}${chg ? '<ha-icon class="chg" icon="mdi:battery-charging"></ha-icon>' : ''}${pIcs ? pIcs.split(',').map(i => `<ha-icon class="lplug" icon="${i}"></ha-icon>`).join('') : ''}${unl ? '<ha-icon class="unl" icon="mdi:lock-open-variant"></ha-icon>' : lkd ? '<ha-icon class="lkd" icon="mdi:lock"></ha-icon>' : ''}${dOpen ? '<ha-icon class="unl" icon="mdi:door-open"></ha-icon>' : ''}</span>`;
       }
     }
@@ -2492,7 +2506,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     this.cam.position.set(o.target.x + o.radius * sp * Math.sin(o.theta), o.target.y + o.radius * Math.cos(o.phi), o.target.z + o.radius * sp * Math.cos(o.theta));
     this.cam.lookAt(o.target);
     if (this.below && this._belowOn() !== this.deepOn) { this.deepOn = this._belowOn(); this._lowerGround(); this.renderer.shadowMap.needsUpdate = true; }
-    mv += this._fadeWalls(k) + this._fadeRoofs(k) + (this.veil ||= new Veil(T, this)).step(k);
+    mv += this._fadeWalls(k) + this._fadeRoofs(k) + this._cutStep(k);
 
     const day = this.day ?? 0.6;
     this.hemi.intensity = 1.05 + 0.5 * day;
@@ -2734,7 +2748,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const zbOn = this.mode === 'zigbee';
     for (const L of this.zbLines || []) L.line.visible = zbOn && L.lvl === this.level; // Zigbee mode: the arcs
     this._rlUpdate();
-    this.veil?.on(); try { this.renderer.render(this.scene, this.cam); } finally { this.veil?.off(); }
+    this.renderer.render(this.scene, this.cam);
     // labels
     const W = this.vp.clientWidth, H = this.vp.clientHeight; const v = new T.Vector3();
     const plain = !!this.card?._noLabels?.(); this.lblLayer.classList.toggle('plain', plain); // no labels over the rooms: only the degrees, written on them, in the temperature layer
@@ -2742,7 +2756,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const R = this.rooms[id]; const el = this.lbls[id];
       if (plain && (this.mode !== 'climate' || R.temp == null)) { el.style.display = 'none'; continue; }
       v.set(R.cx, plain ? (R.r.elev || 0) + 0.1 : R.r.labelY ?? 1.75, R.cz).project(this.cam);
-      if (v.z > 1 || R.r.level !== this.level || (R.r.noLabel && this.sel !== id)) { el.style.display = 'none'; continue; } // `label: false`: only while selected
+      if (Math.abs(v.z) > 1 || R.r.level !== this.level || (R.r.noLabel && this.sel !== id)) { el.style.display = 'none'; continue; } // `label: false`: only while selected
       el.style.display = '';
       const lx = (v.x + 1) / 2 * W, ly = (1 - v.y) / 2 * H; el._x = lx; el._y = ly;
       el.style.transform = `translate(-50%,${plain ? -50 : -100}%) translate(${lx.toFixed(1)}px,${ly.toFixed(1)}px)`;
@@ -2770,7 +2784,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     for (const B of this.badges || []) { // lock badge names, just above the badge
       if (!B.el) continue;
       v.set(B.x, B.b.y + 0.2, B.z).project(this.cam);
-      if (v.z > 1 || (B.b.level ?? 0) !== this.level) { B.el.style.display = 'none'; continue; }
+      if (Math.abs(v.z) > 1 || (B.b.level ?? 0) !== this.level) { B.el.style.display = 'none'; continue; }
       B.el.style.display = '';
       B.el.style.transform = `translate(-50%,-100%) translate(${((v.x + 1) / 2 * W).toFixed(1)}px,${((1 - v.y) / 2 * H).toFixed(1)}px)`;
     }
@@ -2778,7 +2792,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (!P.el) continue;
       if (P.dyn) v.set(P.dyn.position.x, P.y, P.dyn.position.z); else v.set(P.x, P.y, P.z);
       v.project(this.cam);
-      if (v.z > 1 || (P.f.level ?? 0) !== this.level) { P.el.style.display = 'none'; continue; }
+      if (Math.abs(v.z) > 1 || (P.f.level ?? 0) !== this.level) { P.el.style.display = 'none'; continue; }
       P.el.style.display = '';
       P.el.style.transform = `translate(-50%,-50%) translate(${((v.x + 1) / 2 * W).toFixed(1)}px,${((1 - v.y) / 2 * H).toFixed(1)}px)`;
     }

@@ -4,7 +4,7 @@
  */
 import { FURN_TYPES, CARD_ORDER } from './model.js';
 export { CARD_ORDER };
-import { t as tr, uiLang as cardLang } from './i18n.js';
+import { t as tr, uiLang as cardLang, fix } from './i18n.js';
 
 export const VERSION = typeof __SH_VERSION__ !== 'undefined' ? __SH_VERSION__ : 'dev';
 
@@ -213,6 +213,9 @@ export const pretty = o => {
   if (s === s.toUpperCase()) s = s.toLowerCase();
   return tr(s.charAt(0).toUpperCase() + s.slice(1)); // a state shown to the user: in the card's language
 };
+// a status word in the card's language: its own translation, else what it means (`stage`, appliances.js): "Cooking in progress" → "Running"
+export const STAGE_SAY = { run: 'Running', pause: 'Paused', wait: 'Waiting to start', action: 'Needs attention', error: 'Problem', done: 'Finished', idle: 'Ready', off: 'Off', on: 'On' };
+export const stageSay = (v, stage) => { const s = String(v ?? '').replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim().toLowerCase(), en = s.charAt(0).toUpperCase() + s.slice(1), own = tr(en); return own === en && cardLang() !== 'en' && STAGE_SAY[stage] ? tr(STAGE_SAY[stage]) : own; };
 // entities a tap switches on / off
 export const TOGGLE_DOMAINS = ['light', 'switch', 'fan', 'input_boolean', 'siren', 'humidifier', 'cover', 'valve', 'automation', 'remote', 'vacuum'];
 // binary sensor wording by device class: [on, off]
@@ -276,7 +279,7 @@ export const ALL_TABS = [
 // a value shown inside text (numbers with units, English option names): <bdi> lays it out by its own direction, so in
 // Arabic "-75 dBm" and "2 hours" don't come out as "dBm 75-" and "hours 2"
 export const bidi = h => `<bdi>${h}</bdi>`;
-export const fmtW = w => { if (w == null || isNaN(w)) return '—'; const a = Math.abs(w); return bidi(a >= 1000 ? `${(w / 1000).toFixed(2)}<small>kW</small>` : `${Math.round(w)}<small>W</small>`); };
+export const fmtW = w => { if (w == null || isNaN(w)) return '—'; const a = Math.abs(w); return bidi(a >= 1000 ? `${fix(w / 1000, 2)}<small>kW</small>` : `${Math.round(w)}<small>W</small>`); };
 export const wxName = st => tr(tc(String(st || '').replace('partlycloudy', 'partly cloudy').replace(/-/g, ' ')));
 export const WEATHER_ICON = { 'clear-night': 'mdi:weather-night', cloudy: 'mdi:weather-cloudy', fog: 'mdi:weather-fog', hail: 'mdi:weather-hail', lightning: 'mdi:weather-lightning', 'lightning-rainy': 'mdi:weather-lightning-rainy', partlycloudy: 'mdi:weather-partly-cloudy', pouring: 'mdi:weather-pouring', rainy: 'mdi:weather-rainy', snowy: 'mdi:weather-snowy', 'snowy-rainy': 'mdi:weather-snowy-rainy', sunny: 'mdi:weather-sunny', windy: 'mdi:weather-windy', 'windy-variant': 'mdi:weather-windy-variant', exceptional: 'mdi:alert-circle-outline' };
 export const ACT_MODE = { heating: 'heat', cooling: 'cool', drying: 'dry', fan: 'fan_only' };

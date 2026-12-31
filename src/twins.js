@@ -169,6 +169,7 @@ export function expandTwins(cfg) {
 export const SHOW_AS = [['row', 'Row'], ['big', 'Large value'], ['graph', 'Graph'], ['bar', 'Bar']];
 // the entities of a twin, its own sensors first, then the rest of their devices (not the hidden ones, settings nor diagnostics)
 export function twinIds(w, H) {
+  if (w.type === 'solar') return [...new Set(twinSensors(w))].filter(id => H?.states?.[id]); // a string: its own power, not that of the whole inverter
   const own = rolesOfTwin(w.type).flatMap(r => arr(w.sensors?.[r.k])).filter(v => !isExpr(v)).map(idOf).filter(Boolean), E = H?.entities || {}, D = new Set(own.map(id => E[id]?.device_id).filter(Boolean));
   return [...new Set([...twinSensors(w), ...(D.size ? Object.keys(E).filter(id => D.has(E[id].device_id) && !E[id].hidden && !E[id].entity_category) : [])])].filter(id => H?.states?.[id]);
 }
