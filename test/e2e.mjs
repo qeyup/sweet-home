@@ -3906,12 +3906,17 @@ try {
   }); check('Sweet Home 3D: a room\u2019s ball lists its devices, half the window at most, and the camera goes to the one tapped', r === true, r); }
   { const r = await p.evaluate(async () => { // the floors under the shown one: clear windows with the rooms behind them, and a roof on a floor of its own
     const lv0 = card._level, cfg = card._config, wait = ms => new Promise(r => setTimeout(r, ms)), room = (id, level, furniture) => ({ id, name: id, level, points: [[0, 0], [6, 0], [6, 5], [0, 5]], furniture });
-    card.setConfig({ ...cfg, room: undefined, floors_below: true, house: { facade: 'brick', rooms: [room('low', 0, [{ type: 'table', x: 3, z: 2 }, { type: 'fridge', x: 1, z: 1, entity: 'sensor.zz_sun' }]), room('up', 1, [{ type: 'solar', x: 3, z: 4 }])], windows: [[1, 5, 4, 5]], roofs: [{ from: [0, 0], to: [6, 5], own_floor: true }] } });
+    card.setConfig({ ...cfg, room: undefined, floors_below: true, house: { facade: 'brick', rooms: [room('low', 0, [{ type: 'table', x: 3, z: 2 }, { type: 'fridge', x: 2.5, z: 1, entity: 'sensor.zz_sun' }]), room('up', 1, [{ type: 'solar', x: 3, z: 4 }])], windows: [[1, 5, 4, 5]], roofs: [{ from: [0, 0], to: [6, 5], own_floor: true }] } });
     for (let i = 0; i < 80 && !(card._three?.rooms?.low && card._three.below); i++) await wait(150);
     const S = card._three, out = { built: !!S?.below }; if (S?.below) {
       const mats = []; S.below.shells[0].traverse(m => { if (m.material) mats.push(m.material); }); out.clear = mats.some(m => m.transparent && m.opacity < 0.5);
       const own = new Set(); for (const o of S.fmov.flat ? S.fmov.flat() : Object.values(S.fmov).flat()) o.traverse(m => { if (m.material) own.add(m.material); }); out.furnished = mats.some(m => own.has(m));
       card._setLevel(1); out.attic = S.lv[1].visible && !S.lv[2].visible; card._setLevel(2); out.roof = S.lv[1].visible && S.lv[2].visible && S.roofs3[0].level === 2;
+      { // from the roof, the fridge downstairs can be tapped through the window, not through a wall, and the camera goes to it with the roof still shown
+        const P = S.fpieces.find(q => q.f.type === 'fridge'), b = S.cv.getBoundingClientRect(), y = -S.below.height + 1.4, [fx, fz] = S.w(2.5, 1.2); let got = null; card._selectFurn = i => { got = i; }; card._select = () => {};
+        const tap = z => { S.orbit.phi = S.goal.phi = 1; const [, cz] = S.w(0, z); S.cam.position.set(fx, y, cz); S.cam.lookAt(fx, y, fz); S.cam.updateMatrixWorld(); S.scene.updateMatrixWorld(true); got = null; for (const t of ['pointerdown', 'pointerup']) S.cv.dispatchEvent(new PointerEvent(t, { clientX: b.left + b.width / 2, clientY: b.top + b.height / 2, pointerId: 77, isPrimary: true, pointerType: 'mouse', bubbles: true })); return got; };
+        out.farWindow = tap(12) === P.f.idx; out.farWall = tap(-8) === null; delete card._selectFurn; delete card._select;
+        S.focusPiece(P.f.idx, { l: -0.8, r: 0.8, t: 0.8, b: -0.2 }); out.farFocus = S.goal.target.y < -1 && S.level === 2; S.unfocus(); }
     }
     if (S?.below) { // `wall_fade: ghost`: the walls keep their height and turn almost clear
       card.setConfig({ ...card._config, wall_fade: 'ghost', wall_opacity: 0.2, furniture_opacity: 0.5 }); for (let i = 0; i < 80 && (card._three === S || !card._three?.rooms?.low); i++) await wait(150);

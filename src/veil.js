@@ -3,6 +3,8 @@
 // says and with the see-through button off, and is itself again afterwards. The ball is `BALL` times as wide as the
 // device's largest side. The scene keeps its own materials: the clear copies
 // are put on just for drawing (`on` / `off` around each render), so nothing that changes a material has to know about them.
+import { boxSeen } from './seenfar.js';
+
 const CLEAR = 0.14, BALL = 3;
 // where the ball is looked at: its middle and three rings, out to its edge
 const SPOTS = [[0, 0], ...[0.34, 0.67, 0.98].flatMap((r, i) => Array.from({ length: 8 * (i + 1) }, (_, k) => { const a = k / (8 * (i + 1)) * Math.PI * 2; return [r * Math.cos(a), r * Math.sin(a)]; }))];
@@ -26,14 +28,15 @@ export class Veil {
   _find(idx) {
     const S = this.S, T = this.T, ids = String(idx).split(','), L = (S.fpieces || []).filter(q => ids.includes(String(q.f.idx)) && q.bb && !q.bb.isEmpty()), out = new Set(); if (!L.length) return out;
     const of = this._groups(), g = S.goal, s = Math.sin(g.phi), C = new T.Vector3(g.target.x + g.radius * s * Math.sin(g.theta), g.target.y + g.radius * Math.cos(g.phi), g.target.z + g.radius * s * Math.cos(g.theta));
-    const cand = [], see = o => { if (!o.visible) return; if (o.isMesh && !ids.includes(of.get(o)?.idx)) { const m = [o.material].flat()[0]; if (m && m.visible !== false && m.opacity > 0.15 && m.blending !== T.AdditiveBlending) cand.push(o); } for (const c of o.children) see(c); }; see(S.scene);
+    const cand = [], see = o => { if (!o.visible) return; if (o.isMesh && !ids.includes(of.get(o)?.idx) && !ids.includes(String(o.userData.furn))) { const m = [o.material].flat()[0]; if (m && m.visible !== false && m.opacity > 0.15 && m.blending !== T.AdditiveBlending) cand.push(o); } for (const c of o.children) see(c); }; see(S.scene);
     const V = () => new T.Vector3(), ray = new T.Raycaster(), p = V(), d = V(), e = V(), nrm = V(), size = V(), mid = V(), fwd = V(), right = V(), up = V();
     const near = new T.Box3(), meets = far => { // the units a ray meets on its way, the device behind them
       const us = new Set(); ray.far = far; if (!(far > 0)) return us;
       for (const h of ray.intersectObjects(cand, false)) { if (!h.face) continue; nrm.copy(h.face.normal).transformDirection(h.object.matrixWorld); if (nrm.dot(ray.ray.direction) > 0) nrm.negate(); if (nrm.dot(e.subVectors(mid, h.point)) < -0.02) { const u = of.get(h.object) || of.set(h.object, { meshes: [h.object] }).get(h.object); if (!(u.wall && this._box(u).intersectsBox(near) && (nrm.y > 0.5 || (u.bb.max.x - u.bb.min.x > u.bb.max.z - u.bb.min.z ? Math.abs(nrm.x) : Math.abs(nrm.z)) > 0.7))) us.add(u); } }
       return us;
     };
-    for (const { bb } of L) {
+    for (const q of L) {
+      const bb = boxSeen(S, q);
       near.copy(bb).expandByScalar(0.03); bb.getCenter(mid); bb.getSize(size); const R = Math.max(size.x, size.y, size.z) * BALL / 2, n = new Map(), own = new Map(), fr = [0.1, 0.5, 0.9]; fwd.subVectors(mid, C).normalize(); right.crossVectors(fwd, Math.abs(fwd.y) > 0.99 ? up.set(0, 0, 1) : up.set(0, 1, 0)).normalize(); up.crossVectors(right, fwd);
       for (const [x, y] of SPOTS) { p.copy(mid).addScaledVector(right, x * R).addScaledVector(up, y * R); d.subVectors(p, C); const far = d.length(); ray.set(C, d.normalize()); for (const u of meets(far - 0.01)) n.set(u, (n.get(u) || 0) + 1); }
       for (const x of fr) for (const y of fr) for (const z of fr) {

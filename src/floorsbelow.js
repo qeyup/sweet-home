@@ -54,10 +54,10 @@ function baked(T, list) {
   return out;
 }
 
-// Returns { shells: {level: group}, skirts: {level: group}, height }. A shell stands from its floor up to the next one;
+// Returns { shells: {level: group}, skirts: {level: group}, height, copies: {piece: its copies} }. A shell stands from its floor up to the next one;
 // a skirt closes the gap under an upper floor that sticks out over the one below.
 export function buildBelow(S, { rooms, walls, doors, furn, height, leans = [] }) {
-  const T = S.T, levels = [...new Set(rooms.map(r => r.level ?? 0))].sort((a, b) => a - b), shells = {}, skirts = {}, SLAB = 0.3, brim = S.ghostOp != null ? -0.02 : 0; // under walls that turn clear its top shows: just below the floor's
+  const T = S.T, levels = [...new Set(rooms.map(r => r.level ?? 0))].sort((a, b) => a - b), shells = {}, skirts = {}, copies = {}, SLAB = 0.3, brim = S.ghostOp != null ? -0.02 : 0; // under walls that turn clear its top shows: just below the floor's
   const wall = S.facade || new T.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.9 }), roof = new T.MeshStandardMaterial({ color: 0x9a948b, roughness: 0.95, side: T.DoubleSide });
   const pane = new T.MeshPhysicalMaterial({ color: 0x9ad7ff, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.12, depthWrite: false }), frame = S.winMat, plaster = new T.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.9 });
   const wells = l => furn.filter(f => f.type === 'stairs' && f.well && (rooms.find(r => r.id === f.room)?.level ?? 0) === l).map(f => f.well);
@@ -109,15 +109,15 @@ export function buildBelow(S, { rooms, walls, doors, furn, height, leans = [] })
     for (const L of own) g.add(buildLean(T, L, (x, z) => S.w(x, z), L.tint, wall));
     const still = []; // the furniture inside, which only shows through the windows
     // the garden and the rooms as they are drawn on their own floor
-    const copy = o => { const c = o.clone(true); c.traverse(m => { m.raycast = () => {}; if (m.userData.uv) m.geometry = m.geometry.clone(); if (m.userData.ceil != null) m.position.y += m.userData.lift = height - SLAB - o.position.y - m.userData.ceil; }); g.add(c); if (o.userData.live) (S.twins ||= []).push([o, c]); };
+    const copy = o => { const c = o.clone(true); c.traverse(m => { m.raycast = () => {}; if (m.userData.uv) m.geometry = m.geometry.clone(); if (m.userData.ceil != null) m.position.y += m.userData.lift = height - SLAB - o.position.y - m.userData.ceil; }); g.add(c); if (o.userData.live) (S.twins ||= []).push([o, c]); return c; };
     for (const r of here) { const R = S.rooms[r.id]; for (const m of R.floors || []) { const c = m.clone(); c.position.y += r.elev || 0; c.raycast = () => {}; g.add(c); } }
     for (const m of S.yard?.[l] || []) copy(m);
-    for (const f of furn) if (f.type !== 'floorheat') { const r = here.find(q => q.id === f.room); if (r) for (const o of S.fmov[f.idx] || []) if (r.outdoor || o.userData.live) copy(o); else still.push(o); }
+    for (const f of furn) if (f.type !== 'floorheat') { const r = here.find(q => q.id === f.room); if (r) for (const o of S.fmov[f.idx] || []) if (r.outdoor || o.userData.live) (copies[f.idx] ||= []).push(copy(o)); else still.push(o); }
     for (const m of baked(T, still)) put(g, m, false);
     for (const D of S.doors) if (D.d.gate && (D.d.level ?? 0) === l) copy(D.pivot.parent === S.lv[l] ? D.pivot : D.pivot.parent);
   });
   for (const g of [...Object.values(shells), ...Object.values(skirts)]) { g.visible = false; S.scene.add(g); }
-  return { shells, skirts, levels, height };
+  return { shells, skirts, levels, height, copies };
 }
 
 // shows what lies under floor `l` (nothing when it is off or in the floor plan); returns how deep the house goes below it

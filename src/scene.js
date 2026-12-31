@@ -13,6 +13,7 @@ import { pieceHides, wallHides, wallMeets, wallOutline, wallSolid } from './wall
 import { buildDoor } from './doorart.js';
 import { drawSurface, hexColor } from './surfaces.js';
 import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
+import { boxSeen, dropOf, seenFar } from './seenfar.js';
 import { focusView } from './twins.js';
 import { Veil } from './veil.js';
 import { NET_SIZE, buildPc, buildRouter, buildIrrigation, buildInverter, buildMeter, buildFusebox, buildSolar, onRoof, panelsOnRoof, panelsFlat } from './netart.js';
@@ -1955,6 +1956,14 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       for (const { object: m } of ray.intersectObjects(this.pick, false)) if (this._hit(m)) { if (m.userData.furn != null) return m.userData.furn; if (![m.material].flat().every(q => q.transparent && q.opacity < 0.9)) return null; }
       return null;
     };
+    // …and one of another floor that is in sight: right under the pointer, or `most` px from it (a meter in the street is small from up here)
+    const farAt = (cx, cy, most = 0) => {
+      if (this.arrange) return null; const b = el.getBoundingClientRect();
+      for (const r of most ? [most / 2, most] : [0]) for (let k = 0; k < (r ? 8 : 1); k++) {
+        v2.set(((cx + r * Math.cos(k * Math.PI / 4) - b.left) / b.width) * 2 - 1, -((cy + r * Math.sin(k * Math.PI / 4) - b.top) / b.height) * 2 + 1); ray.setFromCamera(v2, this.cam); const i = seenFar(this, ray); if (i != null) return i;
+      }
+      return null;
+    };
     // arrange mode: a piece under the finger is dragged across the floor instead of turning the view
     const fiAt = (cx, cy) => {
       const b = el.getBoundingClientRect(); v2.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1);
@@ -2022,7 +2031,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         this.lastInput = performance.now();
       } else if (e.pointerType === 'mouse') {
         const now = performance.now(); if (now - (this._lh || 0) < 50) return; this._lh = now;
-        const only = this.card._ballOnly(), r = only ? ballAt(e.clientX, e.clientY) : pickAt(e.clientX, e.clientY); let fi = only && r ? null : furnAt(e.clientX, e.clientY); if (fi != null && this.card._ballOnly(null, fi, true)) fi = null;
+        const only = this.card._ballOnly(), r = only ? ballAt(e.clientX, e.clientY) : pickAt(e.clientX, e.clientY); let fi = only && r ? null : furnAt(e.clientX, e.clientY) ?? farAt(e.clientX, e.clientY); if (fi != null && this.card._ballOnly(null, fi, true)) fi = null;
         if (r !== this.hover || fi !== this.hoverF) { this.hover = r; this.hoverF = fi; el.style.cursor = r || fi != null ? 'pointer' : 'grab'; this.sync(); }
         if (this.arrange) el.style.cursor = fiAt(e.clientX, e.clientY) != null ? 'move' : 'grab';
       }
@@ -2030,7 +2039,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const up = e => {
       if (!ptrs.delete(e.pointerId)) return;
       if (drag && !drag.moving && !drag.soft && e.type === 'pointerup' && performance.now() - drag.t < 800) {
-        const ball = ballAt(drag.sx, drag.sy), fi = ball ? null : furnAt(drag.sx, drag.sy); this.card._cvTap = performance.now(); this.card.haptic('selection');
+        const ball = ballAt(drag.sx, drag.sy), fi = ball ? null : furnAt(drag.sx, drag.sy) ?? farAt(drag.sx, drag.sy) ?? (pickAt(drag.sx, drag.sy) ? null : farAt(drag.sx, drag.sy, COARSE ? 18 : 6)); this.card._cvTap = performance.now(); this.card.haptic('selection');
         if (fi != null) { if (!this.card._ballOnly(null, fi, true)) this.card._selectFurn(fi); }
         else { const r = ball || (this.card._ballOnly() ? null : pickAt(drag.sx, drag.sy)); this.card._select(r && r === this.sel ? null : r); }
       }
@@ -2160,8 +2169,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   // `idx`: a piece, several of them (`3,14`: one device in several places), or a room's id
   focusPiece(idx, box, from) {
     const R = this.rooms[idx], T = this.T, L = R ? [] : (this.fpieces || []).filter(q => String(idx).split(',').includes(String(q.f.idx)) && q.bb && !q.bb.isEmpty()); if (!R && !L.length) return false;
-    const bb = new T.Box3(), y0 = R?.r.elev || 0; if (R) { const [x0, z0, x1, z1] = R.box; bb.set(new T.Vector3(Math.min(x0, x1), y0, Math.min(z0, z1)), new T.Vector3(Math.max(x0, x1), y0 + (R.r.outdoor ? 0.4 : 1), Math.max(z0, z1))); } else for (const q of L) bb.union(q.bb);
-    const P = { bb, f: R ? {} : L[0].f }, g = this.goal, F = this._foc, at = () => [g.theta, g.phi, g.radius, g.target.x, g.target.y, g.target.z].map(v => v.toFixed(4)).join();
+    const bb = new T.Box3(), y0 = R?.r.elev || 0; if (R) { const [x0, z0, x1, z1] = R.box; bb.set(new T.Vector3(Math.min(x0, x1), y0, Math.min(z0, z1)), new T.Vector3(Math.max(x0, x1), y0 + (R.r.outdoor ? 0.4 : 1), Math.max(z0, z1))); } else for (const q of L) bb.union(boxSeen(this, q));
+    const P = { bb, f: R ? {} : L[0].f }, low = !R && dropOf(this, P.f.level ?? 0) > 0, g = this.goal, F = this._foc, at = () => [g.theta, g.phi, g.radius, g.target.x, g.target.y, g.target.z].map(v => v.toFixed(4)).join();
     if (F?.idx === idx && F.at !== at()) return true; // moved by hand since: left where it is
     const back = from || this.viewNow(), top = this.vmode === 'top';
     const f = P.f, lit = f.type === 'group' && Array.isArray(f.parts) ? f.parts.find(q => q?.emissive) : null, dir = { n: 0, e: 90, s: 180, w: 270 }[f.facing] ?? (typeof f.facing === 'number' ? f.facing : null);
@@ -2170,7 +2179,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const V = top ? null : focusView(R ? null : f.focus); // the view its digital twin asks for
     if (!top) {
       g.phi = clamp(g.phi, 0.55, 1.05); if (P.bb.max.x - P.bb.min.x > 3 || f.type === 'solar') g.phi = Math.min(g.phi, 0.8);
-      if (V) { const m = this._frontOf(f) || n, want = (m && (m[0] || m[1]) ? Math.atan2(m[0], m[1]) : 0) + V.turn; g.phi = V.down; g.theta -= Math.atan2(Math.sin(g.theta - want), Math.cos(g.theta - want)); } // the shortest way round
+      if (V) { const m = this._frontOf(f) || n, want = (m && (m[0] || m[1]) ? Math.atan2(m[0], m[1]) : 0) + V.turn; g.phi = low ? Math.max(0.3, V.down) : V.down; /* from right above, the floors under the shown one aren't drawn */ g.theta -= Math.atan2(Math.sin(g.theta - want), Math.cos(g.theta - want)); } // the shortest way round
       else if (n && (n[0] || n[1]) && f.type !== 'solar') { const want = Math.atan2(n[0], n[1]), d = Math.atan2(Math.sin(g.theta - want), Math.cos(g.theta - want)), lim = 0.75; if (Math.abs(d) > lim) g.theta -= d - Math.sign(d) * lim; } // the shortest turn that shows its front
     }
     if (V) { const q = this.frameBox(P.bb, g.theta, g.phi, V.size, box); g.radius = q.r; g.target.copy(q.t); this._foc = { idx, back, at: at(), box }; this._dirty = true; this._wake?.(); return true; }
