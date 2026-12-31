@@ -1901,7 +1901,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const T = this.T, g = new T.Group(), w = d.w - 0.04, h = Math.min(WALL_H - 0.08, d.gh ?? 1.25);
     const bar = (x, y, bw, bh, bd = 0.05) => { const m = new T.Mesh(this._doorBox(d, bw, bh, bd, null, x, y), mat); m.position.set(x, y, 0); m.castShadow = true; g.add(m); };
     bar(w / 2, 0.12, w, 0.06); bar(w / 2, h - 0.03, w, 0.06); bar(0.03, h / 2, 0.06, h); bar(w - 0.03, h / 2, 0.06, h);
-    if (d.style === 'stained') { for (const m of ironPanel(T, w - 0.08, h - 0.14)) { m.position.x += 0.04; m.position.y += 0.1; g.add(m); } return g; } // like the panels of its wall
+    if (d.style === 'stained') { // like the panels of its wall: the glass in its upper half, plain sheet under it
+      const mid = h / 2, plate = 0.15; for (const m of ironPanel(T, w - 0.08, h - 0.05 - mid)) { m.position.x += 0.04; m.position.y += mid; g.add(m); }
+      bar(w / 2, (plate + mid) / 2, w - 0.1, mid - plate, 0.02); bar(w / 2, mid, w, 0.05); for (const k of [1, 2]) bar(k * w / 3, (plate + mid) / 2, 0.02, mid - plate, 0.032); return g;
+    }
     const n = Math.max(2, Math.round(w / 0.13));
     for (let i = 1; i < n; i++) bar(i * w / n, h / 2 + 0.04, 0.025, h - 0.14, 0.025);
     return g;

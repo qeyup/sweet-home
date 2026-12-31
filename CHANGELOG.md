@@ -6,7 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Added
-- Separate walls: **Brick with iron and glass** (`type: stained`), a garden wall with a panel of dark iron and coloured glass between two brick pillars; on a garden wall it takes that part's place. A gate can have the same drawing (`style: stained`).
+- Separate walls: **Brick with iron and glass** (`type: stained`), a garden wall with a panel of dark iron and coloured glass between two brick pillars; on a garden wall it takes that part's place. A gate can have the same drawing in its upper half (`style: stained`).
 - With the floors below drawn (`floors_below`), a device of another floor that is in sight, in the garden, in the street or behind a window, can be tapped without going to its floor, and has its ball. A car with a wall charger has its ball at the charger.
 - Digital twins: the **Home consumption meter** (`fusebox`), an electrical panel for the wall with what the home uses now on its screen. The energy strip over the 3D view is gone (`energy_flow` no longer does anything).
 - Digital twins (`house.twins`): each device is defined once, with its type and the sensors that change its state (a light: its state and its switch), in a new step of the editor that draws it in 3D and tries its states without touching the real device. They are placed on the plan from Rooms, where pieces are no longer linked to entities one by one. Pieces linked the older way keep working, and become twins when the editor opens. A lamp can hang from the ceiling (`style: ceiling`). A tap on one opens its card, whose content and layout can be chosen in the editor or in YAML (`card`). Rooms has a Digital twins tab with the ones not placed yet.
