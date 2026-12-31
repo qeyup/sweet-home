@@ -14,7 +14,7 @@ import { buildModel, PLACED_TYPE, cleanConfig, movePiece, tabLabels, tabBadge, o
 import { t as tr, setLang, isRTL, uiLang } from './i18n.js';
 import { VERSION, furnName, furnIcon, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
 import './twincard.js';
-import { twinsOf, cardOfTwin, withExprs, hasExpr, isMade } from './twins.js';
+import { twinsOf, focusOf, cardOfTwin, withExprs, hasExpr, isMade } from './twins.js';
 import { onlyRoom } from './oneroom.js';
 import { dashNames } from './names.js';
 import { HouseScene } from './scene.js';
@@ -1762,6 +1762,7 @@ export class SweetHome3DCard extends SweetHomeCard {
 }
 // one digital twin on its own, in the card editor (its Digital twins step): the same 3D view with nothing around it. It is
 // fed states of its own (twins.js `tryTwin`), and a tap on it does nothing, so no real device is ever touched from here.
+const WHOLE = { l: -0.9, r: 0.9, t: 0.9, b: -0.9 };
 export class SweetHomeTwinView extends SweetHome3DCard {
   static TYPE = 'sweet-home-twin-view';
   static ALONE = true; // its 3D view is not handed to another card, nor taken from one
@@ -1787,9 +1788,16 @@ export class SweetHomeTwinView extends SweetHome3DCard {
   async _init3d() {
     await super._init3d(); const S = this._three, L = this.look; if (!S || !L || S._framed) return; S._framed = true;
     for (const R of Object.values(S.rooms)) for (const m of [R.lamp, ...(R.cl || []).map(x => x.lamp)]) if (m) m.scale.setScalar(0); // no room ball: only the device
-    for (const o of [S.goal, S.orbit]) { o.theta = L.angle; o.phi = L.down; o.radius = L.radius; o.target.set(0, L.height, L.z || 0); } S._dirty = true; S._wake?.();
+    for (const o of [S.goal, S.orbit]) { o.theta = L.angle; o.phi = L.down; o.radius = L.radius; o.target.set(0, L.height, L.z || 0); }
+    S.lowest = 1.55; S._nearest = () => 0.35; S._pan = () => {}; this._focused(S.goal); this._focused(S.orbit); S._dirty = true; S._wake?.();
   }
-  lookAt(L) { this.look = L; const S = this._three; if (!S?._framed) return; const o = S.goal; o.theta = L.angle; o.phi = L.down; o.radius = L.radius; o.target.set(0, L.height, L.z || 0); S._dirty = true; S._wake?.(); }
+  // seen as its twin's `focus` says (twins.js `focusView`), like on the plan
+  _twinBox() { return this._three?.fpieces?.find(q => q.f.twin === 'try' && !q.bb.isEmpty())?.bb; }
+  _focused(o) { const S = this._three, V = this.look?.view, bb = V && S && this._twinBox(); if (!bb) return; const q = S.frameBox(bb, V.turn, V.down, V.size, WHOLE); o.theta = V.turn; o.phi = V.down; o.radius = q.r; o.target.copy(q.t); }
+  // it is turned by hand from here on, round its middle; then: how it is seen now
+  turnStart() { const S = this._three, bb = S?._framed && this._twinBox(); if (!bb) return false; bb.getCenter(S.goal.target); S._dirty = true; S._wake?.(); return true; }
+  turned() { const S = this._three, bb = this._twinBox(), g = S.goal, cam = S.cam.clone(), s = Math.sin(g.phi); cam.position.set(g.target.x + g.radius * s * Math.sin(g.theta), g.target.y + g.radius * Math.cos(g.phi), g.target.z + g.radius * s * Math.cos(g.theta)); cam.lookAt(g.target); cam.updateMatrixWorld(); return focusOf(g.theta, g.phi, S._shareOf(bb, cam, WHOLE)[0]); }
+  lookAt(L) { this.look = L; const S = this._three; if (!S?._framed) return; const o = S.goal; o.theta = L.angle; o.phi = L.down; o.radius = L.radius; o.target.set(0, L.height, L.z || 0); this._focused(o); S._dirty = true; S._wake?.(); }
   stop() { const S = this._three; this._three = null; this._initN = (this._initN || 0) + 1; clearTimeout(this._rbT); this.remove(); if (S) try { S.pause(); S.renderer?.dispose(); S.ro?.disconnect(); S.io?.disconnect(); } catch (e) { /* gone */ } }
 }
 if (!customElements.get('sweet-home-twin-view')) customElements.define('sweet-home-twin-view', SweetHomeTwinView);

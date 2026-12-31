@@ -1102,7 +1102,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const surfMat = (kind, w, d, color) => { const base = surfTex[`${kind}|${color || ''}`] ||= this._tex(kind, color), map = base.clone(), rep = SURF_REP[kind] || 2.5; map.needsUpdate = true; map.repeat.set(w / rep, d / rep); return new T.MeshStandardMaterial({ map, roughness: 0.95 }); };
 
     // pieces from the config (house.furniture / room.furniture, or the automatic set for automatic rooms)
-    this.tvs = []; this.chargers = []; this.lamps = []; this.fans = []; this.markers = []; this.fpieces = []; this.blinds = []; this.vacuums = []; this.cars = []; this.pools = []; this.sprinklers = []; this.washers = []; this.steams = []; this.appls = []; this.fires = []; this.heats = []; this.sens = [];
+    this.fronts = {}; this.tvs = []; this.chargers = []; this.lamps = []; this.fans = []; this.markers = []; this.fpieces = []; this.blinds = []; this.vacuums = []; this.cars = []; this.pools = []; this.sprinklers = []; this.washers = []; this.steams = []; this.appls = []; this.fires = []; this.heats = []; this.sens = [];
     const N = (v, d) => (v == null || isNaN(Number(v)) ? d : Number(v));
     const C = (v, d) => toColor(v, d);
     const opt = f => ({ r: N(f.roughness, 0.75), m: N(f.metalness, 0), op: f.opacity != null ? N(f.opacity, 1) : undefined, e: f.emissive, ei: f.emissive ? N(f.emissive_intensity, 0.6) : 0 });
@@ -1388,6 +1388,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
               const q = f.panels ? panelsOnRoof(R, { ...p, panels: f.panels, panel_size: f.panel_size }) : onRoof(R, p), cos = Math.cos(R.pitch * Math.PI / 180), sin = Math.sin(R.pitch * Math.PI / 180), o = R.thick + 0.05, b = R.mid + q.s * (q.v * cos + o * sin), X = R.ridge === 'x', [gx, gz] = X ? this.w(q.a, b) : this.w(b, q.a), V = (a, h, c) => (X ? new T.Vector3(a, h, c) : new T.Vector3(c, h, a));
               S = buildSolar(T, q.len, q.run, null, 0, q.list); S.g.position.set(gx, R.y0 - q.v * sin + o * cos, gz);
               S.g.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(X ? q.s : -q.s, 0, 0), V(0, sin, -q.s * cos), V(0, cos, q.s * sin))); // along the ridge, up the slope, out of it
+              (this.fronts ||= {})[f.idx] = X ? [0, q.s] : [q.s, 0];
               const P = this.roofs3[i].parts[q.s < 0 ? 0 : 1]; P.done = false; S.fade = () => (R.own == null && this.orbit.phi < 0.28 ? 0 : 1); // they turn see-through with their slope, a little less than it does
               for (const m of S.meshes) { m.userData.op0 = 1; m.userData.ghost = 0.62; P.meshes.push(m); }
             } else {
@@ -2015,7 +2016,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         if (!drag.moving) { if (drag.far < (e.pointerType === 'touch' ? 14 : 6)) return; drag.moving = true; if (drag.soft) hold(e.pointerId); }
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
         if (drag.pan) this._pan(dx, dy);
-        else { this.goal.theta -= dx * 0.006; this.goal.phi = clamp(this.goal.phi - dy * 0.005, 0.12, 1.32); }
+        else { this.goal.theta -= dx * 0.006; this.goal.phi = clamp(this.goal.phi - dy * 0.005, 0.12, this.lowest || 1.32); }
         this.lastInput = performance.now();
       } else if (e.pointerType === 'mouse') {
         const now = performance.now(); if (now - (this._lh || 0) < 50) return; this._lh = now;
@@ -2164,13 +2165,13 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const f = P.f, lit = f.type === 'group' && Array.isArray(f.parts) ? f.parts.find(q => q?.emissive) : null, dir = { n: 0, e: 90, s: 180, w: 270 }[f.facing] ?? (typeof f.facing === 'number' ? f.facing : null);
     const n = lit ? [Number(lit.x) || 0, Number(lit.z) || 0] : dir == null ? null : [Math.sin(dir * Math.PI / 180), -Math.cos(dir * Math.PI / 180)];
     if (R) Object.assign(g, { theta: back.theta, phi: back.phi }); // a room: from where the house was seen
-    const V = focusView(R ? null : f.focus); // the side and the height its digital twin asks for
+    const V = top ? null : focusView(R ? null : f.focus); // the view its digital twin asks for
     if (!top) {
       g.phi = clamp(g.phi, 0.55, 1.05); if (P.bb.max.x - P.bb.min.x > 3 || f.type === 'solar') g.phi = Math.min(g.phi, 0.8);
-      if (V.down != null) g.phi = V.down;
-      if (V.turn != null) { const want = (n && (n[0] || n[1]) ? Math.atan2(n[0], n[1]) : 0) + V.turn; g.theta -= Math.atan2(Math.sin(g.theta - want), Math.cos(g.theta - want)); } // the shortest way round
+      if (V) { const m = this._frontOf(f) || n, want = (m && (m[0] || m[1]) ? Math.atan2(m[0], m[1]) : 0) + V.turn; g.phi = V.down; g.theta -= Math.atan2(Math.sin(g.theta - want), Math.cos(g.theta - want)); } // the shortest way round
       else if (n && (n[0] || n[1]) && f.type !== 'solar') { const want = Math.atan2(n[0], n[1]), d = Math.atan2(Math.sin(g.theta - want), Math.cos(g.theta - want)), lim = 0.75; if (Math.abs(d) > lim) g.theta -= d - Math.sign(d) * lim; } // the shortest turn that shows its front
     }
+    if (V) { const q = this.frameBox(P.bb, g.theta, g.phi, V.size, box); g.radius = q.r; g.target.copy(q.t); this._foc = { idx, back, at: at() }; this._dirty = true; this._wake?.(); return true; }
     const b = P.bb.clone().expandByScalar(R ? 0.1 : 0.45), c = P.bb.getCenter(new T.Vector3()), cam = this.cam.clone(), tgt = c.clone(), tv = Math.tan(this.cam.fov * Math.PI / 360), a = this.cam.aspect, v = new T.Vector3(); let r = 6;
     const pts = []; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) pts.push([x, y, z]);
     for (let i = 0; i < 14; i++) {
@@ -2181,6 +2182,28 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       tgt.x += Math.cos(g.theta) * ox * r * tv * a - Math.sin(g.theta) * k; tgt.z += -Math.sin(g.theta) * ox * r * tv * a - Math.cos(g.theta) * k;
     }
     g.radius = r; g.target.copy(tgt); this._foc = { idx, back, at: at() }; this._dirty = true; this._wake?.(); return true;
+  }
+  // the front of a piece that says it another way than `facing`: a camera looks where it aims, a panel down its roof, a blind into its room
+  _frontOf(f) {
+    if (this.fronts?.[f.idx]) return this.fronts[f.idx]; if (f.type === 'camera' && f.aim != null) { const a = turnOf(f.aim); if (a != null) return [Math.sin(a), Math.cos(a)]; }
+    if (f.from && f.to) { const ew = Math.abs(f.to[1] - f.from[1]) > Math.abs(f.to[0] - f.from[0]), R = this.rooms[f.room], [x, z] = this.w((f.from[0] + f.to[0]) / 2, (f.from[1] + f.to[1]) / 2); return ew ? [Math.sign((R?.cx ?? 0) - x) || 1, 0] : [0, Math.sign((R?.cz ?? 0) - z) || 1]; }
+    return null;
+  }
+  // how much of the part `box` of the window something takes, seen as the camera `cam` does: [the larger share, its middle x, y]
+  _shareOf(bb, cam, box) {
+    let lx = Infinity, hx = -Infinity, ly = Infinity, hy = -Infinity; const v = new this.T.Vector3(), { min: a, max: b } = bb;
+    for (const x of [a.x, b.x]) for (const y of [a.y, b.y]) for (const z of [a.z, b.z]) { v.set(x, y, z).project(cam); lx = Math.min(lx, v.x); hx = Math.max(hx, v.x); ly = Math.min(ly, v.y); hy = Math.max(hy, v.y); }
+    return [Math.max((hx - lx) / (box.r - box.l), (hy - ly) / (box.t - box.b)), (hx + lx) / 2, (hy + ly) / 2];
+  }
+  // from where to look at it so that it fills `size` of that part, in its middle: the distance and the point looked at
+  frameBox(bb, theta, phi, size, box) {
+    const T = this.T, cam = this.cam.clone(), t = bb.getCenter(new T.Vector3()), near = Math.max(0.3, bb.getSize(new T.Vector3()).length() * 0.6), tv = Math.tan(this.cam.fov * Math.PI / 360), X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(); let r = Math.max(near, 4);
+    for (let i = 0; i < 24; i++) {
+      const s = Math.sin(phi); cam.position.set(t.x + r * s * Math.sin(theta), t.y + r * Math.cos(phi), t.z + r * s * Math.cos(theta)); cam.lookAt(t); cam.updateMatrixWorld();
+      const [k, mx, my] = this._shareOf(bb, cam, box); r = clamp(r * clamp(k / size, 0.5, 2), near, SPAN * 4.5);
+      cam.matrixWorld.extractBasis(X, Y, Z); t.addScaledVector(X, (mx - (box.r + box.l) / 2) * r * tv * this.cam.aspect).addScaledVector(Y, (my - (box.t + box.b) / 2) * r * tv);
+    }
+    return { r, t };
   }
   unfocus() {
     const F = this._foc; this._foc = null; if (!F || F.back.level !== this.level || F.back.vmode !== this.vmode) return;

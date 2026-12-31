@@ -151,11 +151,14 @@ export function withTwin(f, twins) {
   if (isObj(t.focus)) o.focus = t.focus; Object.assign(o, twinLinks(t)); if (!o.name && t.name) o.name = t.name; if (t.look) for (const [k, v] of Object.entries(t.look)) o[k] ??= v;
   return o;
 }
-// where the 3D view looks at it from when it is tapped (`focus: { from, height }`): a side of it, as seen by who stands before its
-// front, and how high. `turn`: radians from its front, `down`: from straight above. null: worked out by the view
-export const FOCUS_FROM = [['', 'Automatic', 'mdi:auto-fix'], ['front', 'Front', 'mdi:arrow-down'], ['left', 'Left', 'mdi:arrow-left'], ['right', 'Right', 'mdi:arrow-right'], ['back', 'Behind', 'mdi:arrow-up']];
-export const FOCUS_HEIGHT = [['', 'Automatic', 'mdi:auto-fix'], ['low', 'Low', 'mdi:chevron-down'], ['high', 'High', 'mdi:chevron-up'], ['top', 'From above', 'mdi:floor-plan']];
-export const focusView = F => ({ turn: { front: 0, left: -Math.PI / 2, right: Math.PI / 2, back: Math.PI }[F?.from] ?? null, down: { low: 1.28, high: 0.6, top: 0.12 }[F?.height] ?? null });
+// how the 3D view looks at it when it is tapped, set by turning its picture in the editor (`focus: { turn, height, size }`): degrees
+// round it from its front (to the right of who stands before it), degrees over the floor, and how much of the window it fills.
+// null: worked out by the view
+export function focusView(F) {
+  const n = v => (v == null || v === '' || isNaN(Number(v)) ? null : Number(v)), turn = n(F?.turn), h = n(F?.height), size = n(F?.size); if (turn == null) return null;
+  return { turn: turn * Math.PI / 180, down: Math.min(1.55, Math.max(0.12, (90 - (h ?? 35)) * Math.PI / 180)), size: Math.min(4, Math.max(0.03, size ?? 0.6)) };
+}
+export const focusOf = (theta, phi, size) => ({ turn: Math.round(Math.atan2(Math.sin(theta), Math.cos(theta)) * 180 / Math.PI), height: Math.round(90 - phi * 180 / Math.PI), size: Math.round(size * 100) / 100 });
 export function expandTwins(cfg) {
   const T = twinsOf(cfg), H = cfg?.house; if (!T.length) return cfg;
   const L = list => (Array.isArray(list) ? list.map(f => (isObj(f) ? withTwin(f, T) : f)) : list);
