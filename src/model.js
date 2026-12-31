@@ -904,6 +904,9 @@ export function cleanConfig(cfg) {
 }
 
 const MODE_ICON = { scene: 'mdi:palette', script: 'mdi:script-text-play', automation: 'mdi:robot', input_boolean: 'mdi:toggle-switch-outline', switch: 'mdi:toggle-switch-outline', light: 'mdi:lightbulb', fan: 'mdi:fan', input_button: 'mdi:gesture-tap-button', button: 'mdi:gesture-tap-button' };
+// Sweet Home 3D: a room has what is placed on the plan, and the sensors its own configuration gives it; a Home Assistant area brings nothing (ownrooms.js)
+export const PLACED_TYPE = 'custom:sweet-home-3d-card';
+export const isPlaced = cfg => cfg?.type === PLACED_TYPE;
 export function buildModel(cfg = {}, hass) {
   cfg = expandTwins(cleanConfig(cfg)); // a piece with a digital twin gets its links (twins.js)
   const R = registry(hass, cfg.device_cards !== false), ownNames = dashNames(cfg); // the names given on this dashboard (names.js)
@@ -917,8 +920,9 @@ export function buildModel(cfg = {}, hass) {
   const auto = !rawRooms.length && house.type !== 'gltf';
   if (auto) rawRooms = autoRooms(R, house);
   // `area_devices`: a room with no `area` belongs to the area with its name, and its pop-up lists everything in its area
-  const everything = cfg.area_devices === true;
+  const placed = isPlaced(cfg) && !auto, everything = !placed && cfg.area_devices === true;
   const rooms = rawRooms.map((rc, i) => {
+    if (placed && rc.area !== undefined) { const { area, ...own } = rc; rc = { ...own, id: roomIdOf({ ...rc, area: findArea(R, area) || area || undefined }, i, R), name: rc.name || R.areas[findArea(R, area)]?.name || arr(area || undefined).join(' / ') || undefined }; } // only its name and its ID
     if (rc.area ? Array.isArray(rc.area) || !R.areas[rc.area] : everything && rc.area !== false && rc.label !== false) { const a = findArea(R, rc.area || rc.name); if (a || Array.isArray(rc.area)) rc = { ...rc, area: a, _wanted: arr(rc.area || rc.name)[0] }; }
     const name = rc.name || R.areas[rc.area]?.name || `Room ${i + 1}`;
     // an outline (`points`) wins over rectangles; its rectangles are only a rough fill for furniture and lights
@@ -1215,6 +1219,7 @@ export function buildModel(cfg = {}, hass) {
   for (const r of rooms) {
     const lp = r.lightPlace ? Object.fromEntries(Object.entries(r.lightPlace).map(([k, v]) => { const pts = placePts(v); return [k, pts ? pts.map(([x, z]) => [sx(x), sz(z)]) : v]; })) : {};
     r.places = lightPlaces(r.lights, { ...r.lightFx, ...r.lightStyle }, lp, r.rects, r.poly, tableSpots(furniture.filter(f => f.room === r.id)));
+    if (placed && !r.lights.length) r.lights = [...new Set(furniture.filter(f => f.room === r.id && f.type === 'lamp' && f.entities.length).map(f => f.entities[0]))]; // the lamps placed in it light it (each is drawn as its piece)
   }
   // TV backlight: a room light set as the TV's backlight (light_fx: tv) glows around the room's TV piece, unless the
   // glow is placed by hand (tv_glow). Same place, size and facing as the TV (coordinates are shifted already).

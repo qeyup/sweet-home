@@ -72,15 +72,15 @@ The dashboard is generated for you until you take control of it:
       - **Sensors**: what tells how the room is, one row each: temperature, humidity, light level, motion and
         presence, people detected, CO₂, air quality and noise. ✕ takes one off. **Add sensor** asks what it measures, then which sensor; a room can have several of a kind (the first
         thermometer is the one on the map). They show in the room's popup. Lights, TVs and
-        other devices are placed as digital twins; the ones in the room's area still show in its popup and light up in
-        3D. `room_devices: true` in the card's YAML adds the full device list here, with where each light hangs.
+        other devices are placed as digital twins. In Sweet Home 3D a room has only what is placed on its plan: its Home
+        Assistant area brings nothing. `room_devices: true` in the card's YAML adds the full device list here, with where each light hangs.
       - **Furniture**: find a piece by name with the search box (other words work too: *fridge*, *couch*, *hob*), or in
         its group: Furniture, Kitchen & appliances, Bathroom & laundry, Lights & devices, Garden & car. A room starts on its own
         group. Pick the piece, then tap the plan to place it. Small appliances (a kettle, a coffee machine, a cooktop) put on a
         counter stand on it, and a dryer put over a washing machine stands on top of it. Drag to move, use the corner dot to resize, and
         **Turn** to rotate. Link a piece to one or more entities, such as a lamp to its light or a bed to the bedside
         lights, so it can be tapped in the 3D view. **Suggest furniture** fills a room from its name
-        (a kitchen with its appliances). An appliance follows the only device of its kind in the room's area by itself.
+        (a kitchen with its appliances). An appliance follows the only device of its kind in the room's area by itself (not in Sweet Home 3D).
         Two sofas (or two counters) placed at a right angle with their ends overlapping become one L-shaped corner sofa
         (or corner counter; worktops at the same height join too). Pieces made of several parts have a color for each:
         a sofa's frame and back, seat cushions and pillows; a bed's duvet, frame, headboard and pillows; a table's top and

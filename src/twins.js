@@ -30,6 +30,7 @@ const TODAY = { k: 'energy', told: true, label: 'Energy made today', d: ['sensor
 const STATUS = 'Status, plug or switch (running or not)', RUN = ['sensor', ...ONOFF];
 const seen = (k, label, re) => ({ k, label, d: BS, many: true, to: k, fit: (id, a) => word(re)(id, a) });
 const part = (k, label, to) => ({ k, label, d: BS, own: true, to });
+const rate = (k, label, re) => ({ k, told: true, label, d: ['sensor'], fit: (id, a) => domOf(id) === 'sensor' && (a.device_class === 'data_rate' || /[bB](it)?\/s$|bps$/.test(a.unit_of_measurement || '')) && re.test(id.split('.')[1]) });
 const appliance = (...more) => ({ roles: [S(STATUS, RUN), ...more, POWER, PROGRAM] });
 
 export const TWIN_KINDS = {
@@ -47,7 +48,7 @@ export const TWIN_KINDS = {
   fireplace: { roles: [S('Its switch or thermostat', ['switch', 'climate', 'input_boolean', 'binary_sensor', 'light', 'fan'])] },
   vacuum: { roles: [S('Robot vacuum', ['vacuum'])] },
   pc: { roles: [S('Switch or tracker (says if it is on)', [...ONOFF, 'device_tracker', 'media_player', 'sensor']), POWER] },
-  router: { roles: [S('Connection sensor or tracker', ['binary_sensor', 'device_tracker', 'sensor', 'switch'])] },
+  router: { roles: [S('Connection sensor or tracker', ['binary_sensor', 'device_tracker', 'sensor', 'switch'], { fit: (id, a) => !a.unit_of_measurement }), rate('download', 'Download speed', /down|descarga|bajada|(^|_)rx(_|$)/), rate('upload', 'Upload speed', /(^|_)(up|upload|uplink|upstream|subida|carga|tx)(_|$)/), { k: 'clients', told: true, label: 'Connected devices', d: ['sensor'], fit: (id, a) => domOf(id) === 'sensor' && /client|device|dispositivo/.test(id.split('.')[1]) }] },
   charger: { roles: [{ k: 'plug', label: 'Plug', d: ['switch', 'input_boolean'], own: true, to: 'plug' }, { k: 'power', label: 'Power sensor (found from the plug when empty)', d: ['sensor'], own: true, to: 'power' }], opts: [['charging_w', 'Charging above', 'watts']] },
   nightstand: { roles: [{ k: 'light', label: 'Light (its lamp glows)', d: ['light', 'switch'] }, { k: 'plug', label: 'Phone charger plug (the phone shows while it charges)', d: ['switch', 'input_boolean'], own: true, to: 'plug' }, { k: 'power', label: 'Charger power sensor (found from the plug when empty)', d: ['sensor'], own: true, to: 'power' }] },
   sink: { roles: [S('Mirror light', ['light', 'switch'])] }, shower: { roles: [S('Water heater, switch or humidity sensor', ['switch', 'water_heater', 'binary_sensor', 'sensor', 'input_boolean'])] }, towel: { roles: [S('Switch', ONOFF)] },
@@ -66,6 +67,8 @@ export const rolesOfTwin = type => [...(kindOfTwin(type).roles || ANY.roles), MO
 // the types offered when a twin is added, most used first
 export const TWIN_TYPES = Object.keys(TWIN_KINDS).filter(k => k !== 'group');
 const BOILER = { icon: 'mdi:water-boiler', parts: [{ type: 'box', x: 0, z: 0, w: 0.5, d: 0.38, y: 1.02, h: 0.72, color: '#f8fafc', roughness: 0.35 }, { type: 'box', x: 0, z: 0.195, w: 0.26, d: 0.012, y: 1.09, h: 0.09, color: '#0f172a', emissive: '#ff9a3d', emissive_intensity: 1.6 }, ...[-0.15, -0.05, 0.05, 0.15].map(x => ({ type: 'cylinder', x, z: -0.06, radius: 0.014, y: 0.9, h: 0.13, color: '#b87333', metalness: 0.6, roughness: 0.35 })), { type: 'cylinder', x: 0, z: 0, radius: 0.055, y: 1.74, h: 0.16, color: '#e5e7eb' }] };
+// the types that are always a digital twin, with a sensor or without: not offered as furniture, and those drawn before become twins
+export const ALWAYS_TWIN = ['router'];
 export const newTwin = (kind, twins) => { const type = TWIN_KINDS[kind]?.type || kind; return { id: freeId(kind, twins), type, ...(kind === 'boiler' ? { on_state: 'on', look: JSON.parse(JSON.stringify(BOILER)) } : {}), ...(type === 'solar' ? { panels: 4 } : {}), sensors: {} }; };
 
 const OPTS = ['stream', 'charging_w', 'export_positive', 'parked_state', 'on_state'];
@@ -145,9 +148,14 @@ export const twinsOf = cfg => arr(cfg?.house?.twins).filter(t => isObj(t) && t.i
 export function withTwin(f, twins) {
   const t = f?.twin != null && twins.find(x => String(x.id) === String(f.twin)); if (!t) return f;
   const o = { ...f }; for (const k of linkKeys(t.type)) delete o[k];
-  Object.assign(o, twinLinks(t)); if (!o.name && t.name) o.name = t.name; if (t.look) for (const [k, v] of Object.entries(t.look)) o[k] ??= v;
+  if (isObj(t.focus)) o.focus = t.focus; Object.assign(o, twinLinks(t)); if (!o.name && t.name) o.name = t.name; if (t.look) for (const [k, v] of Object.entries(t.look)) o[k] ??= v;
   return o;
 }
+// where the 3D view looks at it from when it is tapped (`focus: { from, height }`): a side of it, as seen by who stands before its
+// front, and how high. `turn`: radians from its front, `down`: from straight above. null: worked out by the view
+export const FOCUS_FROM = [['', 'Automatic', 'mdi:auto-fix'], ['front', 'Front', 'mdi:arrow-down'], ['left', 'Left', 'mdi:arrow-left'], ['right', 'Right', 'mdi:arrow-right'], ['back', 'Behind', 'mdi:arrow-up']];
+export const FOCUS_HEIGHT = [['', 'Automatic', 'mdi:auto-fix'], ['low', 'Low', 'mdi:chevron-down'], ['high', 'High', 'mdi:chevron-up'], ['top', 'From above', 'mdi:floor-plan']];
+export const focusView = F => ({ turn: { front: 0, left: -Math.PI / 2, right: Math.PI / 2, back: Math.PI }[F?.from] ?? null, down: { low: 1.28, high: 0.6, top: 0.12 }[F?.height] ?? null });
 export function expandTwins(cfg) {
   const T = twinsOf(cfg), H = cfg?.house; if (!T.length) return cfg;
   const L = list => (Array.isArray(list) ? list.map(f => (isObj(f) ? withTwin(f, T) : f)) : list);
@@ -226,7 +234,7 @@ export function linkTwins(cfg, at, called = (type, r) => [type, r?.name || '']) 
   const own = new Map(), same = new Map(), join = (k, f, r, i, t) => { const g = same.get(k) || same.set(k, []).get(k); g.push(f); own.set(f, { g, t, r, i }); };
   for (const [L, r, i] of lists) for (const f of L) {
     if (!isObj(f)) continue;
-    if (f.twin != null) { const t = twins.find(x => String(x.id) === String(f.twin)); if (t && f.panel == null) join('id:' + t.id, f, r, i, null); } else { const t = twinFrom(f, at); if (t) join(key(t), f, r, i, t); }
+    if (f.twin != null) { const t = twins.find(x => String(x.id) === String(f.twin)); if (t && f.panel == null) join('id:' + t.id, f, r, i, null); } else { const t = twinFrom(f, at) || (ALWAYS_TWIN.includes(f.type) ? { type: f.type, ...(f.name ? { name: f.name } : {}), sensors: {} } : null); if (t) join(key(t), f, r, i, t); }
   }
   if (![...own].some(([f, o]) => o.t || o.g.length > 1 || arrayOf(f))) return { config: cfg, n: 0, split: 0 };
   const used = new Set(twins.map(t => t.name).filter(Boolean)), named = (base, r, i) => {

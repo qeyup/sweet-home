@@ -13,6 +13,7 @@ import { pieceHides, wallHides, wallMeets, wallOutline, wallSolid } from './wall
 import { buildDoor } from './doorart.js';
 import { drawSurface, hexColor } from './surfaces.js';
 import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
+import { focusView } from './twins.js';
 import { NET_SIZE, buildPc, buildRouter, buildIrrigation, buildInverter, buildMeter, buildSolar, onRoof, panelsOnRoof, panelsFlat } from './netart.js';
 import { turnOf, tvSource, buildCamera, buildThermo, buildCarLive, buildCable, syncSensor, sensorSig, tendSensor, follow } from './sensorart.js';
 import { buildGables, buildRoof, roofEdge, tendRoof } from './roofart.js';
@@ -1111,7 +1112,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     };
     for (const f of FURN) {
       const rm = f.room || null;
-      cur = f.entities?.length ? { idx: f.idx, f, meshes: [] } : null;
+      cur = f.entities?.length || f.twin != null ? { /* a digital twin with no sensor yet can be tapped too */ idx: f.idx, f, meshes: [] } : null;
       this._cl = f.level ?? 0; curIdx = f.idx; ghost = see < 1 && f.opacity == null && !SOLID.includes(f.type) && !ROOM[f.room]?.outdoor ? (way ? `#${f.idx}|` : 'see|') : '';
       const before = this._at().children.length;
       try {
@@ -1605,7 +1606,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         }
       } catch (err) { console.warn('sweet-home: furniture', f, err); }
       this.fmov[f.idx] = this._at().children.slice(before); curIdx = null;
-      if (ghost && way && f.entities.length) { /* what is linked shows its state: never see-through */ }
+      if (ghost && way && (f.entities.length || f.twin != null)) { /* what is linked shows its state: never see-through */ }
       else if (ghost && way) (this.ways ||= []).push({ objs: this.fmov[f.idx], lvl: f.level ?? 0, idx: f.idx, f: 0 });
       else if (ghost) for (const o of this.fmov[f.idx]) o.traverse(m => {
         for (const mt of m.isMesh ? [m.material].flat() : []) if (!mt.transparent) { mt.transparent = true; mt.opacity = see; mt.depthWrite = false; mt.userData.see = true; }
@@ -1920,7 +1921,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   // small badges over furniture that has entities: a dot, or the entity's icon while it is on / its room is open
   _furnBadges() {
     for (const P of this.fpieces) {
-      if (P.f.badge === false || (P.f.panel != null && this.fpieces.find(q => q.f.panel != null && q.f.twin === P.f.twin) !== P)) continue; // a string of panels: one badge
+      if (P.f.badge === false || !P.f.entities?.length || (P.f.panel != null && this.fpieces.find(q => q.f.panel != null && q.f.twin === P.f.twin) !== P)) continue; // a string of panels: one badge
       const el = document.createElement('div'); el.className = 'fb'; el.dataset.act = 'furn'; el.dataset.idx = P.idx; el.dataset.id = P.f.entities[0];
       el.title = furnName(P.f); this.lblLayer.appendChild(el); P.el = el;
     }
@@ -2163,9 +2164,12 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const f = P.f, lit = f.type === 'group' && Array.isArray(f.parts) ? f.parts.find(q => q?.emissive) : null, dir = { n: 0, e: 90, s: 180, w: 270 }[f.facing] ?? (typeof f.facing === 'number' ? f.facing : null);
     const n = lit ? [Number(lit.x) || 0, Number(lit.z) || 0] : dir == null ? null : [Math.sin(dir * Math.PI / 180), -Math.cos(dir * Math.PI / 180)];
     if (R) Object.assign(g, { theta: back.theta, phi: back.phi }); // a room: from where the house was seen
+    const V = focusView(R ? null : f.focus); // the side and the height its digital twin asks for
     if (!top) {
       g.phi = clamp(g.phi, 0.55, 1.05); if (P.bb.max.x - P.bb.min.x > 3 || f.type === 'solar') g.phi = Math.min(g.phi, 0.8);
-      if (n && (n[0] || n[1]) && f.type !== 'solar') { const want = Math.atan2(n[0], n[1]), d = Math.atan2(Math.sin(g.theta - want), Math.cos(g.theta - want)), lim = 0.75; if (Math.abs(d) > lim) g.theta -= d - Math.sign(d) * lim; } // the shortest turn that shows its front
+      if (V.down != null) g.phi = V.down;
+      if (V.turn != null) { const want = (n && (n[0] || n[1]) ? Math.atan2(n[0], n[1]) : 0) + V.turn; g.theta -= Math.atan2(Math.sin(g.theta - want), Math.cos(g.theta - want)); } // the shortest way round
+      else if (n && (n[0] || n[1]) && f.type !== 'solar') { const want = Math.atan2(n[0], n[1]), d = Math.atan2(Math.sin(g.theta - want), Math.cos(g.theta - want)), lim = 0.75; if (Math.abs(d) > lim) g.theta -= d - Math.sign(d) * lim; } // the shortest turn that shows its front
     }
     const b = P.bb.clone().expandByScalar(R ? 0.1 : 0.45), c = P.bb.getCenter(new T.Vector3()), cam = this.cam.clone(), tgt = c.clone(), tv = Math.tan(this.cam.fov * Math.PI / 360), a = this.cam.aspect, v = new T.Vector3(); let r = 6;
     const pts = []; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) pts.push([x, y, z]);

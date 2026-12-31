@@ -2220,7 +2220,7 @@ try {
     set('side'); const a = f().w; f().w = 1.1; editor._render(); set('top'); const b = f().w; editor._config.house.rooms[2].furniture.pop(); editor._fsel = null; editor._palQ = ''; editor._emit(); editor._render(); return (a === 0.9 && b === 1.1) || [a, b].join();
   }) === true);
   check('Lights & devices has a computer, a router, an irrigation controller, panels and an inverter; placed by a wall they face the room; a router can hang on it', await p.evaluate(() => {
-    editor.querySelector('[data-palg="devices"]').click(); const has = ['pc', 'router', 'irrigation', 'solar', 'inverter', 'meter'].every(k => editor.querySelector(`[data-pal="${k}"]`)), out = [];
+    editor.querySelector('[data-palg="devices"]').click(); const has = ['pc', 'irrigation', 'solar', 'inverter', 'meter'].every(k => editor.querySelector(`[data-pal="${k}"]`)) && !editor.querySelector('[data-pal="router"]'), out = []; // a router is always a digital twin
     for (const k of ['pc', 'router', 'irrigation', 'inverter', 'meter']) { editor._addPiece(editor._sel, k, 3, 5.2); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1); editor._render(); out.push(f.type === k && f.facing === 's' && !!editor.querySelector('.sh-piece ha-form')); r.furniture.pop(); }
     { editor._addPiece(editor._sel, 'router', 3, 5.2); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1); editor._render(); const s = editor.querySelector('.sh-piece ha-form select[name=style]'), set = v => { const e = editor.querySelector('.sh-piece ha-form select[name=style]'); e.value = v; e.dispatchEvent(new Event('change')); };
       set('wall'); out.push(!!s && f.style === 'wall' && f.d === 0.06 && f.facing === 's' && Math.abs(f.z - 0.03 - 5.06) < 0.011); set('table'); out.push(!f.style && f.d === 0.2); r.furniture.pop(); }
@@ -3835,18 +3835,21 @@ try {
     $('rpop').click(); out.backdrop = card._sel === null && !$('rpop').classList.contains('open');
     { // a real tap on the 3D view: the click that follows it lands beside the pop-up it opened, and leaves it open; a later one closes it
       card._cvTap = performance.now(); card._select('kitchen'); $('rpop').click(); out.sameTap = card._sel === 'kitchen'; card._cvTap = performance.now() - 700; $('rpop').click(); out.laterTap = card._sel === null; }
-    { // `area_devices`: the pop-up by device, each one a block that folds
+    { // `room_popup: full`: the pop-up by device, each one a block that folds; what the room's area has is not in it
       const cfg = card._config, h0 = card._hass._raw || card._hass, D = 'heater1', st = (id, state, name, a = {}) => ({ entity_id: id, state, attributes: { friendly_name: name, ...a }, last_changed: new Date().toISOString(), last_updated: new Date().toISOString() });
       const ids = [['sensor.t_heater_energy', '4', 'Hall heater Energy', { unit_of_measurement: 'kWh', device_class: 'energy' }], ['sensor.t_heater_power', '812', 'Hall heater Power', { unit_of_measurement: 'W', device_class: 'power' }], ['switch.t_heater', 'on', 'Hall heater', { device_class: 'outlet' }]], area = 'kitchen';
       try { localStorage.removeItem('sweet-home-devfold'); } catch (e) { /* storage blocked */ }
       card.hass = { ...h0, areas: { ...h0.areas, [area]: { area_id: area, name: 'Kitchen', ...(h0.areas?.[area] || {}) } }, devices: { ...h0.devices, [D]: { id: D, name: 'Hall heater', area_id: area } }, states: { ...h0.states, ...Object.fromEntries(ids.map(([id, v, n, a]) => [id, st(id, v, n, a)])) }, entities: { ...h0.entities, ...Object.fromEntries(ids.map(([id]) => [id, { entity_id: id, device_id: D, area_id: null }])) } };
-      card.setConfig({ ...cfg, area_devices: true }); await new Promise(r => setTimeout(r, 400)); card._select('kitchen'); await new Promise(r => setTimeout(r, 50));
+      card.setConfig({ ...cfg, area_devices: true }); await new Promise(r => setTimeout(r, 1000)); card._select('kitchen'); await new Promise(r => setTimeout(r, 50));
+      out.noArea = !/Hall heater/.test($('drawer').textContent); card._select(null);
+      const own = c0 => { const c = JSON.parse(JSON.stringify(c0)), k = c.house.rooms.find(r => r.area === 'kitchen' || r.id === 'kitchen'); k.entities = ids.map(x => x[0]); return c; };
+      card.setConfig(own(cfg)); await new Promise(r => setTimeout(r, 1000)); card._select('kitchen'); await new Promise(r => setTimeout(r, 50));
       const block = () => [...$('drawer').querySelectorAll('.dvb')].find(b => b.querySelector('.dvh span').textContent === 'Hall heater'), rows = () => [...block().querySelectorAll('.dvl span')].map(e => e.textContent).join();
       out.byDevice = !!block() && rows() === 'Switch,Power,Energy'; block()?.querySelector('.dvh').click(); await new Promise(r => setTimeout(r, 50));
       out.folded = !!block() && !block().querySelector('.dvl') && /On · 812 W/.test(block().querySelector('.dvh b').textContent); block()?.querySelector('.dvh').click(); await new Promise(r => setTimeout(r, 50)); out.unfolded = !!block()?.querySelector('.dvl');
       { // a tap on a piece linked to a device: that device alone, with all its rows
-        const c = JSON.parse(JSON.stringify(cfg)), k = c.house.rooms.find(r => r.area === 'kitchen' || r.id === 'kitchen'); k.furniture = [...(k.furniture || []), { type: 'radiator', x: k.rects ? (k.rects[0][0] + k.rects[0][2]) / 2 : 1, z: k.rects ? (k.rects[0][1] + k.rects[0][3]) / 2 : 1, facing: 's', entity: 'switch.t_heater' }];
-        card._select(null); card.setConfig({ ...c, area_devices: true }); const t0 = Date.now(); let P; while (Date.now() - t0 < 15000 && !(P = card._three?.fpieces?.find(q => q.f.entities[0] === 'switch.t_heater'))) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 700)); card._cvTap = 0;
+        const c = own(cfg), k = c.house.rooms.find(r => r.area === 'kitchen' || r.id === 'kitchen'); k.furniture = [...(k.furniture || []), { type: 'radiator', x: k.rects ? (k.rects[0][0] + k.rects[0][2]) / 2 : 1, z: k.rects ? (k.rects[0][1] + k.rects[0][3]) / 2 : 1, facing: 's', entity: 'switch.t_heater' }];
+        card._select(null); card.setConfig(c); const t0 = Date.now(); let P; while (Date.now() - t0 < 15000 && !(P = card._three?.fpieces?.find(q => q.f.entities[0] === 'switch.t_heater'))) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 700)); card._cvTap = 0;
         P?.el.click(); await new Promise(r => setTimeout(r, 50)); const d = $('drawer'); out.device = card._sel === 'kitchen' && d.querySelector('h3').textContent === 'Hall heater' && [...d.querySelectorAll('.dvl span')].map(e => e.textContent).join() === 'Switch,Power,Energy' && !d.querySelector('.dvb'); if (!out.device) out.deviceGot = [!!P, card._sel, d.textContent.slice(0, 120)].join('|');
         card._select(null); card._select('kitchen'); out.roomAgain = d.querySelectorAll('.dvb').length > 0; }
       card._select(null); card.hass = h0; card.setConfig(cfg); await new Promise(r => setTimeout(r, 1500)); }
@@ -3870,6 +3873,9 @@ try {
     one().click(); await wait(80); const dev = g(); out.goes = dev !== room && one().getAttribute('aria-pressed') === 'true' && card._sel === f.room && !card._info; one().click(); await wait(80); const near = (a, b, k = b.split(',')) => a.split(',').every((v, i) => Math.abs(v - k[i]) < 0.3); out.roomAgain = near(g(), room) && !near(dev, room);
     card._select(null); await wait(50); out.back = g() === was && !R.querySelector('.half');
     card._select(f.room); await wait(80); card._selectFurn(f.idx); await wait(80); out.card = !!card._info || card._fsel === f.idx; card._closeSheet(); card._select(null); out.home = g() === was; card._editing = ed;
+    { // a side and a height of its own to look at it from (`focus` of its digital twin)
+      const P = T.fpieces.find(q => q.f.idx === f.idx).f, dir = { n: 0, e: 90, s: 180, w: 270 }[P.facing], ang = []; for (const from of ['front', 'left', 'right', 'back']) { P.focus = { from, height: 'high' }; card._selectFurn(f.idx); await wait(80); ang.push([T.goal.theta, T.goal.phi]); card._closeSheet(); card._select(null); await wait(50); } delete P.focus;
+      const turn = i => Math.round((((ang[i][0] - ang[0][0]) * 180 / Math.PI) % 360 + 360) % 360); out.sides = [1, 2, 3].map(turn).join() === '270,90,180' && ang.every(x => Math.abs(x[1] - 0.6) < 0.001) && (dir == null || Math.abs(Math.sin(ang[0][0]) - Math.sin(dir * Math.PI / 180)) < 0.01); if (!out.sides) out.ang = JSON.stringify([ang, dir]); }
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Sweet Home 3D: a room\u2019s ball lists its devices, half the window at most, and the camera goes to the one tapped', r === true, r); }
   { const r = await p.evaluate(async () => { // the energy strip over the 3D view
@@ -3917,9 +3923,10 @@ try {
       home.insertBefore(card, next); box.remove(); pop.remove(); for (const [e, d] of others) e.style.display = d; card.preview = prev; await wait(200); }
     { // no labels over the rooms; the temperature layer writes the degrees on them
       const t = card._three, up = () => Object.values(t.lbls).filter(e => getComputedStyle(e).display !== 'none'), go = async m => { R.querySelector(`#modeSeg [data-mode=${m}]`).click(); await wait(700); };
-      await go('lights'); out.noLabels = up().length === 0; await go('climate'); const L = up(), on = Object.values(t.rooms).filter(r => r.temp != null && r.r.level === t.level && !r.r.noLabel).length;
+      await go('lights'); out.noLabels = up().length === 0; { const c = JSON.parse(JSON.stringify(card._config)), S = card._hass.states; const T = Object.keys(S).find(id => id.startsWith('sensor.') && S[id].attributes.device_class === 'temperature' && !isNaN(parseFloat(S[id].state))); c.house.rooms.forEach(q => { q.temperature = T; }); card.setConfig(c); await wait(900); } // its rooms have no thermometer from an area
+      await go('climate'); const t2 = card._three, up2 = () => Object.values(t2.lbls).filter(e => getComputedStyle(e).display !== 'none'), L = up2(), on = Object.values(t2.rooms).filter(r => r.temp != null && r.r.level === t2.level && !r.r.noLabel).length;
       out.degrees = L.length === on && on > 0 && L.every(e => getComputedStyle(e.querySelector('b')).display === 'none' && /°$/.test(e.querySelector('.t').textContent)); if (!out.degrees) out.n = [L.length, on].join();
-      await go('none'); out.none = up().length === 0; await go('lights'); }
+      await go('none'); out.none = up2().length === 0; await go('lights'); }
     card.style.cssText = was; card.setConfig(cfg); await wait(300);
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Sweet Home 3D filling the window: the bar takes one row where it fits, more where it does not', r === true, r); }

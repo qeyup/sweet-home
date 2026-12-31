@@ -10,7 +10,7 @@ import INTER from './fonts/inter-latin-wght-normal.woff2'; // Inter (SIL Open Fo
 import INTER_TR from './fonts/inter-turkish-wght-normal.woff2'; // …and its Turkish letters (Ğ ğ İ Ş ş), cut out of Inter's latin-ext file
 import MARCELLUS_EXT from './fonts/marcellus-latin-ext-400-normal.woff2';
 import MARCELLUS from './fonts/marcellus-latin-400-normal.woff2'; // Marcellus, the Frieren theme's titles and clock (SIL Open Font License 1.1, see src/fonts/OFL-Marcellus.txt)
-import { buildModel, cleanConfig, movePiece, tabLabels, tabBadge, ownCardIds, tabCards, cardsOff } from './model.js';
+import { buildModel, PLACED_TYPE, cleanConfig, movePiece, tabLabels, tabBadge, ownCardIds, tabCards, cardsOff } from './model.js';
 import { t as tr, setLang, isRTL, uiLang } from './i18n.js';
 import { VERSION, furnName, furnIcon, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
 import './twincard.js';
@@ -244,7 +244,7 @@ export class SweetHomeCard extends HTMLElement {
     this._kiosk(); // kiosk mode (an entity can turn it on or off; another user can sign in on this tablet)
     this._syncUserViews(h); // My view's copy in Home Assistant (this person's), read once
     setLang(this._config?.language || h?.locale?.language || h?.language);
-    if (!this._model) this._model = onlyRoom(buildModel(this._config || {}, h), this._only ??= this._onlyNow());
+    if (!this._model) this._model = onlyRoom(buildModel(this._solo ? { ...this._config, type: PLACED_TYPE } : this._config || {}, h), this._only ??= this._onlyNow());
     useModel(this._model);
     if (!this._built) this._build();
     if (!this._eprefsReq) { this._eprefsReq = true; this._loadEPrefs(); }
@@ -304,7 +304,7 @@ export class SweetHomeCard extends HTMLElement {
   s(id) { return id ? this._hass?.states[id] : undefined; }
   v(id) { return this.s(id)?.state; }
   // a number; of a weather entity (its state is a word) what it measures now, `at`: temperature or humidity
-  n(id, at = 'temperature') { const x = parseFloat(typeof id === 'string' && id.startsWith('weather.') ? this.s(id)?.attributes?.[at] : this.v(id)); return isNaN(x) ? null : x; }
+  n(id, at = 'temperature') { const w = typeof id === 'string' && /^(weather|climate)\./.exec(id), x = parseFloat(w ? this.s(id)?.attributes?.[(w[1] === 'climate' ? 'current_' : '') + at] : this.v(id)); return isNaN(x) ? null : x; }
   roomTemp(r) { return (r.temp ? this.n(r.temp) : null) ?? (r.temp2 ? this.n(r.temp2) : null); }
   f(id, d = 1, unit = true) {
     const st = this.s(id); if (!st || BAD.includes(st.state)) return '—';
@@ -1521,8 +1521,8 @@ export class SweetHomeCard extends HTMLElement {
     this._three?.select(id); if (this._half) this._halfOff(!!id);
     this._rerender('drawer'); if (list) { this.$('drawer').scrollTop = 0; this._halfOpen(id, this.$('rpop'), this.$('drawer'), back); }
   }
-  // Sweet Home 3D: a room's ball opens the list of its devices (`room_popup: full`: everything in it, with its controls; also while the dashboard is edited)
-  _roomList() { return this._solo && !this._editing && this._config?.room_popup !== 'full'; }
+  // Sweet Home 3D: a room's ball opens the list of its devices (`room_popup: full`: everything in it, with its controls)
+  _roomList() { return this._solo && this._config?.room_popup !== 'full'; }
   // a new config for this card: through the open card editor (with undo), else saved into the dashboard
   async _applyConfig(cfg) {
     const ed = window.__sweetHomeEditor;
@@ -1600,7 +1600,7 @@ export class SweetHomeCard extends HTMLElement {
     e.hass = this._hass; box.replaceChildren(e);
   }
   _selectFurn(idx) {
-    const f = FURN[idx]; if (!f || !f.entities?.length) return;
+    const f = FURN[idx]; if (!f || (!f.entities?.length && f.twin == null)) return;
     if (this._camHalf) this._camWin.close(); if (this._half) { if (this._half.host.id === 'sheet') this._closeSheet(); else this._select(null); } // the card of the one before
     // a TV linked to one of the Media card's TVs: the Media tab opens on that TV (the room panel stays for the 3D-only card,
     // or when the Media card is off)
@@ -1613,7 +1613,7 @@ export class SweetHomeCard extends HTMLElement {
     if (this._apPiece(f)) { this._openInfo('ap:' + idx); return; } // an appliance: its own card
     if (!f.room || !ROOM[f.room]) { this.more(f.entities[0]); return; }
     this._fsel = idx; const back = this._solo && this._three?.viewNow?.();
-    { const sec = this._sections.find(s => s.el.id === 'drawer'), add = sec && this._config?.area_devices === true ? this._pieceIds(f).filter(id => !sec.deps.includes(id)) : []; if (add.length) { sec.deps.push(...add); this._prev.delete(sec.el); } } // its device can be in another area
+    { const sec = this._sections.find(s => s.el.id === 'drawer'), add = sec && (this._solo || this._config?.area_devices === true) ? this._pieceIds(f).filter(id => !sec.deps.includes(id)) : []; if (add.length) { sec.deps.push(...add); this._prev.delete(sec.el); } } // its device can be in another area
     if (this._sel === f.room) { this._rerender('drawer'); this.$('drawer').scrollTop = 0; } else this._select(f.room, true);
     if (this._solo) this._halfOpen(idx, this.$('rpop'), this.$('drawer'), back);
   }

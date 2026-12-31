@@ -1,3 +1,4 @@
+import { ownRooms } from '../src/ownrooms.js';
 import { pcOn, netState, wetOf, powerOf, powerText, inverterOf, onRoof, panelsOnRoof, gridOf, flowOf } from '../src/netart.js';
 import { ovenTemp, placeAppliances } from '../src/appliances.js';
 import { pieceHides, wallHides, wallMeets, wallOutline } from '../src/walljoin.js';
@@ -2370,6 +2371,28 @@ test('area_devices: rooms find their area by name, and carry every device in it'
   assert.ok(on[0].areaIds.includes('sensor.living_temp') && on[0].areaIds.includes('light.living') && !on[0].areaIds.includes('light.bed'));
   assert.equal(on[2].noArea, 'Cellar'); assert.equal(on[3].noArea, undefined); assert.equal(on[3].areaIds, undefined);
   assert.ok(off.every(r => !r.area && !r.areaIds && !r.noArea), 'without the option nothing changes');
+});
+
+test('Sweet Home 3D: a room has what is placed on the plan, its area brings nothing; the editor keeps what it gave', () => {
+  const box = n => [[n * 4 + 1, 2, n * 4 + 5, 6]], type = 'custom:sweet-home-3d-card', rooms = [{ name: 'Living Room', rects: box(0) }, { area: 'office', rects: box(1) }, { id: 'x', name: 'Bed', area: 'bedroom', temperature: 'sensor.mine', rects: box(2) }];
+  const was = buildModel({ area_devices: true, house: { rooms } }, hass), cfg = { type, area_devices: true, house: { rooms } }, now = buildModel(cfg, hass);
+  assert.ok(was.rooms[0].lights.length && was.rooms[0].temp);
+  for (const r of now.rooms) assert.ok(!r.area && !r.areaIds && !r.lights.length && !r.motion.length && !r.entities.length && !r.plugs.length && !r.appliances.length && !r.climate && (!r.temp || r.temp === 'sensor.mine'));
+  assert.deepEqual(now.rooms.map(r => r.name), was.rooms.map(r => r.name)); assert.equal(now.rooms[1].id, was.rooms[1].id);
+  const c = ownRooms(cfg, hass), m = buildModel(c, hass); assert.ok(!('area_devices' in c) && c.house.rooms.every(r => !('area' in r)));
+  assert.equal(ownRooms(c, hass), c); assert.equal(ownRooms({ ...cfg, type: 'custom:sweet-home-card' }, hass).area_devices, true);
+  assert.deepEqual(m.rooms.map(r => [r.name, r.id]), was.rooms.map(r => [r.name, r.id])); assert.equal(m.rooms[0].temp, was.rooms[0].temp); assert.equal(m.rooms[2].temp, 'sensor.mine');
+  assert.deepEqual(m.rooms[0].motion, was.rooms[0].motion);
+  for (const [i, r] of was.rooms.entries()) { assert.deepEqual([...m.rooms[i].lights].sort(), [...r.lights].sort()); const L = m.furniture.filter(f => f.type === 'lamp' && f.room === m.rooms[i].id); assert.equal(L.length, r.lights.length); for (const f of L) assert.ok(f.twin != null && f.x > r.rects[0][0] && f.x < r.rects[0][2] && f.z > r.rects[0][1] && f.z < r.rects[0][3]); }
+  assert.equal(ownRooms(cfg, { ...hass, areas: {} }), cfg, 'areas not loaded yet: nothing is lost');
+});
+
+test('digital twins: a router is always one, with no sensor too', () => {
+  const R = { type: 'router', name: 'Router', style: 'wall', x: 1, z: 1, y: 0.5, facing: 'w' }, { config: c, n } = linkTwins({ house: { rooms: [{ name: 'A', furniture: [R] }, { name: 'B', furniture: [{ ...R }, { type: 'sofa', x: 1, z: 1 }] }] } }, () => ({}));
+  assert.equal(n, 2); assert.deepEqual(c.house.twins.map(t => [t.type, t.name, t.sensors]), [['router', 'Router A', {}], ['router', 'Router B', {}]]);
+  const { name, ...rest } = R; assert.deepEqual(c.house.rooms[1].furniture, [{ ...rest, twin: c.house.twins[1].id }, { type: 'sofa', x: 1, z: 1 }]);
+  const a = { 'sensor.archer_download_speed': { unit_of_measurement: 'KiB/s', device_class: 'data_rate' }, 'sensor.archer_upload_speed': { unit_of_measurement: 'KiB/s', device_class: 'data_rate' }, 'binary_sensor.archer_wan': { device_class: 'connectivity' } };
+  assert.deepEqual(linkTwins({ house: { rooms: [{ furniture: [{ type: 'router', entities: Object.keys(a) }] }] } }, id => a[id]).config.house.twins[0].sensors, { download: 'sensor.archer_download_speed', upload: 'sensor.archer_upload_speed', state: 'binary_sensor.archer_wan' });
 });
 
 test('group: its parts turn and move with it', () => {
