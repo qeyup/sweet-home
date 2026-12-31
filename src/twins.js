@@ -54,6 +54,7 @@ export const TWIN_KINDS = {
   sink: { roles: [S('Mirror light', ['light', 'switch'])] }, shower: { roles: [S('Water heater, switch or humidity sensor', ['switch', 'water_heater', 'binary_sensor', 'sensor', 'input_boolean'])] }, towel: { roles: [S('Switch', ONOFF)] },
   irrigation: { roles: [{ k: 'zones', label: 'Valves or switches, one per zone', d: ['valve', ...ONOFF], many: true }] }, sprinkler: { roles: [S('Valve or switch', ['valve', 'switch', 'input_boolean'])] },
   solar: { label: 'String of solar panels', roles: [POWER], opts: [['panels', 'Number of panels', 'count']] }, inverter: { roles: [POWER, S('Status', ['sensor', 'binary_sensor', 'switch', 'select'], { fit: (id, a) => !a.unit_of_measurement && !/energ|daily|diari|yield/.test(id) }), TODAY] }, meter: { roles: [{ ...POWER, label: 'Grid power sensor (W)' }], opts: [['export_positive', 'Positive means exporting (off: importing)', 'bool']] },
+  fusebox: { roles: [{ ...POWER, label: 'Home consumption sensor (W)' }, { ...TODAY, label: 'Energy used today' }] },
   car: { roles: [S('Parked or not', ['binary_sensor', 'device_tracker', 'person', 'sensor', 'input_boolean'], { to: 'parked' }), { ...part('plug', 'Plugged in', 'plug'), own: false }, { ...part('charging', 'Charging', 'charging'), own: false }, { k: 'lock', label: 'Lock', d: ['lock'] }, { k: 'climate', label: 'Climate', d: ['climate'] },
     ...[['door', 'Doors'], ['window', 'Car windows']].flatMap(([p, sec]) => [['front_left', 'Front left'], ['front_right', 'Front right'], ['rear_left', 'Rear left'], ['rear_right', 'Rear right']].map(([k, n]) => ({ ...part(`${p}_${k}`, `${n} ${p}`, `${p}s.${k}`), sec }))),
     ...[['boot', 'Boot'], ['bonnet', 'Bonnet'], ['sunroof', 'Sunroof']].map(([k, n]) => ({ ...part(k, n, k), sec: 'Boot, bonnet and sunroof' }))], opts: [['parked_state', 'State that means parked (empty: on, home, parked…)', 'text']] },
@@ -169,7 +170,7 @@ export function expandTwins(cfg) {
 export const SHOW_AS = [['row', 'Row'], ['big', 'Large value'], ['graph', 'Graph'], ['bar', 'Bar']];
 // the entities of a twin, its own sensors first, then the rest of their devices (not the hidden ones, settings nor diagnostics)
 export function twinIds(w, H) {
-  if (w.type === 'solar') return [...new Set(twinSensors(w))].filter(id => H?.states?.[id]); // a string: its own power, not that of the whole inverter
+  if (['solar', 'fusebox'].includes(w.type)) return [...new Set(twinSensors(w))].filter(id => H?.states?.[id]); // a string of panels, the home's use: its own sensors, not all of the inverter that gives them
   const own = rolesOfTwin(w.type).flatMap(r => arr(w.sensors?.[r.k])).filter(v => !isExpr(v)).map(idOf).filter(Boolean), E = H?.entities || {}, D = new Set(own.map(id => E[id]?.device_id).filter(Boolean));
   return [...new Set([...twinSensors(w), ...(D.size ? Object.keys(E).filter(id => D.has(E[id].device_id) && !E[id].hidden && !E[id].entity_category) : [])])].filter(id => H?.states?.[id]);
 }
@@ -292,6 +293,7 @@ const TRY = {
   solar: [['night', 'No sun', 'mdi:weather-night', { power: 0 }], ['some', 'Some sun', 'mdi:weather-partly-cloudy', { power: 900 }], ['full', 'Full sun', 'mdi:weather-sunny', { power: 4500 }]],
   inverter: [['night', 'Stopped', 'mdi:power-off', { state: 'off', power: 0 }], ['some', 'Generating a little', 'mdi:solar-power', { state: 'on', power: 700 }], ['full', 'Generating a lot', 'mdi:solar-power-variant', { state: 'on', power: 4500 }]],
   meter: [['none', 'Nothing', 'mdi:minus', { power: 0 }], ['in', 'Importing', 'mdi:transmission-tower-import', { power: 1800 }], ['out', 'Exporting', 'mdi:transmission-tower-export', { power: -1800 }]],
+  fusebox: [['low', 'Low use', 'mdi:flash-outline', { power: 300 }], ['some', 'Medium use', 'mdi:flash', { power: 3000 }], ['high', 'High use', 'mdi:flash-alert', { power: 5500 }]],
   car: [['away', 'Away', 'mdi:car-off', { ...HERE, state: 'off' }], ['here', 'Parked', 'mdi:car', HERE], ['plug', 'Plugged in', 'mdi:power-plug', { ...HERE, plug: 'on' }], ['charging', 'Charging', 'mdi:battery-charging', { ...HERE, plug: 'on', charging: 'on' }],
     ['doors', 'Doors open', 'mdi:car-door', { ...HERE, door_front_left: 'on', door_front_right: 'on', door_rear_left: 'on', door_rear_right: 'on' }], ['boot', 'Boot and bonnet open', 'mdi:car-back', { ...HERE, boot: 'on', bonnet: 'on' }]],
 };

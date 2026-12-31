@@ -2233,8 +2233,8 @@ try {
     set('side'); const a = f().w; f().w = 1.1; editor._render(); set('top'); const b = f().w; editor._config.house.rooms[2].furniture.pop(); editor._fsel = null; editor._palQ = ''; editor._emit(); editor._render(); return (a === 0.9 && b === 1.1) || [a, b].join();
   }) === true);
   check('Lights & devices has a computer, a router, an irrigation controller, panels and an inverter; placed by a wall they face the room; a router can hang on it', await p.evaluate(() => {
-    editor.querySelector('[data-palg="devices"]').click(); const has = ['pc', 'irrigation', 'solar', 'inverter', 'meter'].every(k => editor.querySelector(`[data-pal="${k}"]`)) && !editor.querySelector('[data-pal="router"]'), out = []; // a router is always a digital twin
-    for (const k of ['pc', 'router', 'irrigation', 'inverter', 'meter']) { editor._addPiece(editor._sel, k, 3, 5.2); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1); editor._render(); out.push(f.type === k && f.facing === 's' && !!editor.querySelector('.sh-piece ha-form')); r.furniture.pop(); }
+    editor.querySelector('[data-palg="devices"]').click(); const has = ['pc', 'irrigation', 'solar', 'inverter', 'meter', 'fusebox'].every(k => editor.querySelector(`[data-pal="${k}"]`)) && !editor.querySelector('[data-pal="router"]'), out = []; // a router is always a digital twin
+    for (const k of ['pc', 'router', 'irrigation', 'inverter', 'meter', 'fusebox']) { editor._addPiece(editor._sel, k, 3, 5.2); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1); editor._render(); out.push(f.type === k && f.facing === 's' && !!editor.querySelector('.sh-piece ha-form')); r.furniture.pop(); }
     { editor._addPiece(editor._sel, 'router', 3, 5.2); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1); editor._render(); const s = editor.querySelector('.sh-piece ha-form select[name=style]'), set = v => { const e = editor.querySelector('.sh-piece ha-form select[name=style]'); e.value = v; e.dispatchEvent(new Event('change')); };
       set('wall'); out.push(!!s && f.style === 'wall' && f.d === 0.06 && f.facing === 's' && Math.abs(f.z - 0.03 - 5.06) < 0.011); set('table'); out.push(!f.style && f.d === 0.2); r.furniture.pop(); }
     editor._fsel = null; editor._palQ = ''; editor._palGroup = ''; editor._emit(); editor._render(); return (has && out.every(Boolean)) || JSON.stringify([has, out]);
@@ -3904,14 +3904,6 @@ try {
       const turn = i => Math.round((((ang[i][0] - ang[0][0]) * 180 / Math.PI) % 360 + 360) % 360); out.sides = [1, 2, 3].map(turn).join() === '90,225,0' && Math.abs(ang[0][1] - 50 * Math.PI / 180) < 0.001 && Math.abs(ang[2][1] - 80 * Math.PI / 180) < 0.001 && ang[3][2] > ang[0][2] * 1.5; if (!out.sides) out.ang = JSON.stringify(ang); }
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Sweet Home 3D: a room\u2019s ball lists its devices, half the window at most, and the camera goes to the one tapped', r === true, r); }
-  { const r = await p.evaluate(async () => { // the energy strip over the 3D view
-    const cfg = card._config, h = card._hass._raw || card._hass, el = () => card.shadowRoot.getElementById('eflow'), wait = ms => new Promise(r => setTimeout(r, ms)), out = { off: el().hidden };
-    const st = (id, v) => ({ entity_id: id, state: String(v), attributes: { unit_of_measurement: 'W', device_class: 'power' }, last_changed: '', last_updated: '' }), put = (s, g) => { card.hass = { ...h, states: { ...h.states, 'sensor.zz_sun': st('sensor.zz_sun', s), 'sensor.zz_net': st('sensor.zz_net', g) } }; };
-    card.setConfig({ ...cfg, energy_flow: { solar: 'sensor.zz_sun', grid: 'sensor.zz_net', export_positive: true } }); put(3000, 2000); await wait(1500);
-    const on = () => [...el().querySelectorAll('.ef.on')].map(x => x.className.replace(/^ef | on$/g, '') + ':' + x.querySelector('b').textContent).join(); out.exp = on() === 'sun:3.00 kW,use:1.00 kW,exp:2.00 kW' || on();
-    put(0, -700); await wait(1500); out.imp = on() === 'use:700 W,imp:700 W' || on(); card.setConfig({ ...cfg, energy_flow: false }); await wait(300); out.hidden = el().hidden; card.setConfig(cfg); card.hass = h; await wait(300);
-    return Object.values(out).every(v => v === true) || JSON.stringify(out);
-  }); check('Sweet Home 3D: the energy strip says what the sun gives, what the home uses and which way the grid goes', r === true, r); }
   { const r = await p.evaluate(async () => { // the floors under the shown one: clear windows with the rooms behind them, and a roof on a floor of its own
     const lv0 = card._level, cfg = card._config, wait = ms => new Promise(r => setTimeout(r, ms)), room = (id, level, furniture) => ({ id, name: id, level, points: [[0, 0], [6, 0], [6, 5], [0, 5]], furniture });
     card.setConfig({ ...cfg, room: undefined, floors_below: true, house: { facade: 'brick', rooms: [room('low', 0, [{ type: 'table', x: 3, z: 2 }, { type: 'fridge', x: 1, z: 1, entity: 'sensor.zz_sun' }]), room('up', 1, [{ type: 'solar', x: 3, z: 4 }])], windows: [[1, 5, 4, 5]], roofs: [{ from: [0, 0], to: [6, 5], own_floor: true }] } });

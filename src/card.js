@@ -466,7 +466,6 @@ export class SweetHomeCard extends HTMLElement {
             <canvas id="cv"></canvas>
             <div class="labels" id="labels"></div>
             <div class="legend" id="legend"></div>
-            ${this._solo ? '<div class="eflow" id="eflow" hidden></div>' : ''}
             <div class="hint" id="hint" role="note"></div>
             <div class="lvls" id="lvls" role="tablist" aria-label="${tr('Floors')}"></div>
             ${this._solo ? '<div class="zoomb floorb" id="floorb" hidden></div>' : ''}
@@ -563,7 +562,6 @@ export class SweetHomeCard extends HTMLElement {
       { el: $('security'), deps: all(E.alarm, E.locks.map(l => l.id), E.doors.map(d => d.id), E.entrances.flatMap(g => [g.id, ...(g.sensors || [])])), render: () => this._rSecurity() },
       { el: $('climate'), deps: all(acEnts, roomEnts), render: () => this._rClimate() },
       { el: $('modes'), deps: all(E.modes.map(m => m[0]), kioskTile(this._config?.kiosk)), render: () => this._rModes() },
-      ...($('eflow') ? [{ el: $('eflow'), deps: this._flowDeps(), render: () => this._rFlow() }] : []),
       { el: $('drawer'), deps: all(roomEnts, acEnts, E.media.tv, ROOMS.map(r => r.areaIds || [])), render: () => this._rDrawer() },
       { el: $('tvlight'), deps: all(E.tvLight.light, E.tvLight.selects.map(s => s[0]), E.media.echoes), render: () => this._rTvLight() },
       { el: $('energy'), deps: all(E.energy.grid, E.energy.solar, E.energy.current, E.energy.daily, E.energy.monthly, E.energy.yearly, E.energy.imported, E.energy.exported, E.energy.produced, E.energy.dad, E.energy.stored, E.energy.solars, E.energy.batteries, E.energy.batteryLevel, E.energy.consumers.map(c => c[0]), Object.values(E.forecast)), render: () => this._rEnergy(), after: el => this._afterEnergy(el) },
@@ -590,7 +588,7 @@ export class SweetHomeCard extends HTMLElement {
       { el: $('irrigation'), deps: all(E.irrigation.valves.map(v => v[0]), E.irrigation.every, E.irrigation.day, E.irrigation.tomorrow, E.irrigation.next, E.irrigation.notify, E.irrigation.time, E.irrigation.durations), render: () => this._rIrrigation() },
     ];
     const off = cardsOff(this._config, MODEL, { kioskTile: !!this._kioskTile(), energy: this._eOnSoon(), zigbee: !!this._zb()?.source });
-    if (this._solo) for (const sec of this._sections) if (!['drawer', 'eflow'].includes(sec.el.id)) off[sec.el.id] = true; // Sweet Home 3D: the room pop-up only
+    if (this._solo) for (const sec of this._sections) if (sec.el.id !== 'drawer') off[sec.el.id] = true; // Sweet Home 3D: the room pop-up only
     for (const sec of this._sections) if (off[sec.el.id]) { sec.off = true; sec.el.style.display = 'none'; }
     // the cards' order on each tab (card_order): the named ones first, in that order, then the rest as they were
     // your own cards on another tab than Home: their boxes move into that tab's grid (the tab itself when it has none)
@@ -1788,7 +1786,7 @@ export class SweetHomeTwinView extends SweetHome3DCard {
   constructor() { super(); this._solid = true; } // nothing is seen through
   _build(...a) {
     super._build(...a);
-    const s = document.createElement('style'); s.textContent = '.stage-top,.labels,.legend,.hint,.lvls,.zoomb,.eflow,.foot,.sver,.foldnote,#pickrow{display:none!important}.stage{padding:0!important;margin:0!important;border:0!important}.viewport{border:0!important;margin:0!important}'; this.shadowRoot.appendChild(s);
+    const s = document.createElement('style'); s.textContent = '.stage-top,.labels,.legend,.hint,.lvls,.zoomb,.foot,.sver,.foldnote,#pickrow{display:none!important}.stage{padding:0!important;margin:0!important;border:0!important}.viewport{border:0!important;margin:0!important}'; this.shadowRoot.appendChild(s);
   }
   // `look`: { angle, down, radius, height } of the camera: from the front, a little to one side
   async _init3d() {

@@ -1,7 +1,6 @@
 // Sweet Home — Energy and Energy History.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr, dec, fix } from '../i18n.js';
-import { flowOf, powerText, FLOWS } from '../netart.js';
 import { E, FURN, tc, esc, ic, clamp, skl, skPill, pretty, fmtW, bidi } from '../core.js';
 import { pickGrid, stepMonth, pickMonths, pickYears } from '../daterange.js';
 import { firstWeekday } from '../calendar.js';
@@ -223,7 +222,6 @@ export class EnergyPanels {
       if (['energy', 'ehist'].includes(sec.el.id)) { sec.off = !on; sec.el.style.display = on ? '' : 'none'; }
       if (['energy', 'hdr', 'glance', 'tabs'].includes(sec.el.id)) sec.deps.push(...[E.energy.grid, E.energy.solar, ...(E.energy.solars || []), ...(E.energy.batteries || []), this._batLevelId()].filter(Boolean));
     }
-    { const sec = this._sections.find(x => x.el.id === 'eflow'); if (sec) { sec.deps = this._flowDeps(); this._rerender('eflow'); } }
     this._ehCache = {}; this._loadETotals(); this._loadForecast(true); this._rerender('energy', 'ehist', 'car', 'tabs'); // the tab bar: Energy in or out; the car's cost takes its price
     if (!on && this._tab === 'energy') this._setTab('home'); // shown early (last time it had cards), but none now
   }
@@ -247,25 +245,6 @@ export class EnergyPanels {
     const ids = E.energy.solars?.length ? E.energy.solars : [E.energy.solar];
     let w = null; for (const id of ids) { const v = this.n(id); if (v != null) w = (w ?? 0) + Math.max(0, v); }
     return w;
-  }
-  // Sweet Home 3D's strip over the 3D view: what the sun gives, what the home uses, what goes to or comes from the grid. From
-  // `energy_flow` ({ solar, home, grid, export_positive }), else the panels', inverter's and meter's own sensors, else the Energy
-  // tab's. Shown when there is an electricity meter in the house or `energy_flow` asks for it; `energy_flow: false` hides it
-  _flowSrc() {
-    const c = this._config?.energy_flow, list = v => [].concat(v ?? []).filter(x => typeof x === 'string' && x), m = FURN.find(f => f.type === 'meter'); if (c === false || (!c && !m)) return null;
-    const pw = t => { const L = []; for (const f of FURN) if (f.type === t) { const id = f.entities.find(i => { const a = this.s(i)?.attributes; return a && (a.device_class === 'power' || ['W', 'kW', 'MW'].includes(a.unit_of_measurement)); }); if (id && !(t === 'solar' && L.includes(id))) { if (t !== 'solar') return [id]; L.push(id); } } return L; }; // the strings of panels add up
-    const or = (...L) => L.find(l => l.length) || [], own = list(c?.grid), mine = pw('meter');
-    return { solar: or(list(c?.solar), pw('solar'), pw('inverter'), list(E.energy.solars?.length ? E.energy.solars : E.energy.solar)), home: list(c?.home), grid: or(own, mine, list(E.energy.grid)), exportPositive: c?.export_positive ?? (own.length || mine.length ? m?.export_positive === true : false) };
-  }
-  _flowDeps() { const F = this._flowSrc(), c = this._config?.energy_flow; return F ? [...new Set([...F.solar, ...F.home, ...F.grid, ...[].concat(c?.solar ?? [], c?.grid ?? []), ...FURN.filter(f => ['meter', 'solar', 'inverter'].includes(f.type)).flatMap(f => f.entities)])] : []; }
-  _rFlow() {
-    const el = this.$('eflow'), F = this._flowSrc(), v = F && flowOf(F, id => this.s(id)); el.hidden = !v || this._only != null || (v.solar == null && v.home == null && v.grid == null); if (el.hidden) return '';
-    const up = w => w != null && Math.abs(w) >= FLOWS, sun = up(v.solar), exp = up(v.grid) && v.grid < 0, imp = up(v.grid) && v.grid > 0;
-    const node = (k, on, icon, w, word, id) => `<button class="ef ${k}${on ? ' on' : ''}" ${id ? `data-act="more" data-id="${id}"` : 'disabled'}>${ic(icon)}<b>${powerText(w == null ? null : Math.abs(w))}</b><span>${word}</span></button>`;
-    const line = (k, on) => `<i class="efl ${on ? k : ''}" aria-hidden="true"></i>`;
-    return (F.solar.length ? node('sun', sun, 'mdi:solar-panel-large', v.solar, tr(sun ? 'Generating' : 'Solar'), F.solar[0]) + line('sun', sun) : '')
-      + node('use', up(v.home), 'mdi:home-lightning-bolt', v.home, tr(up(v.home) ? 'Using' : 'Home'), F.home[0])
-      + (F.grid.length ? line(exp ? 'exp' : 'imp', exp || imp) + node(exp ? 'exp' : 'imp', exp || imp, 'mdi:transmission-tower', v.grid, tr(exp ? 'Exporting' : imp ? 'Importing' : 'Grid'), F.grid[0]) : '');
   }
   // live battery power (W): every battery's power sensor added up, + while discharging, − while charging (as Home
   // Assistant's Energy settings take it); null when none reads

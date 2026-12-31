@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Added
+- Digital twins: the **Home consumption meter** (`fusebox`), an electrical panel for the wall with what the home uses now on its screen. The energy strip over the 3D view is gone (`energy_flow` no longer does anything).
 - Digital twins (`house.twins`): each device is defined once, with its type and the sensors that change its state (a light: its state and its switch), in a new step of the editor that draws it in 3D and tries its states without touching the real device. They are placed on the plan from Rooms, where pieces are no longer linked to entities one by one. Pieces linked the older way keep working, and become twins when the editor opens. A lamp can hang from the ceiling (`style: ceiling`). A tap on one opens its card, whose content and layout can be chosen in the editor or in YAML (`card`). Rooms has a Digital twins tab with the ones not placed yet.
 - Digital twins: a state can be worked out from several sensors: **Several conditions** (all, any or none of them, with groups) instead of one sensor, in the editor or in YAML (`state: { condition: and, conditions: [{ entity, state }, { entity, above }] }`, as Home Assistant writes them).
 - Digital twins: each one is in one place only. One that was shared by several rooms (their heating, with one thermostat) becomes one for each room when the editor opens, with the same sensors and the room in its name. A duplicated room comes without its devices.
@@ -13,7 +14,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - 3D view: while the camera is on a digital twin, whatever covers a ball around the device, three times its size (walls, doors, furniture, other devices), turns translucent, even with see-through walls and objects turned off, and is itself again afterwards.
 - Look & access: the view the card opens with is set on the preview's 3D view: **Adjust**, turn, move and zoom it and pick the floor, **Save**. It is the same on phones, tablets and computers (`my_view`); **Back to automatic** forgets it.
 - Digital twins: a router is always one, with its own fields (its connection, download and upload speed, connected devices), and is no longer offered as furniture. Those drawn before without a sensor become twins where they are, one each. A twin with no sensor yet is listed in its room and can be tapped.
-- Digital twins: More sensors is gone from their settings; each sensor has its own field: a car's doors, windows, boot, bonnet and sunroof under their titles, an appliance's program, the energy an inverter made today. The energy strip adds up the strings of panels.
+- Digital twins: More sensors is gone from their settings; each sensor has its own field: a car's doors, windows, boot, bonnet and sunroof under their titles, an appliance's program, the energy an inverter made today.
 - Solar panels are strings: a digital twin says how many panels its string has, and each panel is placed on its own (its number, standing or lying). Panels drawn as one piece with `panels` come apart when the editor opens, where they were.
 - 3D view: a new model of the security camera (hood, lens, night lights, joint and cable), seen from close in the editor; its ring lights up red on motion.
 - 3D view: a tapped device's card takes at most the lower half of the window and scrolls inside, nothing is dimmed, and the camera goes to the device; closed, the view is as it was.
@@ -22,7 +23,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 - Digital twins: an oven or another appliance shows the state of the sensor picked for it, whatever its name; a closed fridge says so; a router's row shows what comes down and goes up; a car whose sensor is unavailable says so and stays; an appliance's tap opens the same card as any other twin. A string of panels shows only its own power, and is said to be on the roof.
 - States are in the card's language when it is not Home Assistant's, and numbers use that language's decimal mark everywhere.
-- Editor: the shape tools show only while the plan is edited; a room's card counts its digital twins; the roof has no count beside its name; one room alone has no energy strip. Spanish texts all address the reader the same way.
+- Editor: the shape tools show only while the plan is edited; a room's card counts its digital twins; the roof has no count beside its name. Spanish texts all address the reader the same way.
 - Editor: before saving, a bar over Home Assistant's Save button counts the changes made since the editor was opened; tapped, it lists each one, old value → new value, with a button to discard only that one.
 - 3D view: an appliance's open door no longer counts as the appliance running, when its digital twin has a door sensor.
 - Editor: the setup guide only shows while there are no rooms, and the preview has no title over it.
@@ -51,7 +52,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - `floors_below`: the windows of the floors under the shown one are clear glass, with their rooms, furniture and lights behind them.
 - Sloped roofs: `own_floor` makes the roof a floor of its own, so the attic shows without it and the floor above shows it whole, with its solar panels.
 - Furniture: the case of a computer (`pc`) lights up while it is on: its edges, its glass sides and a glow around it.
-- Furniture: an electricity `meter` whose lights run in or out while the home imports or exports, and `energy_flow`, a strip in Sweet Home 3D with solar, use and grid.
+- Furniture: an electricity `meter` whose lights run in or out while the home imports or exports.
 - Furniture: `solar` panels (they lie on the slope of the roof over them), an `inverter` with its power on its screen, and a `router` can hang on a wall (`style: wall`).
 - Furniture: a computer (`pc`), a `router` and an irrigation controller (`irrigation`) under Lights & devices, which show what their linked device does.
 - Editor: four arrows under the plan move the picked piece of furniture 5 cm at a time (hold one to go on).

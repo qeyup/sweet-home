@@ -15,7 +15,7 @@ import { drawSurface, hexColor } from './surfaces.js';
 import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
 import { focusView } from './twins.js';
 import { Veil } from './veil.js';
-import { NET_SIZE, buildPc, buildRouter, buildIrrigation, buildInverter, buildMeter, buildSolar, onRoof, panelsOnRoof, panelsFlat } from './netart.js';
+import { NET_SIZE, buildPc, buildRouter, buildIrrigation, buildInverter, buildMeter, buildFusebox, buildSolar, onRoof, panelsOnRoof, panelsFlat } from './netart.js';
 import { turnOf, tvSource, buildCamera, buildThermo, buildCarLive, buildCable, syncSensor, sensorSig, tendSensor, follow } from './sensorart.js';
 import { buildGables, buildRoof, roofEdge, tendRoof } from './roofart.js';
 import { ovenTemp, stateWanted, buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
@@ -949,7 +949,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const T = this.T;
     const mats = {};
     // `furniture_opacity`: the pieces inside the house let the floor show through; what shows a state on a wall, the stairs, the yard and a piece with its own `opacity` stay as they are
-    const see = Math.min(1, Math.max(0.05, Number(this.card?._config?.furniture_opacity ?? 1) || 1)), SOLID = ['stairs', 'floorheat', 'tv', 'thermometer', 'camera', 'car', 'vacuum', 'pc', 'router', 'irrigation', 'inverter', 'solar', 'meter']; let ghost = '';
+    const see = Math.min(1, Math.max(0.05, Number(this.card?._config?.furniture_opacity ?? 1) || 1)), SOLID = ['stairs', 'floorheat', 'tv', 'thermometer', 'camera', 'car', 'vacuum', 'pc', 'router', 'irrigation', 'inverter', 'solar', 'meter', 'fusebox']; let ghost = '';
     // with `wall_fade: ghost` they are solid too, and only the ones in the way turn see-through (`_inTheWay`): each has its own materials
     const way = this.ghostOp != null && see < 1, keyed = (m, k) => { m.userData.key = k; return m; }; this.wayOp = see / 2;
     const M = (c, o = {}) => (mats[ghost + c + JSON.stringify(o)] ||= keyed(new T.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.75, metalness: o.m ?? 0, emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 0, transparent: !!o.op, opacity: o.op ?? 1 }), c + JSON.stringify(o)));
@@ -1377,10 +1377,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             for (const m of S.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
             S.ents = f.entities; S.rl = f.level ?? 0; this.sens.push(S); break;
           }
-          case 'pc': case 'router': case 'irrigation': case 'inverter': case 'meter': { // a computer, a router, an irrigation controller, an inverter (netart.js)
+          case 'pc': case 'router': case 'irrigation': case 'inverter': case 'meter': case 'fusebox': { // a computer, a router, an irrigation controller, an inverter (netart.js)
             const fc = f.facing || 's', ew = fc === 'e' || fc === 'w', [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), L = (NET_SIZE[`${f.type}.${f.style}`] || NET_SIZE[f.type])[0], k = Math.max(0.2, N(ew ? f.d : f.w, L) / L);
-            const S = f.type === 'pc' ? buildPc(T, k, C(f.color, 0x1f2937), f.style === 'tower') : f.type === 'router' ? buildRouter(T, k, C(f.color, 0xf1f5f9), f.style === 'wall' ? N(f.y, 0.85) : null) : f.type === 'inverter' ? buildInverter(T, k, N(f.y, 0.6), C(f.color, 0xf1f5f9)) : f.type === 'meter' ? buildMeter(T, k, N(f.y, 0.5), C(f.color, 0xcbd5e1), f.export_positive === true) : buildIrrigation(T, k, N(f.y, 0.75), C(f.color, 0xe2e8f0));
-            S.g.userData.ents = f.entities; S.g.position.set(gx, ['irrigation', 'inverter', 'meter'].includes(f.type) || f.style === 'wall' ? 0 : N(f.y, 0), gz); S.g.rotation.y = turnOf(fc) ?? 0; if (f.type === 'irrigation') S.g.translateZ(-0.02); this._at().add(S.g);
+            const S = f.type === 'pc' ? buildPc(T, k, C(f.color, 0x1f2937), f.style === 'tower') : f.type === 'router' ? buildRouter(T, k, C(f.color, 0xf1f5f9), f.style === 'wall' ? N(f.y, 0.85) : null) : f.type === 'inverter' ? buildInverter(T, k, N(f.y, 0.6), C(f.color, 0xf1f5f9)) : f.type === 'meter' ? buildMeter(T, k, N(f.y, 0.5), C(f.color, 0xcbd5e1), f.export_positive === true) : f.type === 'fusebox' ? buildFusebox(T, k, N(f.y, 0.7), C(f.color, 0xf8fafc)) : buildIrrigation(T, k, N(f.y, 0.75), C(f.color, 0xe2e8f0));
+            S.g.userData.ents = f.entities; S.g.position.set(gx, ['irrigation', 'inverter', 'meter', 'fusebox'].includes(f.type) || f.style === 'wall' ? 0 : N(f.y, 0), gz); S.g.rotation.y = turnOf(fc) ?? 0; if (f.type === 'irrigation') S.g.translateZ(-0.02); this._at().add(S.g);
             for (const m of S.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
             S.rl = f.level ?? 0; this.sens.push(S); break;
           }

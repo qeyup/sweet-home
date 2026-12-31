@@ -1,13 +1,13 @@
 /*
  * Sweet Home — a computer, a router, an irrigation controller, solar panels and an inverter in the 3D view. pcOn / netState / wetOf /
- * powerOf / inverterOf / onRoof / gridOf / flowOf are pure; the
+ * powerOf / inverterOf / onRoof / gridOf are pure; the
  * build functions get three.js as `T`. All look to +z and are live objects of sensorart.js (`kind`, `sync`, `tend`).
  */
 import { fix } from './i18n.js';
 import { BAD } from './core.js';
 import { runs } from './appliances.js';
 
-export const NET_SIZE = { pc: [1, 0.45], router: [0.32, 0.2], irrigation: [0.5, 0.14], 'router.wall': [0.32, 0.06], 'pc.tower': [0.2, 0.4], solar: [2.1, 1.25], inverter: [0.46, 0.16], meter: [0.6, 0.14] }; // [along its front, depth]
+export const NET_SIZE = { pc: [1, 0.45], router: [0.32, 0.2], irrigation: [0.5, 0.14], 'router.wall': [0.32, 0.06], 'pc.tower': [0.2, 0.4], solar: [2.1, 1.25], inverter: [0.46, 0.16], meter: [0.6, 0.14], fusebox: [0.34, 0.1] }; // [along its front, depth]
 const word = st => String(st?.state ?? '').toLowerCase().trim(), dom = id => String(id).split('.')[0];
 const UP = ['on', 'home', 'online', 'connected', 'up', 'active', 'running', 'ok', 'true'], DOWN = ['off', 'not_home', 'offline', 'disconnected', 'down', 'inactive', 'false', 'error', 'no_connection'];
 const STATEFUL = ['binary_sensor', 'device_tracker', 'switch', 'input_boolean', 'sensor', 'media_player', 'remote', 'light'];
@@ -242,14 +242,6 @@ const WATT = { W: 1, kW: 1000, MW: 1e6 };
 const watt = st => { const n = parseFloat(st?.state), k = WATT[st?.attributes?.unit_of_measurement] ?? (st?.attributes?.device_class === 'power' ? 1 : null); return k == null || isNaN(n) ? null : n * k; };
 // what comes from the grid in W, + importing, − exporting; `exportPositive`: the meter counts the other way round. null: unknown
 export function gridOf(ids, s, exportPositive) { for (const id of ids) { const w = watt(s(id)); if (w != null) return exportPositive ? -w || 0 : w; } return null; }
-// the whole flow, each in W or null: { solar, home, grid }. `f`: { solar: [ids], home: [ids], grid: [ids], exportPositive }.
-// The home's use is its own sensor's, else what the sun and the grid give it
-export function flowOf(f, s) {
-  const add = ids => ids.reduce((a, id) => { const w = watt(s(id)); return w == null ? a : (a ?? 0) + Math.max(0, w); }, null);
-  const solar = add(f.solar), grid = gridOf(f.grid, s, f.exportPositive); let home = add(f.home);
-  if (home == null && !f.home.length && grid != null) home = Math.max(0, grid + (solar || 0));
-  return { solar, home, grid };
-}
 export const FLOWS = 15; // W: less than this is a meter's noise, not a flow
 
 // an electricity box on an outside wall: its screen says how much comes in (blue) or goes out (green), and so do the lights
@@ -280,5 +272,29 @@ export function buildMeter(T, k, y, color, exportPositive) {
     beads.forEach((b, i) => { const p = l * 1.4 - i * 0.1; b.visible = !!go && p > 0 && p < 1; if (b.visible) b.position.copy(curve.getPointAt(out ? p : 1 - p)); });
   };
   S.lively = tt => !!S.t && (tt % 4 < 2 || beads.some(b => b.visible));
+  return S;
+}
+
+// a home's electrical panel: its switches behind a window and a screen with what the home uses now, whose bar grows and turns
+// from green to amber and red with it (`FULL`: a full bar)
+const FULL = 5000;
+export const loadOf = w => (w == null ? 0 : Math.min(1, Math.max(0, w / FULL)));
+export function buildFusebox(T, k, y, color) {
+  const { g, meshes, put, box } = maker(T, k), Y = y / k, body = mat(T, color, { r: 0.45 }), edge = mat(T, 0xcbd5e1, { r: 0.5 }), dark = mat(T, 0x1f2937), sw = mat(T, 0xe5e7eb, { r: 0.4 }), tog = mat(T, 0x2563eb, { r: 0.4 }), led = mat(T, 0x0b1220, { e: 0x22c55e });
+  const cn = document.createElement('canvas'); cn.width = 256; cn.height = 128; const tex = new T.CanvasTexture(cn); tex.colorSpace = T.SRGBColorSpace;
+  box(0.34, 0.46, 0.08, body, 0, Y, 0); box(0.3, 0.42, 0.012, edge, 0, Y + 0.02, 0.043, false); box(0.285, 0.405, 0.012, body, 0, Y + 0.0275, 0.047, false);
+  box(0.26, 0.135, 0.008, dark, 0, Y + 0.27, 0.052, false); put(new T.PlaneGeometry(0.245, 0.1225), new T.MeshBasicMaterial({ map: tex, toneMapped: false }), 0, Y + 0.3375, 0.0575, false);
+  for (const h of [0.155, 0.055]) { box(0.26, 0.08, 0.004, dark, 0, Y + h, 0.052, false); for (let i = 0; i < 7; i++) { const x = -0.108 + i * 0.036; box(0.031, 0.066, 0.008, sw, x, Y + h + 0.007, 0.054, false); box(0.014, 0.022, 0.01, i || h < 0.1 ? dark : tog, x, Y + h + 0.036, 0.06, false); } }
+  put(new T.SphereGeometry(0.007, 10, 8), led, 0.125, Y + 0.256, 0.055, false);
+  const S = { kind: 'net', g, meshes, a: 0, t: 0 };
+  S.sync = s => {
+    const w = gridOf(g.userData.ents, s), use = w == null ? null : Math.abs(w), p = loadOf(use), hue = p < 0.5 ? 142 : p < 0.8 ? 38 : 0, q = powerText(use); if (q !== S.sig) {
+      S.sig = q; const x = cn.getContext('2d'); x.fillStyle = '#0b1220'; x.fillRect(0, 0, 256, 128); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = use == null ? '#94a3b8' : '#f8fafc'; x.font = '700 58px system-ui, sans-serif'; x.fillText(q, 128, 48, 240);
+      for (let i = 0; i < 10; i++) { x.fillStyle = use != null && i < Math.max(use >= FLOWS ? 1 : 0, Math.round(p * 10)) ? `hsl(${hue} 80% 55%)` : '#1e293b'; x.fillRect(16 + i * 22.8, 92, 18, 22); } tex.needsUpdate = true;
+    }
+    led.emissive.setHex(p < 0.5 ? 0x22c55e : p < 0.8 ? 0xf59e0b : 0xef4444); return use == null ? 0 : 1;
+  };
+  S.draw = a => { led.emissiveIntensity = Math.abs(a) * 2; };
+  S.lively = () => false;
   return S;
 }
