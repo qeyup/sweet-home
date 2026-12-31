@@ -73,7 +73,7 @@ function shapePoints(kind, x0, z0, w, d) {
 }
 // the box a room takes (outline or rectangles)
 const roomBox = r => { const { poly, rects } = shapeOf(r), xs = [], zs = []; for (const [x, z] of poly || []) { xs.push(x); zs.push(z); } for (const q of rects) { xs.push(q[0], q[2]); zs.push(q[1], q[3]); } return xs.length ? [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] : null; };
-const WALL_TYPES = [['wall', 'Wall'], ['half', 'Half wall'], ['glass', 'Glass'], ['fence', 'Fence'], ['trellis', 'Trellis fence']];
+const WALL_TYPES = [['wall', 'Wall'], ['half', 'Half wall'], ['glass', 'Glass'], ['fence', 'Fence'], ['trellis', 'Trellis fence'], ['stained', 'Brick with iron and glass']];
 
 const STEPS = [['rooms', 'Rooms', 'mdi:floor-plan'], ['twins', 'Digital twins', 'mdi:cube-scan'], ['panels', 'Tabs & panels', 'mdi:view-dashboard-outline'], ['look', 'Look & access', 'mdi:palette-outline']];
 const MODES = [['shape', 'Shape', 'mdi:vector-square'], ['entities', 'Sensors', 'mdi:thermometer'], ['furniture', 'Furniture', 'mdi:sofa-outline'], ['doors', 'Doors & windows', 'mdi:door'], ['twins', 'Digital twins', 'mdi:cube-scan']];
@@ -2009,7 +2009,7 @@ class SweetHomeCardEditor extends HTMLElement {
         if (!this._onLv(Array.isArray(x) ? x : x || {})) return '';
         const q = Array.isArray(x) ? { from: [x[0], x[1]], to: [x[2], x[3]], type: x[4] } : x || {}, ty = WALL_TYPES.find(([v]) => v === (q.type || 'wall')) || WALL_TYPES[0];
         const len = q.from && q.to ? r2(Math.hypot(q.to[0] - q.from[0], q.to[1] - q.from[1])) : 0;
-        return `<button data-wpick="${i}" class="${this._wsel === i ? 'on' : ''}"><ha-icon icon="${q.type === 'trellis' || q.type === 'fence' ? 'mdi:fence' : q.type === 'glass' ? 'mdi:window-closed-variant' : 'mdi:wall'}"></ha-icon>${t(ty[1])} · ${len} m</button>`;
+        return `<button data-wpick="${i}" class="${this._wsel === i ? 'on' : ''}"><ha-icon icon="${q.type === 'trellis' || q.type === 'fence' ? 'mdi:fence' : q.type === 'stained' ? 'mdi:gate' : q.type === 'glass' ? 'mdi:window-closed-variant' : 'mdi:wall'}"></ha-icon>${t(ty[1])} · ${len} m</button>`;
       }).join('')}</div>` : ''}
       ${o ? `<div class="sh-ent"><span class="nm">${t('Kind')}</span><select data-wt>${WALL_TYPES.map(([v, l]) => `<option value="${v}" ${(o.type || 'wall') === v ? 'selected' : ''}>${t(l)}</option>`).join('')}</select></div>
       <div class="sh-ent"><span class="nm">${t('Height (m, empty: automatic)')}</span><input data-wh type="number" min="0.2" max="3" step="0.05" value="${o.height ?? ''}"></div>
@@ -3617,12 +3617,12 @@ class SweetHomeCardEditor extends HTMLElement {
       slot.appendChild(this._form([
         { name: 'entity', selector: { entity: { domain: d.gate || gd ? ['binary_sensor', 'cover'] : 'binary_sensor' } } },
         ...(d.gate ? [{ name: 'height', selector: { number: { min: 0.5, max: 3, step: 0.05, mode: 'box', unit_of_measurement: 'm' } } }] : []),
-        ...(d.gate || gd ? [] : [{ name: 'style', selector: sel([['', 'Door'], ['glass', 'Glass door'], ['sliding', 'Sliding glass door']].map(([v, n]) => [v, t(n)])) }]),
+        ...(gd ? [] : [{ name: 'style', selector: sel((d.gate ? [['', 'Iron bars'], ['stained', 'Iron and glass']] : [['', 'Door'], ['glass', 'Glass door'], ['sliding', 'Sliding glass door']]).map(([v, n]) => [v, t(n)])) }]),
         ...(gd || d.style === 'sliding' ? [] : [{ name: 'side', selector: sel([['1', 'Swings one way'], ['-1', 'Swings the other way']].map(([v, n]) => [v, t(n)])) }]),
         { name: 'material', selector: sel([['', t('Default')], ...DOOR_MATERIALS.map(([v, n]) => [v, t(n)])]) }, { name: 'color', selector: { color_rgb: {} } }, { name: 'main', selector: { boolean: {} } },
       ], { entity: d.entity || '', side: String(d.side ?? 1), main: !!d.main, material: doorMaterial(d.material)?.[0] || '', color: hex2rgb(d.color) || hex2rgb(def), // none given: the picker shows the one it has
-        ...(d.gate || gd ? {} : { style: d.style || '' }), ...(d.gate ? { height: d.height ?? 1.25 } : {}) }, v => {
-        if (!d.gate && !gd && v.style !== undefined) { const was = d.style || ''; if (v.style) d.style = v.style; else delete d.style; if (was !== (v.style || '')) { this._emit(); this._render(); return; } }
+        ...(gd ? {} : { style: d.gate && d.style !== 'stained' ? '' : d.style || '' }), ...(d.gate ? { height: d.height ?? 1.25 } : {}) }, v => {
+        if (!gd && v.style !== undefined) { const was = d.style || ''; if (v.style) d.style = v.style; else delete d.style; if (was !== (v.style || '')) { this._emit(); this._render(); return; } }
         if (v.entity) d.entity = v.entity; else delete d.entity;
         if (d.gate) { if (v.height != null && v.height !== '' && Number(v.height) !== 1.25) d.height = Number(v.height); else delete d.height; } if (v.side === '-1') d.side = -1; else delete d.side; const was = doorColor(d), mat = d.material, hx = rgb2hex(v.color), c0 = d.color; if (v.main) d.main = true; else delete d.main;
         if (hx && hx !== (hex2rgb(d.color) ? d.color.toLowerCase() : def)) { if (hx === def) delete d.color; else d.color = hx; }

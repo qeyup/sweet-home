@@ -13,6 +13,7 @@ import { pieceHides, wallHides, wallMeets, wallOutline, wallSolid } from './wall
 import { buildDoor } from './doorart.js';
 import { drawSurface, hexColor } from './surfaces.js';
 import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
+import { ironPanel, leftOf } from './ironart.js';
 import { boxSeen, dropOf, findBalls, seenFar } from './seenfar.js';
 import { focusView } from './twins.js';
 import { Veil } from './veil.js';
@@ -711,7 +712,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const winMat = this.winMat = MODEL.frames != null ? new T.MeshStandardMaterial({ color: toColor(MODEL.frames, 0xffffff), roughness: 0.55 }) : frameMat; // the windows' frames
     // a wall piece in any direction (slanted and bent walls too: a bent one is many short pieces that overlap a little)
     // `side`: a skin on one side of a wall, `thick` deep. Where walls meet (`join`, walljoin.js) their ends are cut to fit
-    let segNo = 0; // the wall being drawn: what is made for it goes together (veil.js)
+    let arts = 0, segNo = 0; // the wall being drawn: what is made for it goes together (veil.js)
     const add = (mat, x1, z1, x2, z2, y0, h, thick, cast = true, over = thick, side = 0) => {
       const at = side ? (join?.t ?? 0) / 2 + 0.005 : 0, across = side < 0 ? [-at - thick / 2, -at + thick / 2] : [at - thick / 2, at + thick / 2];
       const len = Math.hypot(x2 - x1, z2 - z1), g = join && (over || side) ? wallSolid(T, wallOutline([x1, z1, x2, z2], join.t, join.meets, { from: across[0], to: across[1], free: over / 2 }), h) : new T.BoxGeometry(len + over, h, thick), u0 = ((x1 + x2) * (x2 - x1) + (z1 + z2) * (z2 - z1)) / 2 / (len || 1);
@@ -749,19 +750,19 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const len = Math.hypot(x2 - x1, z2 - z1) || 1, nx = -(z2 - z1) / len * 0.3, nz = (x2 - x1) / len * 0.3, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
       const outer = isOuter(wallSeg);
       const t = o ? 0.1 : outer ? 0.22 : 0.12, over = o?.bent ? t * 0.6 : t;
-      const low = this._low(lvl), sides = low < 0 && !o ? this._beside(x1, z1, x2, z2, lvl) : [];
-      const ry = type === 'rail' || type === 'kerb' ? sides.filter(r => r?.outdoor && !r.noWalls).reduce((a, r) => Math.max(a, r.railElev), -Infinity) : 0, base = Number.isFinite(ry) ? ry : 0; // a railing stands on its own area
+      const art = type === 'fence' && o?.style === 'stained', low = this._low(lvl), sides = low < 0 && (!o || art) ? this._beside(x1, z1, x2, z2, lvl) : [];
+      const ry = type === 'rail' || type === 'kerb' || art ? sides.filter(r => r?.outdoor && !r.noWalls).reduce((a, r) => Math.max(a, r.railElev), -Infinity) : 0, base = Number.isFinite(ry) ? ry : 0; // a railing stands on its own area
       cur = cut = null; yard = ['rail', 'kerb', 'fence'].includes(type) ? ((this.yard ||= {})[lvl ?? 0] ||= []) : null;
       if (low < 0 && !o && (!type || type === 'w' || type === 'win') && sides.some(r => !r || r.outdoor)) add(facade || wallMat, x1, z1, x2, z2, low, -low - (this.ghostOp != null ? 0.02 : 0), t, true, over); // the house's foot, down to the ground
       cur = fade && outer ? [] : null;
       // `garden_walls`: a solid wall instead of an outdoor area's railing, on the sides it names
       let gw = null, gn = null;
-      if (type === 'rail') for (const s of [1, -1]) { // the area on either side of it; `gn`: away from that area
+      if (type === 'rail' || art) for (const s of [1, -1]) { // the area on either side of it; `gn`: away from that area
         const r = ROOMS.find(q => q.gardenWalls && q.level === (lvl ?? 0) && (q.poly ? inPoly(mx + nx * s, mz + nz * s, q.poly) : q.rects.some(([a, b, c, d]) => mx + nx * s > a && mx + nx * s < c && mz + nz * s > b && mz + nz * s < d)));
         const o = [-nx * s / 0.3, -nz * s / 0.3], side = Math.abs(o[0]) > Math.abs(o[1]) ? (o[0] < 0 ? 'w' : 'e') : o[1] < 0 ? 'n' : 's';
         if (!gw && r?.gardenWalls.sides.includes(side)) { gw = r.gardenWalls; gn = o; }
       }
-      cut = cutaway && (!type || type === 'w' || type === 'win' || gw) ? [] : null;
+      cut = cutaway && (!type || type === 'w' || type === 'win' || gw || art) ? [] : null;
       const dn = this.ghostOp != null && outer && !o ? 0.02 : 0; // what is under a wall that can turn clear stops 2 cm short: the wall reaches down to it
       // the facade: a thin skin on the outside of an outer wall
       const inP = facade && housed(mx + nx, mz + nz, lvl ?? 0), face = facade && !o && (!type || type === 'w' || type === 'win') && inP !== housed(mx - nx, mz - nz, lvl ?? 0); // also the walls to a garden or a yard
@@ -773,6 +774,11 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       } else if (type === 'glass') { // a glass partition: a thin frame at the floor and the top, glass between
         const h = Math.min(WALL_H, o?.h ?? WALL_H);
         add(frameMat, x1, z1, x2, z2, 0, 0.06, 0.07, false, over); add(glassWall, x1, z1, x2, z2, 0.06, h - 0.1, 0.03, false, over); add(frameMat, x1, z1, x2, z2, h - 0.04, 0.04, 0.07, false, over);
+      } else if (art) { // a garden wall with a panel of iron and coloured glass: low brick under it, a pillar with a light cap at each end; two that touch share a wide one
+        const H = Math.min(WALL_H, o.h ?? gw?.h ?? WALL_H), brick = facade || wallMat, foot = Math.min(low, 0), P = Math.min(0.2, len / 5), ux = (x2 - x1) / len, uz = (z2 - z1) / len, part = (a, b) => [x1 + ux * a, z1 + uz * a, x1 + ux * b, z1 + uz * b], y0 = base + H * 0.38, stone = new T.MeshStandardMaterial({ color: 0xe6ddcf, roughness: 0.8 });
+        add(brick, ...part(P, len - P), foot, y0 - foot, 0.22, true, 0); add(stone, ...part(P, len - P), y0, 0.025, 0.24, false, 0);
+        for (const [a, b] of [[0, P], [len - P, len]]) { add(brick, ...part(a, b), foot, base + H + 0.06 - foot, 0.27, true, 0); add(stone, ...part(a - (a ? 0 : 0.03), b + (a ? 0.03 : 0)), base + H + 0.06, 0.045, 0.33, true, 0); }
+        const g = new T.Group(), [gx, gz] = this.w(...part(P, P)); g.position.set(gx, y0 + 0.025, gz); g.rotation.y = -Math.atan2(uz, ux); for (const q of ironPanel(T, len - 2 * P, base + H - 0.03 - y0 - 0.025, arts++ % 2 === 1, o.color != null ? toColor(o.color, 0x40332d) : undefined)) { q.userData.wall = segNo; q.userData.y0 = 0; q.userData.h = 0.1; g.add(q); cut?.push(q); } this._at().add(g); yard?.push(g);
       } else if (type === 'fence') { // a garden fence: posts, two rails and upright boards with gaps (`height`, else 1.2 m)
         const h = Math.min(WALL_H, o?.h ?? 1.2), len = Math.hypot(x2 - x1, z2 - z1), ux = (x2 - x1) / len, uz = (z2 - z1) / len;
         const at = (s, w) => [x1 + ux * s - ux * w / 2, z1 + uz * s - uz * w / 2, x1 + ux * s + ux * w / 2, z1 + uz * s + uz * w / 2];
@@ -790,7 +796,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         const n = Math.max(1, Math.round(len / 0.16)); // the boards, about 10 cm wide with a 6 cm gap
         for (let i = 0; i < n; i++) add(boardMat, ...at((i + 0.5) * len / n, 0.1), 0.04, h - 0.04, 0.025, false, 0);
       } else if (gw) {
-        const h = Math.min(WALL_H, gw.h); add(facade || wallMat, x1, z1, x2, z2, Math.min(low, 0), base + h - Math.min(low, 0) + (facade ? 0.05 : 0), 0.22); if (!facade) add(kerbMat, x1, z1, x2, z2, base + h, 0.05, 0.28);
+        const h = Math.min(WALL_H, gw.h), ux = (x2 - x1) / len, uz = (z2 - z1) / len, along = (x, z) => [(x - x1) * ux + (z - z1) * uz, Math.abs((z - z1) * ux - (x - x1) * uz)];
+        const cuts = WALLS.filter(q => q[6]?.style === 'stained' && (q[5] ?? 0) === (lvl ?? 0)).map(q => [along(q[0], q[1]), along(q[2], q[3])]).filter(([a, b]) => a[1] < 0.15 && b[1] < 0.15).map(([a, b]) => [Math.min(a[0], b[0]), Math.max(a[0], b[0])]); // panels of iron and glass on it take its place
+        for (const [a, b] of cuts.length ? leftOf(len, cuts) : [[0, len]]) { const q = [x1 + ux * a, z1 + uz * a, x1 + ux * b, z1 + uz * b], end = cuts.length ? 0 : 0.22; add(facade || wallMat, ...q, Math.min(low, 0), base + h - Math.min(low, 0) + (facade ? 0.05 : 0), 0.22, true, end); if (!facade) add(kerbMat, ...q, base + h, 0.05, 0.28, true, end); }
       } else if (type === 'rail') {
         add(lvl > 0 ? wallMat : facade || wallMat, x1, z1, x2, z2, base ? low : 0, (base ? base - low : 0) + 0.18, 0.18);
         add(glassMat, x1, z1, x2, z2, base + 0.18, 0.72, 0.03, false);
@@ -824,7 +832,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (cut?.length) {
         const inN = inside(mx + nx, mz + nz, lvl ?? 0), n = gn || [inN ? -nx / 0.3 : nx / 0.3, inN ? -nz / 0.3 : nz / 0.3];
         const top = Math.max(...cut.filter(m => !m.userData.cap).map(m => m.userData.y0 + m.userData.h));
-        this.cutWalls.push({ meshes: cut, n, outer: outer || !!gn || !!MODEL.only, top, f: 0, lvl: lvl ?? 0, seg: [...this.w(x1, z1), ...this.w(x2, z2)], yard: !!gw });
+        this.cutWalls.push({ meshes: cut, n, outer: outer || !!gn || !!MODEL.only, top, f: 0, lvl: lvl ?? 0, seg: [...this.w(x1, z1), ...this.w(x2, z2)], yard: !!gw || art });
       }
     }
     cur = null; cut = null; yard = null;
@@ -1893,6 +1901,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const T = this.T, g = new T.Group(), w = d.w - 0.04, h = Math.min(WALL_H - 0.08, d.gh ?? 1.25);
     const bar = (x, y, bw, bh, bd = 0.05) => { const m = new T.Mesh(this._doorBox(d, bw, bh, bd, null, x, y), mat); m.position.set(x, y, 0); m.castShadow = true; g.add(m); };
     bar(w / 2, 0.12, w, 0.06); bar(w / 2, h - 0.03, w, 0.06); bar(0.03, h / 2, 0.06, h); bar(w - 0.03, h / 2, 0.06, h);
+    if (d.style === 'stained') { for (const m of ironPanel(T, w - 0.08, h - 0.14)) { m.position.x += 0.04; m.position.y += 0.1; g.add(m); } return g; } // like the panels of its wall
     const n = Math.max(2, Math.round(w / 0.13));
     for (let i = 1; i < n; i++) bar(i * w / n, h / 2 + 0.04, 0.025, h - 0.14, 0.025);
     return g;

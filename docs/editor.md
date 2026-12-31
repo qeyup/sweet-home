@@ -67,7 +67,7 @@ The dashboard is generated for you until you take control of it:
           corners first. In the room-by-room guide, **Turn** turns the ready-made shape before it is added.
         - **Separate walls**: drag on the plan to draw a wall that stands on its own, in any direction. Use it for a
           partition, a kitchen half wall, a glass screen, a garden fence or a curved garden wall. Tap one to set its kind
-          (wall, half wall, glass, fence or trellis fence), height and bend, or drag it to move it. Doors, gates and openings cut
+          (wall, half wall, glass, fence, trellis fence, or brick with a panel of iron and coloured glass), height and bend, or drag it to move it. Doors, gates and openings cut
           separate walls too.
       - **Sensors**: what tells how the room is, one row each: temperature, humidity, light level, motion and
         presence, people detected, CO₂, air quality and noise. ✕ takes one off. **Add sensor** asks what it measures, then which sensor; a room can have several of a kind (the first

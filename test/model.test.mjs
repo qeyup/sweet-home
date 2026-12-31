@@ -1,4 +1,5 @@
 import { ownRooms } from '../src/ownrooms.js';
+import { leftOf } from '../src/ironart.js';
 import { pcOn, netState, wetOf, powerOf, powerText, inverterOf, onRoof, panelsOnRoof, gridOf } from '../src/netart.js';
 import { ovenTemp, placeAppliances } from '../src/appliances.js';
 import { pieceHides, wallHides, wallMeets, wallOutline } from '../src/walljoin.js';
@@ -876,6 +877,9 @@ test('garden pieces: centre and size give extents; a plant in a raised bed sits 
   assert.equal(by('plant')[0].y, 0.45, 'in the bed: on its fill (its height less 5 cm)');
   assert.equal(by('plant')[1].y, undefined, 'outside it: on the ground');
   assert.equal(typeof by('shed')[0].roof, 'number', 'a shed\'s roof color is read like the other colors');
+  const st = buildModel({ house: { rooms: [{ id: 'y', name: 'Yard', outdoor: true, points: [[0, 0], [6, 0], [6, 4], [0, 4]], garden_walls: true }], extra_walls: [{ from: [1, 4], to: [3, 4], type: 'stained' }], doors: [{ from: [4, 4], to: [5, 4], gate: true, style: 'stained' }] } }, hass);
+  assert.ok(st.walls.some(w => w[4] === 'fence' && w[6]?.style === 'stained'), 'brick with iron and glass is a fence with that drawing'); assert.equal(st.doors[0].style, 'stained', 'and a gate can have it too');
+  assert.deepEqual(leftOf(6, [[1, 3], [3, 4]]), [[0, 1], [4, 6]], 'the garden wall keeps the rest'); assert.deepEqual(leftOf(2, [[-1, 3]]), []);
   const tr = m.walls.find(w => w[6]?.style === 'trellis');
   assert.ok(tr && tr[4] === 'fence' && tr[6].color === '#112233', 'a trellis is a fence, drawn as a lattice in its color');
   for (const t of ['path', 'planter', 'bench', 'picnic', 'shed', 'bbq']) assert.ok(FURN_TYPES[t], t + ' is a furniture type');

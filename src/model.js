@@ -834,7 +834,7 @@ export function cutNear(walls, gaps, tol = 0.35) {
   return out;
 }
 
-// separate walls (`extra_walls`): {from, to, type: wall | half | glass | fence, height, bow, level} or [x1, z1, x2, z2]; a bent
+// separate walls (`extra_walls`): {from, to, type: wall | half | glass | fence | trellis | stained, height, bow, level} or [x1, z1, x2, z2]; a bent
 // one is cut into short straight pieces. → [x1, z1, x2, z2, type, level, {h}] with type w / half / glass
 export function extraWalls(list) {
   const out = [];
@@ -842,9 +842,9 @@ export function extraWalls(list) {
     const o = Array.isArray(w) ? { from: [w[0], w[1]], to: [w[2], w[3]], level: w[4] } : (w || {});
     const a = o.from, b = o.to; if (!a || !b || [a[0], a[1], b[0], b[1]].some(v => v == null || isNaN(Number(v)))) continue;
     const A = a.map(Number), B = b.map(Number), L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 0.05) continue;
-    const type = { half: 'half', glass: 'glass', low: 'half', fence: 'fence', trellis: 'fence' }[o.type] || 'w', bow = num(o.bow, 0);
+    const type = { half: 'half', glass: 'glass', low: 'half', fence: 'fence', trellis: 'fence', stained: 'fence' }[o.type] || 'w', bow = num(o.bow, 0);
     const pts = [A, ...(bow ? bendEdge(A, B, bow, [(B[1] - A[1]) / L, -(B[0] - A[0]) / L]) : []), B];
-    for (let i = 0; i + 1 < pts.length; i++) out.push([rnd4(pts[i][0]), rnd4(pts[i][1]), rnd4(pts[i + 1][0]), rnd4(pts[i + 1][1]), type, o.level, { h: o.height != null ? num(o.height, null) : null, bent: !!bow, style: o.type === 'trellis' ? 'trellis' : undefined, color: o.color }]); // trellis fence, its colour
+    for (let i = 0; i + 1 < pts.length; i++) out.push([rnd4(pts[i][0]), rnd4(pts[i][1]), rnd4(pts[i + 1][0]), rnd4(pts[i + 1][1]), type, o.level, { h: o.height != null ? num(o.height, null) : null, bent: !!bow, style: o.type === 'trellis' || o.type === 'stained' ? o.type : undefined, color: o.color }]); // trellis fence, its colour
   }
   return out;
 }
@@ -1055,7 +1055,7 @@ export function buildModel(cfg = {}, hass) {
     const garage = !d.gate && !!d.garage;
     // `style: glass` (a glass door that swings) or `style: sliding` (a sliding glass door: two glass panes, the one
     // at `to` slides in front of the one at `from` while it is open)
-    const style = d.gate || garage ? null : d.style === 'sliding' ? 'sliding' : d.style === 'glass' ? 'glass' : null;
+    const style = d.gate ? (d.style === 'stained' ? 'stained' : null) : garage ? null : d.style === 'sliding' ? 'sliding' : d.style === 'glass' ? 'glass' : null;
     return { id: d.entity || d.id || null, x, z, axis, dir, w, vx, vz, side: d.side ?? 1, main: !!d.main, sideLeaf: Math.max(0, num(d.side_leaf, 0)), level, gate: !!d.gate, garage, style, gh: d.gate ? num(d.height, null) : null, color: d.color != null ? toColor(d.color, null) : null, material: doorMaterial(d.material)?.[0] ?? null,
       seg: [x, z, rnd4(x + vx * w), rnd4(z + vz * w)] };
   }).filter(Boolean);
