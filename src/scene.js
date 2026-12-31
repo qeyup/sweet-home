@@ -333,6 +333,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   _lights() {
     const T = this.T;
     this.hemi = new T.HemisphereLight(0xbfd4ff, 0x1a1f2e, 0.9); this.scene.add(this.hemi);
+    this.fill = new T.DirectionalLight(0xfff4e6, 0.6); this.scene.add(this.fill); // a soft light beside the camera: walls, doors and their mouldings turned away from the sun are told apart
     const d = this.sun = new T.DirectionalLight(0xffffff, 2.2);
     const S = SPAN * 0.72 + 3; // sun and its shadow box follow the size of the house
     d.position.set(-S, S * 1.55, -S * 0.7); d.castShadow = true;
@@ -2538,13 +2539,14 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const sp = Math.sin(o.phi);
     this.cam.position.set(o.target.x + o.radius * sp * Math.sin(o.theta), o.target.y + o.radius * Math.cos(o.phi), o.target.z + o.radius * sp * Math.cos(o.theta));
     this.cam.lookAt(o.target);
+    { const c = Math.cos(o.theta), n = Math.sin(o.theta), y = Math.cos(o.phi); this.fill.position.set(c * 0.95 + n * 0.45, 0.35 + 0.3 * y, -n * 0.95 + c * 0.45); }
     if (this.below && this._belowOn() !== this.deepOn) { this.deepOn = this._belowOn(); this._lowerGround(); this.renderer.shadowMap.needsUpdate = true; }
     mv += this._fadeWalls(k) + this._fadeRoofs(k) + (this.veil ||= new Veil(T, this)).step(k);
 
     const sky = this.sky?.step(dt, tt); if (sky) { mv += sky.mv; if (sky.fast) anim = true; } // the real sky (skyart.js)…
     if (!this.sky?.on) { // …or the card's own background
       const day = this.day ?? 0.6;
-      this.hemi.intensity = 1.05 + 0.5 * day;
+      this.hemi.intensity = 0.95 + 0.45 * day; this.fill.intensity = 0.75;
       this.sun.intensity = 1.1 + 1.6 * day;
       this.sun.color.setRGB(0.65 + 0.35 * day, 0.72 + 0.26 * day, 1.0 - 0.12 * day);
       this.renderer.toneMappingExposure = 0.95 + 0.15 * day;

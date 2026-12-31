@@ -309,6 +309,11 @@ export const setSmart = v => { SMART = v; };
 //   2: no shadows and no edge smoothing, drawn at a higher resolution instead so edges stay soft
 // Every crash of the 3D view moves the device one step down, remembered on it. localStorage 'sweet-home-gl-lite':
 // '0', '1' or '2' (a step set by hand or by a crash).
+// Android drops the view of an app left in the background: that is no crash, but used to count as one, and left phones without
+// shadows and with jagged edges for good. Steps noted before that was told apart are forgotten, once ('sweet-home-gl-lite-v').
+try { if (localStorage.getItem('sweet-home-gl-lite-v') !== '2') { localStorage.removeItem('sweet-home-gl-lite'); localStorage.setItem('sweet-home-gl-lite-v', '2'); } } catch (e) { /* storage off */ }
+let SHOWN_AT = -1e9; if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', () => { if (!document.hidden) SHOWN_AT = performance.now(); });
+export const backJustNow = () => document.hidden || performance.now() - SHOWN_AT < 10e3; // in the background, or only just back from it
 let GL_LITE = null;
 export const liteGL = () => {
   if (GL_LITE != null) return GL_LITE;

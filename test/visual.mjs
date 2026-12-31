@@ -237,7 +237,7 @@ try {
   console.log('light graphics steps');
   for (const step of ['1', '2']) {
     const q = await browser.newPage({ viewport: { width: 1100, height: 700 }, deviceScaleFactor: 1 }); q.errors = []; q.on('pageerror', e => q.errors.push(e.message));
-    await q.addInitScript(s => localStorage.setItem('sweet-home-gl-lite', s), step);
+    await q.addInitScript(s => { localStorage.setItem('sweet-home-gl-lite-v', '2'); localStorage.setItem('sweet-home-gl-lite', s); }, step);
     await q.goto(base + '?config=demo&gl=real'); await q.waitForFunction(() => window.ready && window.card._three, null, { timeout: 30000 }); await q.waitForTimeout(2500);
     const st = await q.evaluate(() => ({ lite: card._three.lite, aa: card._three.renderer.getContext().getContextAttributes().antialias, shadows: card._three.renderer.shadowMap.enabled }));
     const pic = await pixels(q, await rectOf(q, '#viewport'));

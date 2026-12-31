@@ -24,6 +24,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - Sweet Home 3D: a room's ball opens the list of its devices, a row each, in the lower half of the window, with the camera on the room; tapping one takes the camera to it. The room's readings are under its name. `room_popup: full` brings back everything in the room with its controls.
 
 ### Fixed
+- Phones: a 3D view that Android dropped while the app was in the background no longer counts as a crash, which left the phone without shadows and with jagged edges for good; phones left so go back to full graphics once.
+- 3D view: walls and doors turned away from the sun are no longer one flat colour.
 - A device of a floor below, focused from an upper floor or the roof: the walls that hide it turn see-through there too.
 - Digital twins: an oven or another appliance shows the state of the sensor picked for it, whatever its name; a closed fridge says so; a router's row shows what comes down and goes up; a car whose sensor is unavailable says so and stays; an appliance's tap opens the same card as any other twin. A string of panels shows only its own power, and is said to be on the roof.
 - States are in the card's language when it is not Home Assistant's, and numbers use that language's decimal mark everywhere.

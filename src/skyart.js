@@ -126,7 +126,7 @@ export class Sky {
     const lit = f !== this.flash; this.flash = f;
     if (lit) { this.bolt.style.opacity = f > 0.5 ? 1 : 0; this.fl.style.opacity = f * 0.4; }
     const c = (o, [r, g, b]) => o.setRGB(r, g, b);
-    S.hemi.intensity = m.hemi + f * 1.3; c(S.hemi.color, m.hemiC); c(S.hemi.groundColor, m.earthC); S.sun.intensity = m.sun; c(S.sun.color, m.sunC); S.sun.shadow.intensity = m.shadow; S.renderer.toneMappingExposure = m.exp;
+    S.hemi.intensity = m.hemi * 0.9 + f * 1.3; S.fill.intensity = 0.3 + 0.5 * m.day; c(S.hemi.color, m.hemiC); c(S.hemi.groundColor, m.earthC); S.sun.intensity = m.sun; c(S.sun.color, m.sunC); S.sun.shadow.intensity = m.shadow; S.renderer.toneMappingExposure = m.exp;
     S.skyU.value.set(Math.min(1, m.white), m.wet);
     // fog lies between the camera and the house, as thick from near as from afar
     if (m.fog > 0.01) { S.scene.fog ||= new T.FogExp2(0, 0); S.scene.fog.density = m.fog * 0.72 / Math.max(6, S.orbit.radius); S.scene.fog.color.setRGB(...mix(m.mid, m.low, 0.4), T.SRGBColorSpace); } else if (S.scene.fog) S.scene.fog = null;
@@ -142,7 +142,7 @@ export class Sky {
     const turn = o.theta * 180 / Math.PI, px = -turn * 6; put(this.st, 'backgroundPositionX', `${px.toFixed(0)}px`); put(this.cl, 'backgroundPositionX', `${(px + (this.calm ? 0 : tt * (3 + 9 * m.wind)) % 1024).toFixed(0)}px`);
     // the sun or the moon, when the view looks its way (not from straight above)
     const [dx, , dz] = dirOf(this.sunAt.az, 0, this.facing); let rel = Math.atan2(dx, dz) - (o.theta + Math.PI); rel = -Math.atan2(Math.sin(rel), Math.cos(rel)) * 180 / Math.PI;
-    const seen = Math.abs(rel) < 50 && this.sunAt.el > -2 ? m.orb * step(0.25, 0.6, o.phi) : 0; put(this.orb, 'opacity', seen.toFixed(2)); put(this.orb, 'left', `${(50 + rel * 1.1).toFixed(1)}%`); put(this.orb, 'top', `${(30 - Math.min(50, this.sunAt.el) * 0.42).toFixed(1)}%`); const moon = G.night ? 'orb moon' : 'orb'; if (this.orb.className !== moon) this.orb.className = moon;
+    const seen = Math.abs(rel) < 50 && this.sunAt.el > -2 ? m.orb * step(0.98, 1.15, o.phi) : 0; put(this.orb, 'opacity', seen.toFixed(2)); put(this.orb, 'left', `${(50 + rel * 1.1).toFixed(1)}%`); put(this.orb, 'top', `${(30 - Math.min(50, this.sunAt.el) * 0.42).toFixed(1)}%`); const moon = G.night ? 'orb moon' : 'orb'; if (this.orb.className !== moon) this.orb.className = moon;
     const falls = !this.calm && (m.rain > 0.01 || m.snow > 0.01); return { mv: mv > 0.02 ? 0.01 : mv ? 0.001 : 0, fast: mv > 0 || f > 0 || lit || (falls && m.rain > 0.01 && !this.few), slow: falls || (G.storm > 0 && !this.calm) };
   }
 }

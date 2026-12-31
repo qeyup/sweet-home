@@ -12,7 +12,7 @@ import MARCELLUS_EXT from './fonts/marcellus-latin-ext-400-normal.woff2';
 import MARCELLUS from './fonts/marcellus-latin-400-normal.woff2'; // Marcellus, the Frieren theme's titles and clock (SIL Open Font License 1.1, see src/fonts/OFL-Marcellus.txt)
 import { buildModel, PLACED_TYPE, cleanConfig, movePiece, tabLabels, tabBadge, ownCardIds, tabCards, cardsOff } from './model.js';
 import { t as tr, setLang, isRTL, uiLang, fix } from './i18n.js';
-import { VERSION, furnName, furnIcon, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
+import { VERSION, furnName, furnIcon, setLiteGL, backJustNow, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
 import './twincard.js';
 import { twinsOf, focusOf, cardOfTwin, withExprs, hasExpr, isMade } from './twins.js';
 import { onlyRoom } from './oneroom.js';
@@ -166,6 +166,7 @@ export class SweetHomeCard extends HTMLElement {
   // it was (angle, floor, tab, open room). At most 3 times a minute, so a device that keeps losing it is not kept busy.
   _glLost(scene, restored = false) {
     if (scene !== this._three) return;
+    scene.away ??= backJustNow(); // dropped while the app was away: no crash
     clearTimeout(this._glT);
     const renew = () => {
       this._glT = null;
@@ -173,7 +174,8 @@ export class SweetHomeCard extends HTMLElement {
       if (document.hidden) { this._glT = setTimeout(renew, 1000); return; } // in the background: when it is back
       const now = Date.now(); this._glTimes = (this._glTimes || []).filter(t => now - t < 60e3);
       if (this._glTimes.length >= 3) return;
-      this._glTimes.push(now); setLiteGL(); this._rebuild(false); // built again with light graphics (on this device from now on)
+      if (!scene.away || this._glTimes.length) setLiteGL(); // a crash (or a second loss in a minute): light graphics on this device from now on
+      this._glTimes.push(now); this._rebuild(false);
     };
     this._glT = setTimeout(renew, restored ? 0 : 1500); // a restore usually follows within a second: either way, built again
   }
