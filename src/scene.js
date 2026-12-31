@@ -13,7 +13,7 @@ import { pieceHides, wallHides, wallMeets, wallOutline, wallSolid } from './wall
 import { buildDoor } from './doorart.js';
 import { drawSurface, hexColor } from './surfaces.js';
 import { outerSide, buildBelow, showBelow } from './floorsbelow.js';
-import { boxSeen, dropOf, seenFar } from './seenfar.js';
+import { boxSeen, dropOf, findBalls, seenFar } from './seenfar.js';
 import { focusView } from './twins.js';
 import { Veil } from './veil.js';
 import { NET_SIZE, buildPc, buildRouter, buildIrrigation, buildInverter, buildMeter, buildFusebox, buildSolar, onRoof, panelsOnRoof, panelsFlat } from './netart.js';
@@ -1519,6 +1519,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
                 const [qx, qz] = this.w(f.wallbox[0], f.wallbox[1]), sd = f.port_side === 'left' ? -1 : 1, px = sd * (Wd / 2 + 0.03), pz = axle + 0.02, wy = N(f.wallbox[2], 1);
                 const port = [bx + px * Math.cos(ang) + pz * Math.sin(ang), 0.92, bz - px * Math.sin(ang) + pz * Math.cos(ang)], out = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] }[f.wallbox[3]] || (ang % Math.PI ? [0, Math.sign(bz - qz) || 1] : [Math.sign(bx - qx) || 1, 0]);
                 S.cable = buildCable(T, [qx, wy, qz], port, out); this._at().add(S.cable.g);
+                if (cur) { cur.extra = S.cable.meshes; for (const m of cur.extra) { m.userData.extra = true; m.userData.room = rm; if (curIdx != null) m.userData.fi = curIdx; m.userData.furn = cur.idx; this.pick.push(m); } cur.spot = [qx, wy + 0.34, qz]; } // its charger opens it too, and has its ball: it is there with the car away
               }
               this.sens.push(S);
             }
@@ -1620,7 +1621,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (cur && cur.meshes.length) { // where its badge floats: above the middle of the piece
         const bb = new T.Box3(); for (const m of cur.meshes) { m.updateWorldMatrix(true, false); bb.expandByObject(m); }
         const c = bb.getCenter(new T.Vector3());
-        this.fpieces.push({ ...cur, bb, x: c.x, z: c.z, y: bb.max.y + 0.15, dyn: f.type === 'vacuum' ? this.vacuums[this.vacuums.length - 1]?.g : null });
+        this.fpieces.push({ ...cur, bb, x: cur.spot?.[0] ?? c.x, z: cur.spot?.[2] ?? c.z, y: cur.spot ? cur.spot[1] + (elev || 0) : bb.max.y + 0.15, dyn: f.type === 'vacuum' ? this.vacuums[this.vacuums.length - 1]?.g : null });
       }
     }
     this._furnBadges();
@@ -2489,6 +2490,16 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     if (!this.sel) this._goFocus(first); // a card zoomed on one room keeps it framed when its size changes
   }
 
+  // the balls of the other floors' devices in sight: a few milliseconds a frame, over again once the view has changed
+  _farBalls() {
+    const o = this.orbit, now = [this.level, this._belowOn()].join(), key = [now, o.theta, o.phi, o.radius, o.target.x, o.target.y, o.target.z].map(v => (typeof v === 'number' ? v.toFixed(2) : v)).join() + (this.cars || []).map(K => K.g.visible).join() + (this.veil?.key || '');
+    if (this._busy) this._farStale = true; else if (this._farStale) { this._farStale = false; this._farKey = ''; } // walls that turned clear or solid
+    if (now !== this._farAt) { this._farAt = now; this._farRun = null; this._farKey = ''; for (const P of this.fpieces || []) P.far = null; }
+    if (!this._farRun) { if (key === this._farKey) return false; this._farKey = key; this._farRun = findBalls(this); }
+    for (const t = performance.now(); performance.now() - t < 4;) if (this._farRun.next().done) { this._farRun = null; break; }
+    return true;
+  }
+
   _frame(dt) {
     const T = this.T; const now = performance.now(); const tt = now / 1000;
     const k = 1 - Math.exp(-dt * 6);
@@ -2745,6 +2756,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     this._rlUpdate();
     this.veil?.on(); try { this.renderer.render(this.scene, this.cam); } finally { this.veil?.off(); }
     // labels
+    if (this._farBalls()) this._busy = true;
     const W = this.vp.clientWidth, H = this.vp.clientHeight; const v = new T.Vector3();
     const plain = !!this.card?._noLabels?.(); this.lblLayer.classList.toggle('plain', plain); // no labels over the rooms: only the degrees, written on them, in the temperature layer
     for (const id in this.rooms) {
@@ -2785,9 +2797,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     }
     for (const P of this.fpieces || []) {
       if (!P.el) continue;
-      if (P.dyn) v.set(P.dyn.position.x, P.y, P.dyn.position.z); else v.set(P.x, P.y, P.z);
+      const lit = (P.f.level ?? 0) === this.level, at = lit ? P : P.far; if (!at) { P.el.style.display = 'none'; continue; }
+      if (P.dyn && lit) v.set(P.dyn.position.x, P.y, P.dyn.position.z); else v.set(at.x, at.y, at.z);
       v.project(this.cam);
-      if (v.z > 1 || (P.f.level ?? 0) !== this.level) { P.el.style.display = 'none'; continue; }
+      if (v.z > 1) { P.el.style.display = 'none'; continue; }
       P.el.style.display = '';
       P.el.style.transform = `translate(-50%,-50%) translate(${((v.x + 1) / 2 * W).toFixed(1)}px,${((1 - v.y) / 2 * H).toFixed(1)}px)`;
     }

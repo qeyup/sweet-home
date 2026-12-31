@@ -3915,7 +3915,7 @@ try {
       { // from the roof, the fridge downstairs can be tapped through the window, not through a wall, and the camera goes to it with the roof still shown
         const P = S.fpieces.find(q => q.f.type === 'fridge'), b = S.cv.getBoundingClientRect(), y = -S.below.height + 1.4, [fx, fz] = S.w(2.5, 1.2); let got = null; card._selectFurn = i => { got = i; }; card._select = () => {};
         const tap = z => { S.orbit.phi = S.goal.phi = 1; const [, cz] = S.w(0, z); S.cam.position.set(fx, y, cz); S.cam.lookAt(fx, y, fz); S.cam.updateMatrixWorld(); S.scene.updateMatrixWorld(true); got = null; for (const t of ['pointerdown', 'pointerup']) S.cv.dispatchEvent(new PointerEvent(t, { clientX: b.left + b.width / 2, clientY: b.top + b.height / 2, pointerId: 77, isPrimary: true, pointerType: 'mouse', bubbles: true })); return got; };
-        out.farWindow = tap(12) === P.f.idx; out.farWall = tap(-8) === null; delete card._selectFurn; delete card._select;
+        const ball = z => { tap(z); S.running = false; S._farAt = null; for (let i = 0; i < 400 && S._farBalls(); i++); S.running = true; S._wake(); return !!P.far && !!P.el; }; out.farWindow = tap(12) === P.f.idx; out.farWall = tap(-8) === null; out.ballWindow = ball(12); out.ballWall = !ball(-8); delete card._selectFurn; delete card._select;
         S.focusPiece(P.f.idx, { l: -0.8, r: 0.8, t: 0.8, b: -0.2 }); out.farFocus = S.goal.target.y < -1 && S.level === 2; S.unfocus(); }
     }
     if (S?.below) { // `wall_fade: ghost`: the walls keep their height and turn almost clear
