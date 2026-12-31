@@ -3,7 +3,7 @@
 // says and with the see-through button off, and is itself again afterwards. The ball is `BALL` times as wide as the
 // device's largest side. The scene keeps its own materials: the clear copies
 // are put on just for drawing (`on` / `off` around each render), so nothing that changes a material has to know about them.
-import { boxSeen } from './seenfar.js';
+import { boxSeen, hitsOf } from './seenfar.js';
 
 const CLEAR = 0.14, BALL = 3;
 // where the ball is looked at: its middle and three rings, out to its edge
@@ -32,7 +32,7 @@ export class Veil {
     const V = () => new T.Vector3(), ray = new T.Raycaster(), p = V(), d = V(), e = V(), nrm = V(), size = V(), mid = V(), fwd = V(), right = V(), up = V();
     const near = new T.Box3(), meets = far => { // the units a ray meets on its way, the device behind them
       const us = new Set(); ray.far = far; if (!(far > 0)) return us;
-      for (const h of ray.intersectObjects(cand, false)) { if (!h.face) continue; nrm.copy(h.face.normal).transformDirection(h.object.matrixWorld); if (nrm.dot(ray.ray.direction) > 0) nrm.negate(); if (nrm.dot(e.subVectors(mid, h.point)) < -0.02) { const u = of.get(h.object) || of.set(h.object, { meshes: [h.object] }).get(h.object); if (!(u.wall && this._box(u).intersectsBox(near) && (nrm.y > 0.5 || (u.bb.max.x - u.bb.min.x > u.bb.max.z - u.bb.min.z ? Math.abs(nrm.x) : Math.abs(nrm.z)) > 0.7))) us.add(u); } }
+      for (const h of cand.flatMap(m => hitsOf(T, m, ray))) { if (!h.face) continue; nrm.copy(h.face.normal).transformDirection(h.object.matrixWorld); if (nrm.dot(ray.ray.direction) > 0) nrm.negate(); if (nrm.dot(e.subVectors(mid, h.point)) < -0.02) { const u = of.get(h.object) || of.set(h.object, { meshes: [h.object], wall: !!h.object.userData.shell }).get(h.object); if (!(u.wall && this._box(u).intersectsBox(near) && (nrm.y > 0.5 || (u.bb.max.x - u.bb.min.x > u.bb.max.z - u.bb.min.z ? Math.abs(nrm.x) : Math.abs(nrm.z)) > 0.7))) us.add(u); } }
       return us;
     };
     for (const q of L) {

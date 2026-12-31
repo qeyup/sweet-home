@@ -19,7 +19,9 @@ export function boxSeen(S, P) {
   const d = dropOf(S, P.f.level ?? 0); if (!d) return P.bb; const D = drawn(S, P, d), l = D.list.filter(m => !m.userData.extra);
   return D.d || !l.length ? P.bb.clone().translate(new S.T.Vector3(0, -d, 0)) : boxOf(S, l);
 }
-const cast = (S, m, r) => { const l = []; (m.isInstancedMesh ? S.T.InstancedMesh : S.T.Mesh).prototype.raycast.call(m, r, l); return l.reduce((d, h) => Math.min(d, h.distance), Infinity); }; // the copies take no taps themselves
+// what a ray meets of a mesh, also of the lower floors' ones: they take no taps themselves (their own `raycast` does nothing)
+export const hitsOf = (T, m, r) => { const l = []; (m.isInstancedMesh ? T.InstancedMesh : T.Mesh).prototype.raycast.call(m, r, l); return l; };
+const cast = (S, m, r) => hitsOf(S.T, m, r).reduce((d, h) => Math.min(d, h.distance), Infinity);
 // how far along the ray a piece is met (Infinity: not at all); its parts are given, as `drawn` tells them
 const meets = (S, D, ray) => { const r = new S.T.Raycaster(); r.ray.copy(ray.ray); r.ray.origin.y += D.d; return D.list.reduce((d, m) => Math.min(d, cast(S, m, r)), Infinity); };
 // does nothing solid stand before that point of the ray? Glass and what is seen through hide nothing

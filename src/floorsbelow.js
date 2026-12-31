@@ -65,7 +65,7 @@ export function buildBelow(S, { rooms, walls, doors, furn, height, leans = [] })
   const box = (g, mat, [x1, z1, x2, z2], y0, y1, t, over = 0, [ox, oz] = [0, 0], meets = null) => {
     if (y1 - y0 < 0.01) return; const len = Math.hypot(x2 - x1, z2 - z1), b = meets ? wallSolid(T, wallOutline([x1, z1, x2, z2], t, meets, { free: over / 2 }), y1 - y0) : new T.BoxGeometry(len + over, y1 - y0, t), m = put(g, new T.Mesh(b, mat)), [cx, cz] = S.w((x1 + x2) / 2 + ox, (z1 + z2) / 2 + oz);
     m.position.set(cx, (y0 + y1) / 2, cz); m.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
-    if (mat === S.facade) metreUV(b, y1 - y0, ((x1 + x2) * (x2 - x1) + (z1 + z2) * (z2 - z1)) / 2 / (len || 1), y0);
+    m.userData.shell = mat === wall; if (mat === S.facade) metreUV(b, y1 - y0, ((x1 + x2) * (x2 - x1) + (z1 + z2) * (z2 - z1)) / 2 / (len || 1), y0);
   };
   const lid = (g, l, y, holes) => { for (const r of rooms) if ((r.level ?? 0) === l && !r.outdoor) for (const P of lidParts(r, holes)) {
     const m = put(g, new T.Mesh(new T.ShapeGeometry(new T.Shape(P.map(([x, z]) => { const [a, b] = S.w(x, z); return new T.Vector2(a, -b); }))), roof), false); m.rotation.x = -Math.PI / 2; m.position.y = y;
