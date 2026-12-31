@@ -2173,7 +2173,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (V) { const m = this._frontOf(f) || n, want = (m && (m[0] || m[1]) ? Math.atan2(m[0], m[1]) : 0) + V.turn; g.phi = V.down; g.theta -= Math.atan2(Math.sin(g.theta - want), Math.cos(g.theta - want)); } // the shortest way round
       else if (n && (n[0] || n[1]) && f.type !== 'solar') { const want = Math.atan2(n[0], n[1]), d = Math.atan2(Math.sin(g.theta - want), Math.cos(g.theta - want)), lim = 0.75; if (Math.abs(d) > lim) g.theta -= d - Math.sign(d) * lim; } // the shortest turn that shows its front
     }
-    if (V) { const q = this.frameBox(P.bb, g.theta, g.phi, V.size, box); g.radius = q.r; g.target.copy(q.t); this._foc = { idx, back, at: at() }; this._dirty = true; this._wake?.(); return true; }
+    if (V) { const q = this.frameBox(P.bb, g.theta, g.phi, V.size, box); g.radius = q.r; g.target.copy(q.t); this._foc = { idx, back, at: at(), box }; this._dirty = true; this._wake?.(); return true; }
     const b = P.bb.clone().expandByScalar(R ? 0.1 : 0.45), c = P.bb.getCenter(new T.Vector3()), cam = this.cam.clone(), tgt = c.clone(), tv = Math.tan(this.cam.fov * Math.PI / 360), a = this.cam.aspect, v = new T.Vector3(); let r = 6;
     const pts = []; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) pts.push([x, y, z]);
     for (let i = 0; i < 14; i++) {
@@ -2183,7 +2183,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const ox = ((hx + lx) - (box.r + box.l)) / 2, oy = ((hy + ly) - (box.t + box.b)) / 2, k = oy * r * tv / Math.max(0.35, Math.cos(g.phi));
       tgt.x += Math.cos(g.theta) * ox * r * tv * a - Math.sin(g.theta) * k; tgt.z += -Math.sin(g.theta) * ox * r * tv * a - Math.cos(g.theta) * k;
     }
-    g.radius = r; g.target.copy(tgt); this._foc = { idx, back, at: at() }; this._dirty = true; this._wake?.(); return true;
+    g.radius = r; g.target.copy(tgt); this._foc = { idx, back, at: at(), box }; this._dirty = true; this._wake?.(); return true;
   }
   // the front of a piece that says it another way than `facing`: a camera looks where it aims, a panel down its roof, a blind into its room
   _frontOf(f) {

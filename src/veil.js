@@ -11,12 +11,13 @@ export class Veil {
     if (this.of) return this.of; const S = this.S, of = this.of = new Map(), walls = new Map();
     const all = o => { const l = []; o?.traverse?.(m => { if (m.isMesh) l.push(m); }); return l; };
     S.scene.traverse(m => { const w = m.userData.wall; if (m.isMesh && w != null) (walls.get(w) || walls.set(w, []).get(w)).push(m); });
-    for (const l of walls.values()) { const u = { meshes: l }; for (const m of l) of.set(m, u); }
+    for (const l of walls.values()) { const u = { meshes: l, wall: true }; for (const m of l) of.set(m, u); }
     for (const idx in S.fmov || {}) { const u = { meshes: (S.fmov[idx] || []).flatMap(all), idx: String(idx) }; for (const m of u.meshes) of.set(m, u); }
-    for (const D of S.doors || []) { const u = { meshes: all(D.pivot && Object.values(S.lv).includes(D.pivot.parent) ? D.pivot : D.pivot?.parent) }; for (const m of u.meshes) if (!of.has(m)) of.set(m, u); }
+    for (const D of S.doors || []) { const u = { meshes: all(D.pivot && Object.values(S.lv).includes(D.pivot.parent) ? D.pivot : D.pivot?.parent), wall: true }; for (const m of u.meshes) if (!of.has(m)) of.set(m, u); }
     return of;
   }
-  // the units in the way, from where the camera is going to be
+  // the units in the way, from where the camera is going to be: what covers the device, and the walls and doors that stand between
+  // both and fill part of the window, though the device shows over or beside them
   _find(idx) {
     const S = this.S, T = this.T, ids = String(idx).split(','), L = (S.fpieces || []).filter(q => ids.includes(String(q.f.idx)) && q.bb && !q.bb.isEmpty()), out = new Set(); if (!L.length) return out;
     const of = this._groups(), g = S.goal, s = Math.sin(g.phi), C = new T.Vector3(g.target.x + g.radius * s * Math.sin(g.theta), g.target.y + g.radius * Math.cos(g.phi), g.target.z + g.radius * s * Math.cos(g.theta));
@@ -34,8 +35,18 @@ export class Veil {
         if (k >= (b?.intersectsBox(bb.clone().expandByScalar(0.03)) ? 14 : 3)) out.add(u);
       }
     }
+    if (S._base() !== S.level) return out; // the roof is closed: the walls under it are the house itself
+    const cam = S.cam.clone(), box = S._foc?.box || { b: -1 }, q = new T.Vector3(), nrm = new T.Vector3(), xy = new T.Vector2(), n = new Map(), N = 9, near = cand.filter(m => of.get(m)?.wall && this._inside(m, S.lv[S.level]));
+    cam.position.copy(C); cam.lookAt(g.target); cam.updateMatrixWorld(); const mid = L.reduce((b, x) => b.union(x.bb), new T.Box3()).getCenter(new T.Vector3()); ray.far = Infinity;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      ray.setFromCamera(xy.set(-0.95 + 1.9 * i / (N - 1), box.b + (0.95 - box.b) * j / (N - 1)), cam); const us = new Set();
+      for (const h of ray.intersectObjects(near, false)) { nrm.copy(h.face.normal).transformDirection(h.object.matrixWorld); if (Math.abs(nrm.y) < 0.5 && nrm.dot(q.subVectors(mid, h.point)) < -0.1) us.add(of.get(h.object)); } // the device is behind the side that is seen
+      for (const u of us) n.set(u, (n.get(u) || 0) + 1);
+    }
+    for (const [u, k] of n) if (k >= 3) out.add(u);
     return out;
   }
+  _inside(m, top) { for (let o = m; o; o = o.parent) if (o === top) return true; return false; }
   // each frame: who is in the way now, and each one's way there or back (returns how much is still changing)
   step(k) {
     const S = this.S, F = S._foc, on = F && F.back.level === S.level && !S.rooms[F.idx], g = S.goal, now = performance.now();
