@@ -771,11 +771,17 @@ try {
   p = await open('?config=demo');
   { const r = await p.evaluate(async () => {
       const T = card._three, wait = ms => new Promise(r => setTimeout(r, ms)), P = T?.fpieces?.find(q => (q.f.level ?? 0) === T.level && q.bb && !q.bb.isEmpty()); if (!P) return 'no piece';
-      const was = T.cam.near; T.focusPiece(P.f.idx, { l: -0.8, r: 0.8, t: 0.8, b: -0.8 }); for (let i = 0; i < 60 && !(T._cut?.f === 1 && !T._busy); i++) await wait(100);
-      const V = T.goal.target.constructor, dir = T.cam.getWorldDirection(new V()), at = p => p.clone().sub(T.cam.position).dot(dir), { min: a, max: b } = P.bb, front = Math.min(...[a.x, b.x].flatMap(x => [a.y, b.y].flatMap(y => [a.z, b.z].map(z => at(new V(x, y, z))))));
-      const on = T.cam.near > front - 0.06 && T.cam.near < front, near = T.cam.near; T.unfocus(); for (let i = 0; i < 60 && T._cut.f; i++) await wait(100);
-      const off = Math.abs(T.cam.near - was) < 1e-3; return (on && off) || JSON.stringify({ on, off, front, near, now: T.cam.near });
-    }); check('3D view: while the camera is on a device, nothing nearer than it is drawn; the whole house again once the camera leaves', r === true, String(r)); }
+      const solid = card._solid; card._solid = true; T.focusPiece(P.f.idx, { l: -0.8, r: 0.8, t: 0.8, b: -0.8 });
+      const g = T.goal, V = g.target.constructor, s = Math.sin(g.phi), c = P.bb.getCenter(new V()), eye = new V(g.target.x + g.radius * s * Math.sin(g.theta), g.target.y + g.radius * Math.cos(g.phi), g.target.z + g.radius * s * Math.cos(g.theta));
+      let wall = null; T.scene.traverse(m => { if (!wall && m.isMesh && m.userData.wall != null && !Array.isArray(m.material)) wall = m; }); if (!wall) return 'no wall';
+      const m = wall.clone(); m.userData = {}; m.material = wall.material.clone(); m.material.opacity = 1; m.material.transparent = false; m.geometry = wall.geometry.clone(); m.geometry.computeBoundingBox(); const z = m.geometry.boundingBox.getSize(new V());
+      m.scale.set(3 / z.x, 3 / z.y, 0.05 / z.z); m.geometry.boundingBox.getCenter(z); m.geometry.translate(-z.x, -z.y, -z.z); m.position.copy(eye).lerp(c, 0.4); m.lookAt(eye); T.scene.add(m); m.updateMatrixWorld(true); T._dirty = true; T._wake?.(); for (let i = 0; i < 40 && !T.veil; i++) await wait(100); T.veil.key = ''; T.veil.t = 0; T._wake?.();
+      const own = m.material, unit = () => [...T.veil.units].find(([u]) => u.meshes.includes(m))?.[1]; let seen = 1; const R = T.renderer, draw = R.render; R.render = function (...q) { seen = m.material.opacity; return draw.apply(this, q); }; // what it is drawn with
+      for (let i = 0; i < 40 && !(unit()?.f > 0.95 && seen < 0.2); i++) await wait(100);
+      const on = unit()?.f > 0.95 && seen < 0.2 && m.material === own && own.opacity === 1; R.render = draw; T.unfocus();
+      for (let i = 0; i < 40 && T.veil.units.size; i++) await wait(100);
+      const off = !T.veil.units.size; T.scene.remove(m); T.veil.of = null; card._solid = solid; return (on && off) || JSON.stringify({ on, off, seen });
+    }); check('3D view: what stands in front of the device the camera is on, or of the ball around it, turns translucent, with the see-through button off too, and its own look is kept; back once the camera leaves', r === true, String(r)); }
   // ---- Jellyfin + JellyHA: Now Watching, clients and library from JellyHA; playing on the TV through the official integration
   // a shared setup: JellyHA's players and sensor, the official integration's phone app, a Shield (Android TV over ADB)
   const jfSetup = `(() => {
