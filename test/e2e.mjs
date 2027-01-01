@@ -3418,6 +3418,23 @@ try {
     E._config.house.wall_height = 2; E._emit(); out.said = E._changes().length === 2 && !!E._changes()[0].said && sent.house.twins[0].sensors.state === 'light.kitchen'; D.remove();
     editor._config.house.rooms[0].furniture.splice(n); delete editor._config.house.twins; return Object.values(out).every(Boolean) || JSON.stringify(out); });
   check('digital twins: tried in 3D without touching the real device, placed from Furniture, older links turned into twins', r === true, r); }
+  { const r = await p.evaluate(async () => { // a security camera on the plan: along the walls, a slanted one too, in a corner, turned by its dot, on the ceiling
+    const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, E = document.createElement('sweet-home-card-editor'), D = document.createElement('hui-dialog-edit-card'); E.solo = true; D.appendChild(E); document.body.appendChild(D);
+    E.setConfig({ type: 'custom:sweet-home-3d-card', house: { twins: [{ id: 'cam', type: 'camera', sensors: {} }], rooms: [{ name: 'A', points: [[0, 0], [6, 0], [6, 3], [4, 5], [0, 5]], furniture: [] }, { name: 'B', rects: [[6, 0, 9, 3]] }] } }); E.hass = editor._hass; await wait(50);
+    E._step = 'rooms'; E._mode = 'twins'; E._sel = 0; E._place = 'camera'; E._placeTw = 'cam'; E._render(); await wait(50);
+    const F = () => E._config.house.rooms[0].furniture[0], is = o => Object.entries(o).every(([k, v]) => JSON.stringify(F()[k]) === JSON.stringify(v)), svg = () => E.querySelector('.sh-plan');
+    const ev = (ty, [x, z]) => { const b = svg().getBoundingClientRect(), B = E._B, e = new PointerEvent(ty, { bubbles: true, cancelable: true, pointerId: 1, clientX: b.left + (x - B.minX) / (B.maxX - B.minX) * b.width, clientY: b.top + (z - B.minZ) / (B.maxZ - B.minZ) * b.height }); svg().dispatchEvent(e); };
+    const cap = SVGElement.prototype.setPointerCapture; SVGElement.prototype.setPointerCapture = () => {}; const drag = (a, b) => { ev('pointerdown', a); ev('pointermove', b); ev('pointerup', b); };
+    ev('pointerdown', [2.3, 0.4]); ev('pointerup', [2.3, 0.4]); out.placed = is({ x: 2.3, z: 0.06, facing: 's', twin: 'cam' }) && !('aim' in F()) && !!svg().querySelector('[data-cone]') && !!E.querySelector('.sh-cam [data-mount=wall].on');
+    drag([2.3, 0.06], [5, 3.9]); out.slant = is({ facing: 315 }) && Math.abs(F().x + F().z - 9 + 0.085) < 0.02;
+    drag([F().x, F().z], [0.2, 0.15]); out.corner = is({ aim: 135 }) && F().x < 0.3 && F().z < 0.3;
+    drag([3, 2.5], [5, 2.5]); out.empty = is({ facing: 's' }) && Math.abs(F().x - 2.2) < 0.2 && !('aim' in F()); // from an empty spot
+    const at = E._camDot(F()); drag(at, [F().x + 3, F().z + 3]); out.turned = is({ aim: 135 }) && Math.abs(F().reach - 4.2) < 0.15; drag([F().x, F().z], [F().x + 0.5, 0.06]); out.kept = is({ aim: 135, facing: 's' });
+    drag(E._camDot(F()), [F().x + 2, -0.9]); out.notIntoWall = is({ aim: 95 });
+    { const k = (key, shiftKey) => svg().dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, composed: true, cancelable: true })), x = F().x, far = F().reach; k('ArrowRight'); k('ArrowUp'); out.keys = Math.abs(F().x - x - 0.05) < 0.011 && F().z === 0.06; k('ArrowRight', true); k('ArrowDown', true); out.keyTurn = is({ aim: 100 }) && Math.abs(F().reach - far + 0.1) < 0.011; k('ArrowLeft', true); }
+    E.querySelector('.sh-cam [data-mount=ceiling]').click(); drag([F().x, F().z], [3, 2.5]); out.ceiling = is({ mount: 'ceiling', x: 3, z: 2.5, aim: 95 }) && !('y' in F());
+    SVGElement.prototype.setPointerCapture = cap; D.remove(); return Object.values(out).every(Boolean) || JSON.stringify([out, F()]); });
+  check('a camera on the plan: along its walls, slanted ones and corners too, turned by its dot, or on the ceiling', r === true, r); }
   await p.evaluate(() => { const r = editor._config.house.rooms[0]; r.furniture.pop(); if (!r.furniture.length) delete r.furniture; editor._fsel = null; editor._mode = 'shape'; editor._emit(); editor._step = 'panels'; editor._render(); });
   await openPanels();
   await p.evaluate(() => { editor._step = 'rooms'; editor._render(); });

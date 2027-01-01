@@ -214,7 +214,7 @@ const PIECE_FIELDS = {
   path: [['w', num()], ['d', num()]], planter: [['h', num()], ['edge', num(0, 0.01, 0.02, 0.4)], ['w', num()], ['d', num()]],
   bench: [['back', sel([...DIR_OPTS, ['none', 'No back']])], ['w', num()], ['d', num()], ['h', num()]], picnic: [['w', num()], ['d', num()]], shed: [['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()]],
   tv: [['w', num()], ['h', num()], ['y', num()], ['facing', sel(DIR_OPTS)]], lamp: [['style', sel([['', 'Floor lamp'], ['ceiling', 'Ceiling light']])], ['h', num()], ['y', num()], ['size', num(0, 0.1, 0.3, 3, '×')]],
-  fan: [['radius', num()], ['y', num()]], marker: [['y', num()]], camera: [['facing', sel(DIR_OPTS)], ['y', num()]], thermometer: [['facing', sel(DIR_OPTS)], ['y', num()]], ...Object.fromEntries(['irrigation', 'inverter', 'fusebox'].map(k => [k, [['facing', sel(DIR_OPTS)], ['y', num()]]])), meter: [['facing', sel(DIR_OPTS)], ['y', num()]], pc: [['style', sel([['desk', 'Monitor, keyboard and tower'], ['tower', 'Only the tower']])], ['facing', sel(DIR_OPTS)], ['y', num()]], router: [['style', sel([['table', 'On a table'], ['wall', 'On the wall']])], ['facing', sel(DIR_OPTS)], ['y', num()]], solar: [['w', num()], ['d', num()], ['facing', sel(DIR_OPTS)], ['tilt', num(0, 5, 0, 80, '°')], ['y', num()]], blinds: [['y', num()], ['h', num()]], curtain: [['side', sel([['both', 'Both sides'], ['start', 'One panel, from the start'], ['end', 'One panel, from the end']])], ['y', num()], ['h', num()], ['inset', num(0, 0.01, 0, 0.5)]],
+  fan: [['radius', num()], ['y', num()]], marker: [['y', num()]], thermometer: [['facing', sel(DIR_OPTS)], ['y', num()]], ...Object.fromEntries(['irrigation', 'inverter', 'fusebox'].map(k => [k, [['facing', sel(DIR_OPTS)], ['y', num()]]])), meter: [['facing', sel(DIR_OPTS)], ['y', num()]], pc: [['style', sel([['desk', 'Monitor, keyboard and tower'], ['tower', 'Only the tower']])], ['facing', sel(DIR_OPTS)], ['y', num()]], router: [['style', sel([['table', 'On a table'], ['wall', 'On the wall']])], ['facing', sel(DIR_OPTS)], ['y', num()]], solar: [['w', num()], ['d', num()], ['facing', sel(DIR_OPTS)], ['tilt', num(0, 5, 0, 80, '°')], ['y', num()]], blinds: [['y', num()], ['h', num()]], curtain: [['side', sel([['both', 'Both sides'], ['start', 'One panel, from the start'], ['end', 'One panel, from the end']])], ['y', num()], ['h', num()], ['inset', num(0, 0.01, 0, 0.5)]],
   car: [['facing', sel(DIR_OPTS)], ['length', num()], ['width', num()]], vacuum: [['facing', sel(DIR_OPTS)]], tree: [['size', num(0, 0.1, 0.3, 4, '×')]], hedge: [['h', num()]], sprinkler: [['radius', num()]], cylinder: [['radius', num()], ['h', num()], ['y', num()]], ball: [['radius', num()], ['y', num()]],
   stairs: [['axis', sel([['x', 'Along x'], ['z', 'Along z']])], ['reverse', { boolean: {} }], ['mode', sel([['up', 'Up'], ['down', 'Down'], ['split', 'Split']])], ['steps', num(0, 1, 2, 30, '')]], // `shape: u` (two flights): YAML
 };
@@ -238,6 +238,12 @@ const rgb2hex = a => (Array.isArray(a) ? '#' + a.map(x => Math.round(x).toString
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* blocked */ } } };
 const entityId = e => (typeof e === 'string' ? e : e?.entity || e?.id);
 
+/* ---------------- cameras on the plan: directions in degrees, clockwise from the top of the plan (north) ---------------- */
+const CAM = { fov: 71, reach: 2.6, tilt: 15 }; // what the 3D view takes when it is not set (sensorart.js)
+const degOf = v => ({ n: 0, e: 90, s: 180, w: 270 }[v] ?? (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v)));
+const degDir = a => [Math.sin(a * Math.PI / 180), -Math.cos(a * Math.PI / 180)], dirDeg = (dx, dz) => (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
+const turnBy = (a, b) => ((b - a + 540) % 360 + 360) % 360 - 180; // from one to another, the short way
+const degKey = a => ({ 0: 'n', 90: 'e', 180: 's', 270: 'w' }[Math.round(a) % 360] ?? Math.round(a) % 360);
 /* ---------------- furniture geometry on the plan (config coordinates, metres) ---------------- */
 function footprint(f) {
   const t = String(f.type || 'box').toLowerCase();
@@ -421,7 +427,8 @@ class SweetHomeCardEditor extends HTMLElement {
   }
   _keys(e) {
     const t = e.composedPath()[0]; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
-    const mod = e.ctrlKey || e.metaKey; if (!mod) { if ((e.key === 'Delete' || e.key === 'Backspace') && this._step === 'rooms') this._deleteSelected(e); return; }
+    const mod = e.ctrlKey || e.metaKey; if (!mod && t?.classList?.contains('sh-plan') && this._camKey(e)) { e.preventDefault(); return; }
+    if (!mod) { if ((e.key === 'Delete' || e.key === 'Backspace') && this._step === 'rooms') this._deleteSelected(e); return; }
     if (e.key.toLowerCase() === 'z') { e.preventDefault(); this._undo(e.shiftKey); } else if (e.key.toLowerCase() === 'y') { e.preventDefault(); this._undo(true); }
   }
   _deleteSelected(e) {
@@ -719,7 +726,7 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
       .sh-oced{display:block;margin:6px 0 12px}.sh-octa{width:100%;box-sizing:border-box;font:12px/1.4 monospace;margin:6px 0 12px;background:none;color:var(--primary-text-color);border:1px solid var(--divider-color);border-radius:8px;padding:8px}.sh-octa.bad{border-color:var(--error-color,#db4437)}
       .sh-row button,.sh-btn{padding:7px 12px;border-radius:8px;border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);font:inherit;font-size:13px;cursor:pointer;min-height:36px;display:inline-flex;align-items:center;gap:6px}
-      .sh-row.sh-move{direction:ltr;justify-content:center;margin:0;flex-wrap:nowrap}.sh-mvslot:empty{display:none}.sh-row.sh-move button{width:56px;min-height:46px;padding:0;justify-content:center;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.sh-row.sh-move button:active{background:var(--secondary-background-color)}.sh-row.sh-move ha-icon{--mdc-icon-size:24px;pointer-events:none}
+      .sh-row.sh-move{direction:ltr;justify-content:center;margin:0;flex-wrap:nowrap}.sh-mvslot:empty{display:none}.sh-cam{margin-top:10px}.sh-plan:not(.lock) [data-cam]{cursor:grab}.sh-plan:not(.lock) [data-camdot]{cursor:move}.sh-plan:not(.lock):active [data-cam]{cursor:grabbing}.sh-cam .sh-modes{margin-bottom:10px}.sh-row.sh-move button{width:56px;min-height:46px;padding:0;justify-content:center;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.sh-row.sh-move button:active{background:var(--secondary-background-color)}.sh-row.sh-move ha-icon{--mdc-icon-size:24px;pointer-events:none}
       .sh-row button:disabled,.sh-btn:disabled{opacity:.4;cursor:default}
       .sh-btn ha-icon,.sh-row button ha-icon{--mdc-icon-size:18px}
       .sh-btn.del{color:var(--error-color)}.sh-btn.pri{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
@@ -1197,6 +1204,7 @@ class SweetHomeCardEditor extends HTMLElement {
       doors: t({ door: 'Drag along a wall to add a door. Pick its contact sensor to make it swing open in 3D.', gate: 'Drag along a fence or an outer wall to add a gate. Pick its sensor to make it swing open in 3D.', garage: 'Drag along a wall of the garage to add its garage door. Pick its sensor or cover to make it roll up in 3D.', window: 'Drag along an outer wall to add a window.', opening: 'Drag along a wall between two rooms to open it (no wall, no doorway).', badge: 'Tap where a small lock badge should float.' }[this._dtool]),
     }[this._mode];
     if (roof) hint.textContent = this._place ? t('Tap the plan where it goes: {0}.', this._placeName()) : t('The roof and the solar panels on it. Drag the panels to move them; their sensors are in Digital twins.');
+    if (!this._place && this._camHere(arr(r.furniture)[this._fsel])) hint.textContent = t('Drag the camera along the walls, and the green dot to where it looks and how far. Dragging from an empty spot moves it too.') + (this._planOn && matchMedia('(any-pointer: fine)').matches ? ` ${t('Keyboard: the arrows move it; with Shift they turn it and change how far it sees.')}` : '');
     if (!this._planOn && body.querySelector('.sh-plan')) hint.textContent += ` ${t('Tap Edit under the plan first.')}`;
     const svg = body.querySelector('.sh-plan');
     if (svg) { svg.setAttribute('tabindex', '0'); svg.setAttribute('aria-label', 'Floor plan'); this._bounds(); this._drawPlan(svg); if (this._planOn) this._planInput(svg); this._moveSlot(body.querySelector('.sh-mvslot'), r); }
@@ -1454,9 +1462,10 @@ class SweetHomeCardEditor extends HTMLElement {
     for (const [x1, z1, x2, z2, t] of wl) h += `<line x1="${X(x1)}" y1="${Z(z1)}" x2="${X(x2)}" y2="${Z(z2)}" stroke="${t === 'win' ? '#38bdf8' : 'var(--primary-text-color)'}" stroke-opacity="${t === 'win' ? 0.9 : 0.55}" stroke-width="${t === 'win' ? 5 : 4}" ${t === 'rail' || t === 'kerb' ? 'stroke-dasharray="6 6"' : ''} stroke-linecap="round" pointer-events="none"/>`;
     h = before + own(h);
     // furniture
-    const fur = this._furn || this._mode === 'doors', roofs = this._roofs();
+    const fur = this._furn || this._mode === 'doors', roofs = this._roofs(), cams = [], px = this._planPx = (B.maxX - B.minX) * S / (svg.clientWidth || 360); // `px`: one pixel of the screen, in the plan's units
     rooms.forEach((r, i) => this._onLv(r) && mine(r) && arr(r.furniture).forEach((f, k) => {
       if (this._pieceOnRoof(r, f, roofs)) return; // on the roof: its own floor shows it
+      if (this._camHere(f)) { cams.push([f, i === this._sel && k === this._fsel]); return; } // drawn on top of the rest, with what it sees
       const fp = footprint(f), on = i === this._sel && k === this._fsel && this._furn, linked = furnEntities(this._full(f)).length;
       const st = `fill="${linked ? 'var(--primary-color)' : 'var(--primary-text-color)'}" fill-opacity="${on ? 0.5 : fur ? (linked ? 0.32 : 0.16) : 0.08}" stroke="${on ? 'var(--primary-color)' : 'var(--primary-text-color)'}" stroke-opacity="${fur ? 0.7 : 0.25}" stroke-width="${on ? 3 : 1}" ${f.type === 'fan' ? 'stroke-dasharray="5 4"' : ''}`;
       if (f.type === 'sprinkler') h += `<circle cx="${X(fp.circle[0])}" cy="${Z(fp.circle[1])}" r="${N(f.radius, 2) * S}" fill="#38bdf8" fill-opacity=".08" stroke="#38bdf8" stroke-opacity=".5" stroke-dasharray="4 4" pointer-events="none"/>`;
@@ -1498,6 +1507,7 @@ class SweetHomeCardEditor extends HTMLElement {
     // room names
     rooms.forEach((r, i) => { const q = shapeOf(r).rects[0]; if (q && this._onLv(r) && mine(r)) h += `<text x="${X((q[0] + q[2]) / 2)}" y="${Z((q[1] + q[3]) / 2)}" text-anchor="middle" dominant-baseline="middle" font-size="${only ? 20 : S * 0.38}"${only ? ' opacity=".55"' : ''} font-weight="${i === this._sel ? 700 : 400}" fill="var(--primary-text-color)" pointer-events="none" paint-order="stroke" stroke="var(--secondary-background-color)" stroke-width="4">${esc(this._roomName(r, i))}</text>`; });
     if (this._mode === 'entities' && this._lpick) h += this._lightMarks(X, Z);
+    for (const [f, on] of cams.sort((a, b) => a[1] - b[1])) h += this._camMarks(f, on, X, Z, S, px);
     // handles: corners of the selected rectangle (Shape) or piece (Furniture)
     for (const [x, z] of this._handles()) h += `<circle cx="${X(x)}" cy="${Z(z)}" r="8" fill="var(--card-background-color)" stroke="var(--primary-color)" stroke-width="3"/>`;
     if (shape && this._psel != null && rooms[this._sel]?.points?.[this._psel]) { const [x, z] = rooms[this._sel].points[this._psel]; h += `<circle cx="${X(x)}" cy="${Z(z)}" r="8" fill="var(--primary-color)" stroke="var(--card-background-color)" stroke-width="2" pointer-events="none"/>`; }
@@ -1546,7 +1556,7 @@ class SweetHomeCardEditor extends HTMLElement {
     if (this._furn && this._fsel != null) {
       const f = arr(r.furniture)[this._fsel]; if (!f) return [];
       const fp = footprint(f), b = fpBox(fp);
-      if (fp.circle || ['chair', 'charger'].includes(f.type) || (f.type === 'solar' && f.panels)) return [];
+      if (fp.circle || ['chair', 'charger', 'camera'].includes(f.type) || (f.type === 'solar' && f.panels)) return [];
       return [[b[2], b[3]]];
     }
     return [];
@@ -1582,7 +1592,7 @@ class SweetHomeCardEditor extends HTMLElement {
       if (!op) return; const o = op; op = null; this._ghost = null; if (this._moveRaf) { cancelAnimationFrame(this._moveRaf); this._moveRaf = null; }
       const changed = o.end ? o.end(o.moved, pt(e)) : o.moved;
       if (changed) this._emit(false, true);
-      this._render();
+      this._render(); if (this._camHere(arr(this._rooms[this._sel]?.furniture)[this._fsel])) this.querySelector('.sh-plan')?.focus({ preventScroll: true }); // the arrow keys go on from there
     };
     svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', () => { op = null; this._ghost = null; this._render(); });
   }
@@ -1630,9 +1640,10 @@ class SweetHomeCardEditor extends HTMLElement {
     }
     if (this._furn) {
       // placing a new piece: it goes into the room under the tap
-      if (this._place) return { end: (moved, m) => { const i = this._roomAt(m) ?? this._sel; this._addPiece(i, this._place, snap(m[0]), snap(m[1]), this._placeTw, this._placePn);
+      if (this._place) return { end: (moved, m) => { const i = this._roomAt(m) ?? this._sel, at = this._place === 'camera' ? m.map(r2) : [snap(m[0]), snap(m[1])]; this._addPiece(i, this._place, ...at, this._placeTw, this._placePn);
         if (this._roof && !this._pieceOnRoof(rooms[i], rooms[i].furniture[this._fsel])) { rooms[i].furniture.splice(this._fsel, 1); this._fsel = null; return false; } // beside the roof: tap again
         this._place = null; return true; } };
+      const cam = this._camOp(p, tol); if (cam) return cam;
       // the resize dot of the selected piece
       const f = arr(r.furniture)[this._fsel];
       if (f) for (const hd of this._handles()) if (near(p, hd)) {
@@ -1663,8 +1674,9 @@ class SweetHomeCardEditor extends HTMLElement {
           },
         };
       }
-      const i = this._roomAt(p);
-      return { end: () => { if (i != null) this._sel = i; this._fsel = null; return false; } };
+      const i = this._roomAt(p), none = () => { if (i != null) this._sel = i; this._fsel = null; return false; };
+      if (f && this._camHere(f)) { const o = this._camDrag(this._sel, this._fsel, p), end = o.end; return { move: o.move, end: moved => (moved ? end() : none()) }; } // dragged from an empty spot, so that the finger does not cover it
+      return { end: none };
     }
     if (this._mode === 'doors') {
       // an existing door, window, opening or lock badge: select it, drag to move it
@@ -1707,6 +1719,112 @@ class SweetHomeCardEditor extends HTMLElement {
       };
     }
     return null;
+  }
+  /* a security camera on the plan: a round button on its wall, the slice of floor it sees and a dot at the end of it */
+  _camHere(f) { return f?.type === 'camera' && this._furn && !this._roof && this._isTwin(f) === (this._mode === 'twins'); }
+  _camSees(f) { const wall = degOf(f.facing) ?? 180; return { aim: degOf(f.aim) ?? wall, fov: Math.min(170, Math.max(10, N(f.fov, CAM.fov))), reach: Math.max(0.5, N(f.reach, CAM.reach)) }; }
+  // where its dot goes, in metres from it: at the end of what it sees, or the edge of the plan if that is nearer; never under the camera
+  _camDot(f, px = this._planPx / this._B.S) {
+    const B = this._B, { aim, reach } = this._camSees(f), x = N(f.x, 0), z = N(f.z, 0), [dx, dz] = degDir(aim), m = 15 * px, to = (v, d, lo, hi) => (d > 1e-6 ? (hi - m - v) / d : d < -1e-6 ? (lo + m - v) / d : Infinity);
+    const d = Math.max(40 * px, Math.min(reach, to(x, dx, B.minX, B.maxX), to(z, dz, B.minZ, B.maxZ))); return [x + dx * d, z + dz * d];
+  }
+  _camMarks(f, on, X, Z, S, px) {
+    const { aim, fov, reach } = this._camSees(f), x = X(N(f.x, 0)), z = Z(N(f.z, 0)), R = r2(reach * S), at = a => { const [dx, dz] = degDir(a); return `${r2(x + dx * R)} ${r2(z + dz * R)}`; }, w = this._camWall;
+    let h = on && w ? `<line x1="${X(w[0])}" y1="${Z(w[1])}" x2="${X(w[2])}" y2="${Z(w[3])}" stroke="var(--primary-color)" stroke-width="${7 * px}" stroke-opacity=".55" stroke-linecap="round" pointer-events="none"/>` : ''; // the wall it is being moved along
+    h += `<path data-cone d="M ${x} ${z} L ${at(aim - fov / 2)} A ${R} ${R} 0 0 1 ${at(aim + fov / 2)} Z" fill="#14b8a6" fill-opacity="${on ? 0.28 : 0.1}" stroke="#14b8a6" stroke-opacity="${on ? 0.9 : 0.35}" stroke-width="${1.5 * px}" stroke-linejoin="round" pointer-events="none"/>`;
+    if (on) {
+      const [hx, hz] = this._camDot(f, px / S), a = X(hx), b = Z(hz);
+      h += `<line x1="${x}" y1="${z}" x2="${a}" y2="${b}" stroke="#0f766e" stroke-width="${2 * px}" stroke-dasharray="${5 * px} ${4 * px}" pointer-events="none"/>`;
+      h += `<circle data-camdot cx="${a}" cy="${b}" r="${11 * px}" fill="var(--card-background-color)" stroke="#0f766e" stroke-width="${3 * px}"/><circle cx="${a}" cy="${b}" r="${4 * px}" fill="#0f766e" pointer-events="none"/>`;
+      if (this._camAim) h += `<text x="${a}" y="${r2(b - 22 * px)}" text-anchor="middle" font-size="${14 * px}" font-weight="700" fill="var(--primary-text-color)" paint-order="stroke" stroke="var(--card-background-color)" stroke-width="${4 * px}" pointer-events="none">${reach} m</text>`;
+    }
+    return h + `<g data-cam transform="translate(${x} ${z}) scale(${r2(px * (on ? 1.15 : 1))})"><circle r="14" fill="${on ? 'var(--primary-color)' : 'var(--card-background-color)'}" stroke="${on ? 'var(--card-background-color)' : 'var(--primary-color)'}" stroke-width="2.5"/><g transform="rotate(${r2(aim)})" fill="${on ? 'var(--text-primary-color,#fff)' : 'var(--primary-color)'}"><rect x="-4.5" y="-3" width="9" height="11" rx="2"/><path d="M-2.5 -3.5 L2.5 -3.5 L5 -8.5 L-5 -8.5 Z"/></g></g>`;
+  }
+  // a press on a camera, or on the dot of the one picked: whichever is nearer
+  _camOp(p, tol) {
+    const rooms = this._rooms, sel = arr(rooms[this._sel]?.furniture)[this._fsel], reach = tol * 1.5; let best = null;
+    if (sel && this._camHere(sel)) { const d = this._camDot(sel), q = Math.hypot(p[0] - d[0], p[1] - d[1]); if (q <= reach) best = { q, op: () => this._camTurn(sel, p) }; }
+    rooms.forEach((r, ri) => { if (!this._onLv(r) || (this._only && r !== this._only)) return; arr(r.furniture).forEach((f, fi) => { if (!this._camHere(f)) return; const q = Math.hypot(p[0] - N(f.x, 0), p[1] - N(f.z, 0)) * (f === sel ? 0.8 : 1); if (q <= reach && (!best || q < best.q)) best = { q, op: () => this._camDrag(ri, fi, p) }; }); });
+    return best && best.op();
+  }
+  // the keyboard, on a computer: the arrows move the camera picked (5 cm); with Shift, left and right turn it and up and down change how far it sees
+  _camKey(e) {
+    const a = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], f = arr(this._rooms[this._sel]?.furniture)[this._fsel]; if (!a || !this._planOn || !this._camHere(f)) return false;
+    if (!e.shiftKey) this._camPlace(f, N(f.x, 0) + a[0] * 0.05, N(f.z, 0) + a[1] * 0.05, false);
+    else { const S = this._camSees(f); if (a[0]) this._camLook(f, Math.round(S.aim / 5) * 5 + a[0] * 5); else f.reach = Math.round(Math.min(20, Math.max(0.5, S.reach - a[1] * 0.1)) * 10) / 10; }
+    this._emit(true, true); const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg); this._camSync?.(); return true;
+  }
+  _camLook(f, a) { // never into its own wall
+    const wall = degOf(f.facing) ?? 180; if (f.mount !== 'ceiling') { const d = turnBy(wall, a); if (Math.abs(d) > 85) a = wall + 85 * Math.sign(d); }
+    f.aim = r2(((a % 360) + 360) % 360);
+  }
+  _camTurn(f, p) {
+    const was = JSON.stringify(f), { reach } = this._camSees(f), far = m => Math.hypot(m[0] - N(f.x, 0), m[1] - N(f.z, 0)), d0 = far(p);
+    return {
+      move: m => {
+        this._camAim = true; this._camLook(f, Math.round(dirDeg(m[0] - N(f.x, 0), m[1] - N(f.z, 0)) / 5) * 5); f.reach = Math.round(Math.min(20, Math.max(0.5, reach + far(m) - d0)) * 10) / 10;
+      },
+      end: () => { this._camAim = false; return JSON.stringify(f) !== was; },
+    };
+  }
+  _camDrag(ri, fi, p) {
+    const rooms = this._rooms, f = rooms[ri].furniture[fi], start = JSON.stringify(f), orig = JSON.parse(start);
+    return {
+      move: m => { this._sel = ri; this._fsel = fi; this._camWall = this._camPlace(f, N(orig.x, 0) + m[0] - p[0], N(orig.z, 0) + m[1] - p[1], true, orig); },
+      end: () => {
+        this._sel = ri; this._fsel = fi; this._camWall = null; if (JSON.stringify(f) === start) return false;
+        const to = this._roomAt([f.x, f.z]); if (to != null && to !== ri) { rooms[ri].furniture.splice(fi, 1); const l = this._ownFurniture(to); l.push(f); this._sel = to; this._fsel = l.length - 1; } // now in another room
+        return true;
+      },
+    };
+  }
+  // Puts a camera near x, z. On a wall it is always flat on the nearest one (up to 1.5 m away), whatever its direction, facing away from it;
+  // in a corner (`corners`) it looks along the middle of it. `was`: how it stood before; where it looks is kept if it was set by hand and is not into the new wall. → the wall
+  _camPlace(f, x, z, corners = true, was = clone(f)) {
+    if (f.mount === 'ceiling') { f.x = r2(Math.round(x / 0.05) * 0.05); f.z = r2(Math.round(z / 0.05) * 0.05); return null; }
+    const at = this._camSpot(x, z, corners), old = degOf(was.aim), before = old == null ? null : this._camSpot(N(was.x, 0), N(was.z, 0), true);
+    f.x = r2(at.x); f.z = r2(at.z); if (!at.wall) return null;
+    const own = old != null && !(before.wall && Math.abs(turnBy(before.aim, old)) < 3); f.facing = degKey(at.face);
+    if (own && Math.abs(turnBy(at.face, old)) <= 85) f.aim = was.aim; else if (at.aim !== at.face) f.aim = degKey(at.aim); else delete f.aim;
+    return at.wall;
+  }
+  _camSpot(x, z, corners) {
+    const IN = 0.06, segs = this._wallSegsHere(), inside = (r, q) => { const { poly, rects } = shapeOf(r); return poly ? inPoly(q[0], q[1], poly) : rects.some(b => inBox(q, b)); }; let b = null;
+    for (const s of segs) {
+      const L = Math.hypot(s[2] - s[0], s[3] - s[1]); if (L < 0.2) continue; const ux = (s[2] - s[0]) / L, uz = (s[3] - s[1]) / L;
+      const t = Math.min(L, Math.max(0, (x - s[0]) * ux + (z - s[1]) * uz)), d = Math.hypot(s[0] + ux * t - x, s[1] + uz * t - z); if (d <= 1.5 && (!b || d < b.d - 1e-6)) b = { s, L, ux, uz, t, d };
+    }
+    if (!b) return { x, z };
+    // which side of the wall: the one asked for; with one room on the plan, that room's, unless it is taken well outside the house
+    const { s, L, ux, uz } = b, off = (z - s[1]) * ux - (x - s[0]) * uz, here = k => { const q = [s[0] + ux * b.t - uz * 0.15 * k, s[1] + uz * b.t + ux * 0.15 * k]; return [!this._only || inside(this._only, q), this._rooms.some(r => this._onLv(r) && inside(r, q))]; };
+    let k = off < 0 ? -1 : 1; const [mine, any] = here(k), [mine2, any2] = here(-k); if (this._only ? !mine && mine2 && (any || Math.abs(off) < 0.25) : !any && any2 && Math.abs(off) < 0.25) k = -k;
+    const nx = -uz * k, nz = ux * k, face = dirDeg(nx, nz); let t = Math.min(L - 0.08, Math.max(0.08, b.t)), aim = face;
+    if (corners && L > 0.5) for (const [e, dir] of [[0, 1], [L, -1]]) { // the corner it is next to: the other wall comes out on its side
+      if (Math.abs(b.t - e) > 0.3) continue; const cx = s[0] + ux * e, cz = s[1] + uz * e;
+      for (const o of segs) for (const [a1, a2, b1, b2] of [o, [o[2], o[3], o[0], o[1]]]) {
+        const l = Math.hypot(b1 - a1, b2 - a2); if (o === s || l < 0.2 || Math.hypot(a1 - cx, a2 - cz) > 0.05) continue; const wx = (b1 - a1) / l, wz = (b2 - a2) / l;
+        if (wx * nx + wz * nz > 0.3) { t = e + dir * 0.18; aim = dirDeg(wx + ux * dir, wz + uz * dir); }
+      }
+    }
+    return { x: s[0] + ux * t + nx * IN, z: s[1] + uz * t + nz * IN, face, aim, wall: s };
+  }
+  // under the plan, or under the list while the plan is not being edited (`aim`: then where it looks is a slider too)
+  _camForm(slot, f, aim) {
+    const box = document.createElement('div'), hung = f.mount === 'ceiling', wh = Number(this._H.wall_height) || 1.35, sl = (min, max, step, unit_of_measurement) => ({ number: { min, max, step, mode: 'slider', unit_of_measurement } }); box.className = 'sh-cam';
+    box.innerHTML = `<div class="sh-modes" role="group">${[['wall', 'On the wall', 'mdi:wall'], ['ceiling', 'On the ceiling', 'mdi:arrow-collapse-up']].map(([k, n, i]) => `<button data-mount="${k}" class="${(k === 'ceiling') === hung ? 'on' : ''}" aria-pressed="${(k === 'ceiling') === hung}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>`;
+    box.querySelectorAll('[data-mount]').forEach(b => b.addEventListener('click', () => {
+      if ((b.dataset.mount === 'ceiling') === hung) return; delete f.y;
+      if (hung) { delete f.mount; f.y = Math.min(1.25, wh); this._camPlace(f, N(f.x, 0), N(f.z, 0)); } else { f.aim ??= f.facing; f.mount = 'ceiling'; }
+      this._emit(false, true); this._render();
+    }));
+    const S = this._camSees(f), shown = { ...(aim ? { aim: Math.round(S.aim) % 360 } : {}), y: N(f.y, hung ? wh : 1.25), tilt: N(f.tilt, CAM.tilt), fov: S.fov, reach: S.reach };
+    const schema = [...(aim ? [{ name: 'aim', selector: sl(0, 355, 5, '°') }] : []), { name: 'y', selector: sl(0.2, Math.max(3, shown.y), 0.05, 'm') }, { name: 'tilt', selector: sl(0, 60, 5, '°') }, { name: 'fov', selector: sl(10, 170, 1, '°') }, { name: 'reach', selector: sl(0.5, Math.max(15, shown.reach), 0.1, 'm') }];
+    const form = this._form([{ type: 'grid', name: '', schema }], shown, (v, typing) => {
+      for (const k in shown) { const n = Number(v[k]); if (v[k] == null || v[k] === '' || !Number.isFinite(n) || n === shown[k]) continue; f[k] = shown[k] = n; }
+      this._emit(typing, true); const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg);
+    }, { aim: 'Looks towards (0: up on the plan, 90: right)', y: 'Height above the floor', tilt: 'Tilted down', fov: 'How wide it sees', reach: 'How far it sees' }, true); box.appendChild(form);
+    this._camSync = () => { const r = this._camSees(f).reach; if (form.isConnected && r !== shown.reach) { shown.reach = r; form.data = { ...form.data, reach: r }; } }; // changed from the keyboard
+    slot.appendChild(box);
   }
   // every line a wall stands on, on this floor: room edges (any direction) and separate walls
   _wallSegsHere() {
@@ -3334,7 +3452,7 @@ class SweetHomeCardEditor extends HTMLElement {
   // A piece close to a wall (up to 35 cm) is pulled flat against it: counters, cabinets, sofas, beds… go where a wall
   // is, not a grid step away from it. It stops at the wall's inner face (walls are drawn on the room's edge lines).
   _toWall(f, again = false) {
-    const t = String(f.type || 'box'); if (t === 'ac' && f.style === 'cassette') return; if (['lamp', 'fan', 'marker', 'floorheat', 'plant', 'cylinder', 'ball', 'tree', 'sprinkler', 'kettle', 'rug', 'pool', 'car', 'blinds', 'curtain', 'stairs', 'solar'].includes(t)) return;
+    const t = String(f.type || 'box'); if (t === 'camera') { this._camPlace(f, N(f.x, 0), N(f.z, 0)); return; } if (t === 'ac' && f.style === 'cassette') return; if (['lamp', 'fan', 'marker', 'floorheat', 'plant', 'cylinder', 'ball', 'tree', 'sprinkler', 'kettle', 'rug', 'pool', 'car', 'blinds', 'curtain', 'stairs', 'solar'].includes(t)) return;
     const b = fpBox(footprint(f)), MAG = APPLIANCES.includes(t) ? 0.45 : 0.35, IN = 0.06; /* a fridge is deep: tapped on the wall's line, it still goes against it */ let dx = 0, dz = 0, bx = MAG, bz = MAG, fx = null, fz = null;
     for (const [x1, z1, x2, z2] of this._wallSegsHere()) {
       if (Math.abs(x1 - x2) < 1e-6) { // a wall along z at x = x1: the piece's left or right side goes to it
@@ -3443,7 +3561,7 @@ class SweetHomeCardEditor extends HTMLElement {
   // the picked piece's arrows and Turn: right under the plan, only while the plan is edited
   _moveSlot(slot, r) {
     const f = this._planOn && this._furn ? arr(r?.furniture)[this._fsel] : null; if (!f || !this._pieceHere(r, f) || (!this._roof && this._isTwin(f) !== (this._mode === 'twins'))) return;
-    const row = this._moveBtns(f); slot.appendChild(row); if (ROUND.includes(f.type)) return;
+    const row = this._moveBtns(f); slot.appendChild(row); if (ROUND.includes(f.type)) return; if (this._camHere(f)) { this._camForm(slot, f); return; }
     row.insertAdjacentHTML('beforeend', `<button data-turn title="${t('Turn a quarter clockwise')}" aria-label="${t('Turn a quarter clockwise')}"><ha-icon icon="mdi:rotate-right"></ha-icon></button>`);
     row.lastElementChild.addEventListener('click', () => {
       if (f.panel != null) { const was = f.panels; f.panels = [arr(f.panels)[0]?.[2] === 'h' ? [0, 0] : [0, 0, 'h']]; if (this._roof && !this._allOnRoof(r, f)) f.panels = was; } else turnPiece(f); // a panel: standing or lying
@@ -3452,7 +3570,7 @@ class SweetHomeCardEditor extends HTMLElement {
   _moveBtns(f) {
     const row = document.createElement('div'); row.className = 'sh-row sh-move'; row.setAttribute('role', 'group');
     row.innerHTML = [['left', 'Move left', -1, 0], ['up', 'Move up', 0, -1], ['down', 'Move down', 0, 1], ['right', 'Move right', 1, 0]].map(([k, n, x, z]) => `<button data-mv="${k}" data-x="${x}" data-z="${z}" title="${t(n)}" aria-label="${t(n)}"><ha-icon icon="mdi:arrow-${k}"></ha-icon></button>`).join('');
-    const go = b => { movePiece(f, b.dataset.x * 0.05, b.dataset.z * 0.05);
+    const go = b => { if (this._camHere(f)) this._camPlace(f, N(f.x, 0) + b.dataset.x * 0.05, N(f.z, 0) + b.dataset.z * 0.05, false); else movePiece(f, b.dataset.x * 0.05, b.dataset.z * 0.05); // a camera goes along its wall
       if (this._roof && !this._allOnRoof(this._rooms[this._sel], f)) movePiece(f, b.dataset.x * -0.05, b.dataset.z * -0.05); // the roof's edge
       this._emit(true, true); const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg); };
     row.querySelectorAll('button').forEach(b => {
@@ -3502,6 +3620,7 @@ class SweetHomeCardEditor extends HTMLElement {
       row.firstElementChild.addEventListener('click', () => { r.furniture.splice(this._fsel, 1); this._fsel = null; this._emit(); this._render(); }); slot.appendChild(row);
     }
     if (twin && f.panel != null) { this._panelForm(slot, r, f); return; }
+    if (ty === 'camera' && twin && !this._planOn) this._camForm(slot, f, true);
     if (twin) { if (!fields.length) return; schema.splice(0, schema.length, schema[1]); }
     if (!twin) {
       const head = document.createElement('div'); head.className = 'sh-row'; head.style.marginBottom = '6px';
@@ -3511,6 +3630,7 @@ class SweetHomeCardEditor extends HTMLElement {
       head.querySelector('[data-copy]').addEventListener('click', () => { const c = clone(f); movePiece(c, this._grid * 2, this._grid * 2); r.furniture.push(c); this._fsel = r.furniture.length - 1; this._emit(); this._render(); });
       head.querySelector('[data-delp]').addEventListener('click', () => { r.furniture.splice(this._fsel, 1); this._fsel = null; this._emit(); this._render(); });
     }
+    if (ty === 'camera' && !this._planOn) this._camForm(slot, f, true);
     const SK = { path: ['surface', 'stone', 'Texture', 'Color'], planter: ['fill', 'bark', 'Filled with', 'Filling color'] }[ty]; // what it is paved or filled with, and its colour
     if (SK) slot.appendChild(this._surfacePicker([SK[2], SK[3]], SURFACES, f[SK[0]] || SK[1], SK[1], f[SK[0] + '_color'], (k, v) => { k = k === 'kind' ? SK[0] : SK[0] + '_color'; if (v) f[k] = v; else delete f[k]; }));
     slot.appendChild(this._form(schema, data, (v, typing) => {

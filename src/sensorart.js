@@ -94,7 +94,7 @@ function figure(T, kind) {
 export function buildCamera(T, f, y, reach, turn = 0) {
   const M = (color, roughness = 0.4, metalness = 0, o = {}) => new T.MeshStandardMaterial({ color, roughness, metalness, ...o });
   const white = M(0xf4f6f8, 0.36, 0.04), shade = M(0xe3e8ee, 0.42, 0.04, { side: T.DoubleSide }), rubber = M(0x20262e, 0.75), glass = M(0x07090d, 0.1, 0.35), metal = M(0x6b7684, 0.28, 0.85), lens = M(0x14294d, 0.05, 0.6, { emissive: 0x2b5ea8, emissiveIntensity: 0.22 }), ir = M(0x3b1420, 0.25, 0.2), glint = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 });
-  const led = M(0x1f2937, 0.4, 0, { emissive: 0xff1414, emissiveIntensity: 0.1 }), meshes = [], P = Math.PI, hung = f.mount === 'ceiling';
+  const led = M(0x1f2937, 0.4, 0, { emissive: 0xff1414, emissiveIntensity: 0.1 }), meshes = [], P = Math.PI, hung = f.mount === 'ceiling', down = (isNum(f.tilt) ? Math.min(80, Math.max(-20, Number(f.tilt))) : 15) * P / 180; // `tilt`: how far down it looks, in degrees
   // `rig`: the camera itself, on its base; `body`: what turns on the joint; `tube`: the housing, along z and tilted down; `head`: what it sees, on the floor
   const g = new T.Group(), head = new T.Group(), rig = new T.Group(), base = new T.Group(), body = new T.Group(), tube = new T.Group(); rig.add(base, body); body.add(tube); g.add(head, rig); head.rotation.y = body.rotation.y = turn;
   const add = (to, geo, mat, x, yy, z, rx = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, yy, z); m.rotation.x = rx; m.castShadow = true; to.add(m); meshes.push(m); return m; };
@@ -106,7 +106,7 @@ export function buildCamera(T, f, y, reach, turn = 0) {
   add(base, new T.SphereGeometry(0.027, 24, 16), rubber, 0, 0, out);
   if (hung) body.position.set(0, y - out, 0); else body.position.set(0, y, out);
   // the housing: a shell with rounded edges, its seams, the foot on the joint and the hood over it
-  const R = 0.064, L = 0.27, up = hung ? -0.1 : 0.092, z0 = hung ? -0.14 : -0.03; tube.rotation.x = 0.25; tube.position.set(0, 0, 0);
+  const R = 0.064, L = 0.27, up = hung ? -0.1 : 0.092, z0 = hung ? -0.14 : -0.03; tube.rotation.x = down; tube.position.set(0, 0, 0);
   const axis = new T.Group(); axis.position.set(0, up, z0); tube.add(axis);
   add(tube, new T.CylinderGeometry(0.019, 0.024, Math.abs(up) - R + 0.014, 20), white, 0, Math.sign(up) * (Math.abs(up) - R + 0.004) / 2, 0, hung ? P : 0);
   add(axis, spun([[0.0005, 0], [0.036, 0.001], [0.052, 0.006], [0.061, 0.017], [R, 0.034], [R, L - 0.01], [R - 0.003, L - 0.002], [R - 0.008, L], [R - 0.01, L - 0.004], [R - 0.01, L - 0.016]]), white, 0, 0, 0);
@@ -124,7 +124,7 @@ export function buildCamera(T, f, y, reach, turn = 0) {
   add(axis, new T.SphereGeometry(0.0042, 12, 8), led, 0, -0.0458, face + 0.001);
   // the cable: out of the back through its gland, in a loop to the base
   add(axis, new T.CylinderGeometry(0.0125, 0.0145, 0.022, 16), rubber, 0, -0.018, -0.009, P / 2);
-  const c = Math.cos(0.25), sn = Math.sin(0.25), back = z => new T.Vector3(0, (up - 0.018) * c - (z0 + z) * sn, (up - 0.018) * sn + (z0 + z) * c), end = hung ? [0.03, out - 0.004, 0] : [0.03, -0.03, 0.016 - out], ct = Math.cos(turn), st = Math.sin(turn);
+  const c = Math.cos(down), sn = Math.sin(down), back = z => new T.Vector3(0, (up - 0.018) * c - (z0 + z) * sn, (up - 0.018) * sn + (z0 + z) * c), end = hung ? [0.03, out - 0.004, 0] : [0.03, -0.03, 0.016 - out], ct = Math.cos(turn), st = Math.sin(turn);
   const e = new T.Vector3(end[0] * ct - end[2] * st, end[1], end[0] * st + end[2] * ct), s0 = back(-0.016), s1 = back(-0.034), m = s1.clone().lerp(e, 0.55); m.x += 0.022; m.y += hung ? 0 : -0.016; if (!hung) s1.z = Math.max(s1.z, 0.022 - out);
   add(body, new T.TubeGeometry(new T.CatmullRomCurve3([s0, s1, m, e]), 28, 0.0058, 10), rubber, 0, 0, 0);
   const half = isNum(f.fov) ? Math.min(170, Math.max(10, Number(f.fov))) * Math.PI / 360 : 0.62, near = Math.min(reach, 3.6), beam = new T.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide });
