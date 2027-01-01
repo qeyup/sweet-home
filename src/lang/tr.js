@@ -884,6 +884,8 @@ export default {
   'Off: the card’s own blue background.': 'Kapalı: kartın kendi mavi arka planı.',
   'Compass direction the bottom of the plan faces': 'Planın alt kenarının baktığı yön',
   'North 0, east 90, south 180, west 270.': 'Kuzey 0, doğu 90, güney 180, batı 270.',
+  'Open the 3D view where it was left': '3D görünümü bırakıldığı yerde aç',
+  'Each phone, tablet and computer keeps its own. Off: it always opens as set below.': 'Her telefon, tablet ve bilgisayar kendininkini saklar. Kapalı: her zaman aşağıda ayarlandığı gibi açılır.',
   'Digital twins': 'Dijital ikizler',
   'Dimmed': 'Kısık',
   'Door closed': 'Kapı kapalı',

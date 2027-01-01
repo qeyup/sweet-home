@@ -884,6 +884,8 @@ export default {
   'Off: the card’s own blue background.': 'Disattivato: lo sfondo blu della scheda.',
   'Compass direction the bottom of the plan faces': 'Direzione verso cui guarda il basso della pianta',
   'North 0, east 90, south 180, west 270.': 'Nord 0, est 90, sud 180, ovest 270.',
+  'Open the 3D view where it was left': 'Aprire la vista 3D dove è stata lasciata',
+  'Each phone, tablet and computer keeps its own. Off: it always opens as set below.': 'Ogni telefono, tablet e computer conserva la propria. Disattivato: si apre sempre come indicato sotto.',
   'Digital twins': 'Gemelli digitali',
   'Dimmed': 'Attenuata',
   'Door closed': 'Porta chiusa',

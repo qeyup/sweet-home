@@ -71,7 +71,7 @@ export class HouseScene {
     const steps = MODEL.gltf ? ['_lights', '_ground', '_buildRooms', '_buildGltf', '_buildDoors', '_buildACs', '_labels', '_input'] : ['_lights', '_ground', '_buildRooms', '_buildWalls', '_buildFurniture', '_buildDoors', '_waysInit', '_buildBelow', '_buildACs', '_labels', '_input'];
     for (const step of steps) { await this[step](); await breathe(); }
     this._rlInit();
-    this.ro = new ResizeObserver(() => this._resize()); this.ro.observe(this.vp);
+    this.ro = new ResizeObserver(() => { this._resize(); if (this._openM && this.defTheta !== undefined) this.openLast(this._openM); }); this.ro.observe(this.vp);
     this._resize();
     try { await this.renderer.compileAsync(this.scene, this.cam); } catch (e) { /* compiled on the first frame instead */ }
     await breathe();
@@ -2263,6 +2263,17 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const g = this.goal, th = Math.atan2(Math.sin(g.theta), Math.cos(g.theta)), f = this._fit(th, g.phi), r3 = x => Math.round(x * 1000) / 1000;
     const framed = f && Math.hypot(g.target.x - f.target.x, g.target.z - f.target.z) < 0.3; // not moved: no x / z, each floor framed
     return { theta: r3(th), phi: r3(g.phi), zoom: r3(g.radius / (f ? f.radius : 27)), ...(framed ? {} : { x: r3(g.target.x), z: r3(g.target.z) }) };
+  }
+  // the view as it is now, and a 3D view opened on one (`remember_view`, panels/startview.js); a device looked at from close: the view before it
+  _lastFit(v, theta, phi) { return (v === 'top' ? this._planHome() : this._fit(theta, phi))?.radius || 27; }
+  lastNow() {
+    if (this.defTheta === undefined) return null; const g = this.viewNow(), r = x => Math.round(x * 1000) / 1000;
+    return { view: g.vmode === 'top' ? 'top' : '3d', theta: r(Math.atan2(Math.sin(g.theta), Math.cos(g.theta))), phi: r(g.phi), zoom: r(g.radius / this._lastFit(g.vmode, g.theta, g.phi)), x: r(g.target.x), y: r(g.target.y), z: r(g.target.z) };
+  }
+  openLast(m) {
+    if (this.defTheta === undefined) { this._openM = m; return; } // not on the page yet: once it has a size
+    this._openM = null; this.vmode = m.view; for (const o of [this.goal, this.orbit]) { Object.assign(o, { theta: m.theta, phi: m.phi, radius: this._lastFit(m.view, m.theta, m.phi) * m.zoom }); o.target.set(m.x, m.y, m.z); }
+    this.touched = true; this._dirty = true;
   }
   // the angled view's own angle for the shown floor: under a sloped roof from higher up, so both slopes and their skylights show
   _homePhi(l = this.level) { const p = this._phi0 ?? 0.92; return !this._startA() && (MODEL.roofs || []).some(R => R.own == null && R.level === l) ? Math.min(p, 0.45) : p; }

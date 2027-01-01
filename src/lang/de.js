@@ -884,6 +884,8 @@ export default {
   'Off: the card’s own blue background.': 'Aus: der blaue Hintergrund der Karte.',
   'Compass direction the bottom of the plan faces': 'Himmelsrichtung, in die der untere Rand des Plans zeigt',
   'North 0, east 90, south 180, west 270.': 'Nord 0, Ost 90, Süd 180, West 270.',
+  'Open the 3D view where it was left': '3D-Ansicht dort öffnen, wo sie verlassen wurde',
+  'Each phone, tablet and computer keeps its own. Off: it always opens as set below.': 'Jedes Handy, Tablet und jeder Computer behält die eigene. Aus: Sie öffnet immer wie unten eingestellt.',
   'Digital twins': 'Digitale Zwillinge',
   'Dimmed': 'Gedimmt',
   'Door closed': 'Tür zu',

@@ -48,6 +48,15 @@ export const ownView = () => {
 };
 export const forgetOwn = () => { for (const k of OWN_KEYS) devSet(k, null); };
 
+// The last view seen on this device (`remember_view`, on unless it is `false`), checked: { view, theta, phi, zoom, x, y, z, floor?,
+// mode?, pick?, sig } (zoom against the framing of that angle; pick: a room picked in the floor bar; sig: the start view's
+// settings then: once they change, they decide again)
+export const lastViewOk = (m, sig) => {
+  if (!m || typeof m !== 'object' || (m.view !== 'top' && m.view !== '3d') || (sig != null && m.sig !== sig)) return null;
+  if (!['theta', 'phi', 'zoom', 'x', 'y', 'z'].every(k => Number.isFinite(m[k])) || m.zoom <= 0) return null;
+  return { ...m, phi: Math.min(1.55, Math.max(0.01, m.phi)), zoom: Math.min(8, Math.max(0.02, m.zoom)) };
+};
+
 // The same view kept in Home Assistant too, in the signed-in person's own user data (on the server, so clearing the browser's
 // cache doesn't lose it): { <dashboard>: { pc | tablet | phone: view } }. One copy for the card and its editor (two bundles).
 export const USER_KEY = 'sweet_home_my_view';

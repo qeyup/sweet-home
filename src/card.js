@@ -275,7 +275,7 @@ export class SweetHomeCard extends HTMLElement {
     this._camT = setInterval(() => this._refreshCams(), 4000);
     if (!this._visH) {
       this._visH = () => {
-        if (document.hidden) { this._hiddenAt = Date.now(); this._unmountCams(); return; }
+        if (document.hidden) { this._lastSave(); this._hiddenAt = Date.now(); this._unmountCams(); return; }
         if (this._hiddenAt && Date.now() - this._hiddenAt > 60e3 && this._tab !== 'home') { this._select?.(null); this._setTab(this._firstTab()); }
         this._hiddenAt = 0; this._refreshCams(true);
         this._glCheck(); // back from the background: the 3D view may have lost its WebGL context on the way
@@ -290,7 +290,7 @@ export class SweetHomeCard extends HTMLElement {
     else if (this._gaveAway && this._built) { this._gaveAway = false; this._rebuild(false); } // its 3D view was handed over and is gone: build it again
   }
   disconnectedCallback() {
-    this._camWin?.close(); this._kioskOff(); // another view or dashboard: Home Assistant's bars come back
+    this._lastSave(); this._camWin?.close(); this._kioskOff(); // another view or dashboard: Home Assistant's bars come back
     if (this._edH) window.removeEventListener('sweet-home-editor', this._edH);
     this._three?.hold?.(false);
     if (this._popKey) { window.removeEventListener('keydown', this._popKey); this._popKey = null; }
@@ -621,7 +621,7 @@ export class SweetHomeCard extends HTMLElement {
     const L = MODEL.levels || [{ level: 0 }];
     this._focus = this._focusId();
     if (this._focus) this._level = ROOM[this._focus].level; // zoomed on one room: its floor
-    else if (this._level == null || !L.some(l => l.level === this._level)) this._level = this._defFloor(L);
+    else if (this._level == null || !L.some(l => l.level === this._level)) { const V = this._lastView(); this._level = V?.floor ?? this._defFloor(L); if (V?.pick && ROOM[V.pick]?.level === this._level) this._pick = V.pick; if (V?.mode && [...this.shadowRoot.querySelectorAll('#modeSeg [data-mode]')].some(b => b.dataset.mode === V.mode)) this._mode = V.mode; } // where it was left on this device (`remember_view`)
     if (this._roofNow()) { const o = L.find(l => l.over != null); if (o) { this._level = o.level; this._roofWas = true; } } // the roof picked in the editor
     this._tick();
     const K = this._keep3d;
@@ -1114,6 +1114,7 @@ export class SweetHomeCard extends HTMLElement {
     if (!(this._apTk = ((this._apTk || 0) + 1) % 20)) { if (/^(ap|dev|apps):/.test(this._info || '')) this._renderInfo(); if (this._sel && MODEL?.deviceCards) this._rerender('drawer'); } // the time an appliance has left
     if (this._tab === 'water') this.shadowRoot?.querySelectorAll('.ptime[data-since]').forEach(el => { const t = pumpTime(Date.now() - Number(el.dataset.since)); if (el.textContent !== t) el.textContent = t; });
     if (!this.$) return;
+    this._lastSave();
     const d = new Date();
     const lang = this._lang();
     const put = (id, txt) => { const el = this.$(id); if (el && el.textContent !== txt) el.textContent = txt; };
@@ -1710,6 +1711,7 @@ export class SweetHomeCard extends HTMLElement {
     scene._focusWas = this._focus;
     const V = this._view; this._view = null;
     if (V) { for (const k of ['orbit', 'goal']) { Object.assign(scene[k], { theta: V[k].theta, phi: V[k].phi, radius: V[k].radius }); scene[k].target.copy(V[k].target); } scene.vmode = V.vmode; scene._dirty = true; }
+    if (!V) { const last = this._lastView(); if (last) scene.openLast(last); }
     if (V && this._focus && !MODEL.only) scene._goFocus(true); // zoomed on one room: framed again after the house changed
     if (!this.isConnected) scene.pause();
     this._syncHold();

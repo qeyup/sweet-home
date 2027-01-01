@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Added
+- 3D view: it opens where it was left on that device: angle, place, zoom, floor, room picked in the bar and mode (`remember_view: false`, or Look & access → 3D house, turns it off). A new start view or My view starts from there again.
 - Car tab: the **Hyundai Tucson** is a realistic picture from above instead of a drawing, in the car's color, with its doors, windows, boot, bonnet and sunroof marked on it while they are open (`picture: drawing` goes back to the drawing). The Charging card shows it from the front, at an angle. Its sunroof shows on the roof, closed or slid open, in place of the lock.
 - Car tab: the Charging card can show a picture of your own instead of the drawing (`side_image`, or its field in the editor).
 - `home_tab: false`: a card without the Home tab and its 3D house, for a dashboard with only the car, the energy… With one tab left there is no tab bar.

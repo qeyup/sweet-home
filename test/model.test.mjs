@@ -1,3 +1,4 @@
+import { lastViewOk } from '../src/myview.js';
 import { moodOf, dirOf, WEATHER } from '../src/skyart.js';
 import { ownRooms } from '../src/ownrooms.js';
 import { leftOf } from '../src/ironart.js';
@@ -2539,4 +2540,10 @@ test('Car: the charging schedule card: times, switches, and nothing for what is 
   // `windows`: one entity as before, or a list
   const win = windows => { const C = buildModel({ panels: { car: { battery: 'sensor.b', windows } } }, H).E.car; return [C.windows, C.windowList]; };
   assert.deepEqual([win('cover.g'), win(['cover.g']), win(['cover.a', 'cover.b']), win(undefined)], [['cover.g', []], ['cover.g', []], [null, ['cover.a', 'cover.b']], [null, []]]);
+});
+test('the last view of a device: whole and of the same start view, or none', () => {
+  const m = { view: '3d', theta: 1, phi: 0.8, zoom: 1.2, x: 0, y: -2, z: 3, floor: 1, mode: 'climate', sig: 'a' };
+  assert.deepEqual(lastViewOk(m, 'a'), m); assert.equal(lastViewOk(m, 'b'), null); assert.equal(lastViewOk(null, 'a'), null);
+  for (const bad of [{ zoom: 0 }, { zoom: null }, { theta: 'x' }, { y: undefined }, { view: 'side' }]) assert.equal(lastViewOk({ ...m, ...bad }, 'a'), null);
+  assert.equal(lastViewOk({ ...m, phi: 9 }, 'a').phi, 1.55);
 });

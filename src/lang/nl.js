@@ -884,6 +884,8 @@ export default {
   'Off: the card’s own blue background.': 'Uit: de blauwe achtergrond van de kaart.',
   'Compass direction the bottom of the plan faces': 'Windrichting waar de onderkant van de plattegrond naar kijkt',
   'North 0, east 90, south 180, west 270.': 'Noord 0, oost 90, zuid 180, west 270.',
+  'Open the 3D view where it was left': '3D-weergave openen waar ze is achtergelaten',
+  'Each phone, tablet and computer keeps its own. Off: it always opens as set below.': 'Elke telefoon, tablet en computer bewaart de eigen weergave. Uit: ze opent altijd zoals hieronder ingesteld.',
   'Digital twins': 'Digitale tweelingen',
   'Dimmed': 'Gedimd',
   'Door closed': 'Deur dicht',

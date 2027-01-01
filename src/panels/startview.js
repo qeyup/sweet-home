@@ -8,7 +8,7 @@
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
 import { devType, esc, ic, MODEL } from '../core.js';
-import { angleOk, myViewOk, devSet, ownView, forgetOwn, loadUserViews, saveUserView } from '../myview.js';
+import { angleOk, myViewOk, lastViewOk, devGet, devSet, ownView, forgetOwn, loadUserViews, saveUserView } from '../myview.js';
 
 const KIND = { phone: 'phones', tablet: 'tablets', pc: 'computers' };
 const ONE = { phone: 'this phone', tablet: 'this tablet', pc: 'this computer' };
@@ -38,6 +38,25 @@ export class StartViewPanels {
     const L = MODEL?.levels || [{ level: 0 }], f = this._defFloor(L);
     if (!this._focus && !this._sel && f !== this._level) this._setLevel(f);
     if (this._three) { this._three.refit(); this._three.view(this._defView() === 'top' ? 'top' : 'reset'); this._three._fitWas = this._startSig(); }
+  }
+  // The last view seen on this device (`remember_view`): kept by this browser, one per dashboard view and room shown alone. Not for
+  // the editor and its preview, one device's picture, or a card set on one room.
+  _lastKey() {
+    const C = this._config || {}; if (C.remember_view === false || this.constructor.ALONE || MODEL?.only || MODEL?.gltf || this._focus || C.room || this._previewProp || window.__sweetHomeEditor?.isConnected || this._inDialog(this)) return null;
+    return (this._lastK ||= `sweet-home:${location.pathname}:last`); // the address it was opened at: leaving changes it before the card is gone
+  }
+  _lastSig() { const C = this._config || {}; return JSON.stringify([C.fit_view, C.my_view, C.default_view, C.default_floor, C.default_angle, devGet('myview')].map(v => v ?? null)); }
+  _lastView() {
+    const k = this._lastKey(); if (!k) return null; let m = null; try { m = lastViewOk(JSON.parse(localStorage.getItem(k) || 'null'), this._lastSig()); } catch (e) { /* none */ }
+    const L = MODEL?.levels || []; return m && (L.length < 2 || L.some(l => l.level === m.floor)) ? m : null;
+  }
+  // once a second, and when the card or the app is left: what is seen now, when it changed. With a room's controls or a
+  // device's card open it is the view from before
+  _lastSave() {
+    const T = this._three, k = T && this._lastKey(); if (!k || this._sel || T.spin || !T.lastNow) return;
+    const m = T.lastNow(); if (!m) return;
+    const s = JSON.stringify({ ...m, floor: this._level, mode: this._mode, pick: this._pick || undefined, sig: this._lastSig() }); if (s === this._lastS) return;
+    this._lastS = s; try { localStorage.setItem(k, s); } catch (e) { /* storage off or full */ }
   }
   // what the 3D view shows now, as a saved view
   _viewNow() {

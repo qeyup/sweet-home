@@ -3942,6 +3942,17 @@ try {
       const turn = i => Math.round((((ang[i][0] - ang[0][0]) * 180 / Math.PI) % 360 + 360) % 360); out.sides = [1, 2, 3].map(turn).join() === '90,225,0' && Math.abs(ang[0][1] - 50 * Math.PI / 180) < 0.001 && Math.abs(ang[2][1] - 80 * Math.PI / 180) < 0.001 && ang[3][2] > ang[0][2] * 1.5; if (!out.sides) out.ang = JSON.stringify(ang); }
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Sweet Home 3D: a room\u2019s ball lists its devices, half the window at most, and the camera goes to the one tapped', r === true, r); }
+  { const r = await p.evaluate(async () => { // the last view on this device (`remember_view`): a new card opens on it, unless the start view changed or it is off
+    const wait = ms => new Promise(r => setTimeout(r, ms)), T = card._three, out = {}, base = { ...card._config, room: undefined }, near = (a, b) => Math.abs(a - b) < 0.02;
+    const cfg0 = card._config, ed0 = window.__sweetHomeEditor; window.__sweetHomeEditor = null; card._config = base; const fo = card._focus; card._focus = null; const k = card._lastKey(); if (!k) return 'no key ' + JSON.stringify([card._previewProp, card._inDialog(card), base.remember_view]); const was = { vmode: T.vmode, ...T.goal, target: T.goal.target.clone() };
+    card._closeSheet?.(); card._select(null); T.view('3d'); Object.assign(T.goal, { theta: 1.1, phi: 0.7, radius: T.goal.radius * 0.8 }); T.goal.target.set(1, 0, 0.5); card._lastSave();
+    const open = async C => { const c = document.createElement('sweet-home-3d-card'); c.setConfig(C); c.hass = card._hass; c.style.cssText = 'display:block;width:500px'; document.body.append(c); for (let i = 0; i < 80 && c._three?.defTheta === undefined; i++) await wait(100); await wait(200); const g = c._three.goal, v = [g.theta, g.phi, g.target.x]; clearInterval(c._clockT); c._lastSave = () => {}; c.remove(); return v; };
+    out.kept = !!localStorage.getItem(k); let v = await open(base); out.back = near(v[0], 1.1) && near(v[1], 0.7) && near(v[2], 1);
+    v = await open({ ...base, remember_view: false }); out.off = !near(v[0], 1.1);
+    v = await open({ ...base, default_view: { pc: '3d', phone: '3d', tablet: '3d' } }); out.newStart = !near(v[0], 1.1);
+    localStorage.removeItem(k); card._lastS = null; card._config = cfg0; card._focus = fo; window.__sweetHomeEditor = ed0; T.vmode = was.vmode; Object.assign(T.goal, { theta: was.theta, phi: was.phi, radius: was.radius }); T.goal.target.copy(was.target);
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('the last view of this device: a new card opens on it, not with a new start view nor with it off', r === true, r); }
   { const r = await p.evaluate(async () => { // the sky round the house (`environment`): by Home Assistant's sun and weather, off: the card's own background
     const cfg = card._config, h = card._hass, S = card._three, out = {}, sky = (el, az, w, more = {}) => { card._config = { ...cfg, weather: 'weather.zz', ...more }; card._hass = { ...h, states: { ...h.states, 'sun.sun': { entity_id: 'sun.sun', state: 'x', attributes: { elevation: el, azimuth: az } }, 'weather.zz': { entity_id: 'weather.zz', state: w, attributes: {} } } }; S._skySet(card, { sun: 'sun.sun', weather: 'weather.zz' }); for (let i = 0; i < 60; i++) S._frame(0.1); };
     sky(30, 90, 'sunny'); out.east = S.sky.on && S.sun.position.x > 0 && Math.abs(S.sun.position.z) < 0.01 && S.sun.intensity > 2 && !S.sky.rainO?.visible && S.vp.classList.contains('sky-on');
