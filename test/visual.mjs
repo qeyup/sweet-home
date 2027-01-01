@@ -202,7 +202,7 @@ try {
     check(`${name}: the 3D picture stays dark and drawn`, pic.lum < 110 && pic.colours > 80, JSON.stringify(pic));
     await p.evaluate(() => card._select('living_room')); await p.waitForTimeout(700);
     const dr = await rectOf(p, '#drawer');
-    const pop = await pixels(p, { x: dr.x + dr.width - 30, y: dr.y + 90, width: 20, height: 10 });
+    const pop = await pixels(p, { x: dr.x + dr.width - 30, y: dr.y + 68, width: 20, height: 6 }); // between its title and the first device (a row of one that is on is tinted)
     check(`${name}: the room pop-up uses the theme's card color`, near(pop, card, 16), JSON.stringify(pop));
     check(`no page errors (${name})`, !p.errors.length, p.errors.join(' | '));
     await p.close();
