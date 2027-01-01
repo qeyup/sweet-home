@@ -5,6 +5,7 @@ import { toColor, lineOf, inPoly, clipBox, polyArea, zoneWalls, zonePoint, spotL
 import { t as tr, fix } from './i18n.js';
 import { plantParts } from './plants.js';
 import { outerWalls, bulbsAlong, treeSpot, BULB_COLORS } from './christmas.js';
+import { KIND_ICON } from './schedules.js';
 import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon, liteGL, lightsCss } from './core.js';
 import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildFloorHeat, buildRadiator, tendHeat, heatOfAll } from './heatart.js';
@@ -2452,9 +2453,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const cam = P.f.type === 'camera' && !!c.cameraOf(P.f), big = act || cam || this.sel === P.f.room || this.hoverF === P.idx; // a camera with a picture to show: always its icon
       const st = c.s(ids[0]), icon = P.f.icon || (cam ? 'mdi:cctv' : null) || (car ? (parked ? 'mdi:car' : 'mdi:car-off') : st ? st.attributes.icon || domIcon(ids[0].split('.')[0], st.state, st.attributes) : furnIcon(P.f));
       const lc = act && !car ? lightsCss(ids.filter(id => id.startsWith('light.')).map(id => c.s(id))) : null; // a lamp's badge in its light's colour
-      const gone = P.f.type === 'floorheat' && !big && !heatOfAll(ids, id => c.s(id)); // underfloor heating that is off: nothing shows
-      const sig = [act, na, big, icon, lc, gone].join('|');
-      if (P.el._sig !== sig) { P.el._sig = sig; P.el.className = `fb ${act ? 'on' : ''} ${na ? 'na' : ''} ${big ? 'big' : ''} ${lc ? 'tint' : ''} ${gone ? 'gone' : ''}`; if (lc) P.el.style.setProperty('--lc', lc); else P.el.style.removeProperty('--lc'); P.el.innerHTML = big ? ic(icon) : ''; }
+      const sch = c._schOf?.(P.f) || [], gone = P.f.type === 'floorheat' && !big && !sch.length && !heatOfAll(ids, id => c.s(id)); // underfloor heating that is off: nothing shows
+      const sig = [act, na, big, icon, lc, gone, sch].join('|');
+      if (P.el._sig !== sig) { P.el._sig = sig; P.el.className = `fb ${act ? 'on' : ''} ${na ? 'na' : ''} ${big ? 'big' : ''} ${lc ? 'tint' : ''} ${gone ? 'gone' : ''}`; if (lc) P.el.style.setProperty('--lc', lc); else P.el.style.removeProperty('--lc'); P.el.innerHTML = (big ? ic(icon) : '') + (sch.length ? `<span class="fs">${sch.map(k => ic(KIND_ICON[k])).join('')}</span>` : ''); this._dirty = true; }
     }
     this.tvOn = (this.tvs || []).some(tv => tv.on) ? 1 : 0;
     for (const s of this.stairDots) s.on = c.v(s.id) === 'on';

@@ -14,7 +14,8 @@ import { buildModel, PLACED_TYPE, cleanConfig, movePiece, tabLabels, tabBadge, o
 import { t as tr, setLang, isRTL, uiLang, fix } from './i18n.js';
 import { VERSION, furnName, furnIcon, setLiteGL, backJustNow, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
 import './twincard.js';
-import { twinsOf, focusOf, cardOfTwin, withExprs, hasExpr, isMade } from './twins.js';
+import { scheduleKey, pendingKinds, canSchedule } from './schedules.js';
+import { twinsOf, twinSensors, focusOf, cardOfTwin, withExprs, hasExpr, isMade } from './twins.js';
 import { onlyRoom } from './oneroom.js';
 import { dashNames } from './names.js';
 import { HouseScene } from './scene.js';
@@ -1018,7 +1019,7 @@ export class SweetHomeCard extends HTMLElement {
   }
 
   _update() {
-    const h = this._hass; if (!h) return;
+    const h = this._hass; if (!h) return; this._schSync();
     // a change to an entity Needs Attention watches: redraw it (and the tab counter) on the next clock tick
     const ad = this._alDeps; if (ad) { const p = this._alPrev; let ch = !p || p.length !== ad.length; for (let i = 0; !ch && i < ad.length; i++) ch = h.states[ad[i]] !== p[i];
       if (ch) { this._alPrev = ad.map(id => h.states[id]); if (p) this._alDirty = true; } }
@@ -1605,6 +1606,18 @@ export class SweetHomeCard extends HTMLElement {
     const w = f?.twin != null && twinsOf(this._config).find(x => String(x.id) === String(f.twin)); if (!w || !this._hass) return null;
     if (cardOfTwin(w, this._hass).auto && !hasExpr(w) && f.type === 'camera' && this.cameraOf(f)) return null; return w;
   }
+  // what Scheduler has pending (schedules.js), read again when one of its entities changes: an icon over its device in 3D
+  _schSync() {
+    const H = this._hass; if (!H?.services?.scheduler) return; const k = scheduleKey(H.states); if (k === (this._schK ?? '')) return; this._schK = k;
+    const use = l => { if (this._schK !== k) return; this._schKinds = pendingKinds(l, this._hass.states, Date.now()); this._three?.sync(); };
+    if (!k) use([]); else H.callWS({ type: 'scheduler' }).then(use, () => {});
+  }
+  // the kinds pending for a piece: any of its twin's switches, the ones on its card included
+  _schOf(f) {
+    const K = this._schKinds; if (!K?.size) return []; let ids = f.entities || [];
+    if (f.twin != null) { const C = (this._schIds ||= new Map()), E = this._hass.entities; let c = C.get(f.twin); if (!c || c.E !== E || c.cfg !== this._config) { const w = twinsOf(this._config).find(x => String(x.id) === String(f.twin)); C.set(f.twin, c = { E, cfg: this._config, ids: w ? [...new Set([...twinSensors(w), ...cardOfTwin(w, this._hass).items.map(x => x.entity)])].filter(id => id && canSchedule(id)) : ids }); } ids = c.ids; }
+    const has = ids.flatMap(id => K.get(id) || []); return ['timer', 'at', 'week'].filter(k => has.includes(k));
+  }
   // where a piece is: its room, or the roof it stands on
   _whereOf(f) { const r = ROOM[f.room], l = (f.level ?? 0) !== (r?.level ?? 0) && (MODEL.levels || []).find(x => x.level === f.level && x.over != null); return l ? tr(l.name || 'Roof') : r?.name || ''; }
   // its card, made once in the sheet and given each new state
@@ -1612,7 +1625,7 @@ export class SweetHomeCard extends HTMLElement {
     const idx = Number(this._info.slice(3)), f = FURN[idx], w = this._twinOf(f); if (!w) { this._closeSheet(); return; }
     let e = box.querySelector('sweet-home-twin-card'); if (e) { e.hass = this._hass; return; }
     e = document.createElement('sweet-home-twin-card');
-    e.data = { twin: w, name: f.name || w.name || furnName(f), icon: furnIcon(f), room: this._whereOf(f), api: { call: (d, s, x) => { this.haptic('light'); return this.call(d, s, x); }, schedule: (id, s, x) => { this.haptic('light'); return this._gate(this._viewKind(id.split('.')[0], s, { entity_id: id }), () => this._callNow('scheduler', s, x), [id]); }, more: id => this.more(id), cam: id => this._openCam(f, id), close: () => this._closeSheet() } };
+    e.data = { twin: w, name: f.name || w.name || furnName(f), icon: furnIcon(f), room: this._whereOf(f), api: { call: (d, s, x) => { this.haptic('light'); return this.call(d, s, x); }, schedule: (id, s, x, old = []) => { this.haptic('light'); return this._gate(this._viewKind(id.split('.')[0], s, { entity_id: id }), async () => { const ok = await this._callNow('scheduler', s, x); if (ok) for (const k of old) await this._callNow('scheduler', 'remove', { entity_id: k }); return ok; }, [id]); }, done: k => this._hass.callService('scheduler', 'remove', { entity_id: k }, undefined, false).catch(() => {}), more: id => this.more(id), cam: id => this._openCam(f, id), close: () => this._closeSheet() } };
     e.hass = this._hass; box.replaceChildren(e);
   }
   _selectFurn(idx) {
