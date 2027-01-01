@@ -384,14 +384,14 @@ class SweetHomeCardEditor extends HTMLElement {
   // Save applies them, and so does anything that leaves it: another room, floor or mode, or a tap outside the editor (Home Assistant's own Save).
   _planEdit(on) {
     this._plOut ||= e => { if (!e.composedPath().includes(this)) this._applyPlan(); };
-    if (!!this._planOn === !!on) return; if (on) this._planH = this.querySelector('.sh-plan')?.getBoundingClientRect().height; this._planOn = on; this._winWas = on && this._furn ? { j: this._last, n: this._hist.length, sel: this._sel, fsel: this._fsel } : null;
+    if (!!this._planOn === !!on) return; if (on) this._planH = this.querySelector('.sh-plan')?.getBoundingClientRect().height; this._planOn = on; this._winWas = on && this._furn ? { j: this._last, n: this._hist.length, sel: this._sel, fsel: this._fsel, mode: this._mode } : null;
     for (const ev of ['pointerdown', 'click']) document[on ? 'addEventListener' : 'removeEventListener'](ev, this._plOut, true);
     if (!on) { this._ghost = null; this._applyPlan(); }
   }
   // furniture and digital twins are placed in a window of their own, over everything: the plan and the controls of the piece
   get _win() { return !!this._planOn && this._furn; }
   _winCancel() { // back to how it was when the window opened; nothing of it was sent
-    const w = this._winWas; this._winWas = null; if (w) { this._config = JSON.parse(w.j || '{}'); this._last = w.j; this._hist.length = Math.min(this._hist.length, w.n); this._fut = []; this._typing = false; this._sel = w.sel; this._fsel = w.fsel; }
+    const w = this._winWas; this._winWas = null; if (w) { this._config = JSON.parse(w.j || '{}'); this._last = w.j; this._hist.length = Math.min(this._hist.length, w.n); this._fut = []; this._typing = false; this._sel = w.sel; this._fsel = w.fsel; this._winMode(w.mode); }
     this._held = false; this._place = this._placeTw = null; this._planEdit(false); this._render();
   }
   _winSave() { this._place = this._placeTw = null; this._planEdit(false); this._render(); }
@@ -400,10 +400,26 @@ class SweetHomeCardEditor extends HTMLElement {
     d.addEventListener('cancel', e => { e.preventDefault(); this._winCancel(); }); d.addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); }); // Escape: this window, not the popup behind
     d.querySelector('[data-wincancel]').addEventListener('click', () => this._winCancel()); d.querySelector('[data-winsave]').addEventListener('click', () => this._winSave());
     d.querySelector('[data-winundo]').addEventListener('click', () => this._undo()); d.querySelector('[data-winall]')?.addEventListener('click', () => this._allFloor());
-    d.showModal(); const svg = d.querySelector('.sh-plan'), f = this._place ? null : arr(r.furniture)[this._fsel];
+    d.showModal(); if (!this._place) this._winList(d.querySelector('.sh-winlist'), r); const svg = d.querySelector('.sh-plan'), f = this._place ? null : arr(r.furniture)[this._fsel];
     this._moveSlot(d.querySelector('.sh-mvslot'), r); if (f) this._winForm(d.querySelector('.sh-winform'), f);
     this._winRO?.disconnect(); (this._winRO = new ResizeObserver(() => { if (svg.isConnected && !this._pressed) { this._bounds(); this._drawPlan(svg); } })).observe(svg);
     if (document.activeElement !== svg) svg.focus({ preventScroll: true });
+  }
+  _planKey() { return [this._step, this._mode, this._roof, this._lvl, this._mode === 'entities' && this._lpick].join(); }
+  _winMode(m) { this._mode = m; this._planAt = this._planKey(); } // between twins and furniture without leaving the window
+  // what can be moved in the window: the digital twins and the furniture of the room, or of every room on the plan. [twins, furniture] of { i, k, f, name, icon, room }
+  _winItems() {
+    const only = this._onlyRoom(), roofs = this._roofs(), L = this._roof ? this._roofPieces() : this._rooms.flatMap((r, i) => (this._onLv(r) && (!only || r === only) ? arr(r.furniture).map((f, k) => [i, k, f]).filter(([, , f]) => f && !this._pieceOnRoof(r, f, roofs)) : [])), n = {}, seen = {};
+    const A = L.map(([i, k, f]) => { const w = this._isTwin(f) ? this._twins.find(w => w.id === f.twin) : null, name = (w ? this._twName(w) : f.name || t(FURN_TYPES[f.type]?.[0] || f.type)) + (f.panel != null ? ` · ${t('Panel {0}', f.panel)}` : ''), key = `${i}|${!!w}|${name}`; n[key] = (n[key] || 0) + 1; return { i, k, f, w, name, key, icon: f.icon || (w ? this._twIcon(w) : FURN_TYPES[f.type]?.[1]) || 'mdi:shape-outline', room: only || this._roof ? '' : this._roomName(this._rooms[i], i) }; });
+    for (const q of A) if (n[q.key] > 1) q.name += ` ${seen[q.key] = (seen[q.key] || 0) + 1}`; // six chairs: Chair 1, Chair 2…
+    return [A.filter(q => q.w), A.filter(q => !q.w)];
+  }
+  _winList(slot, r) {
+    const cur = arr(r.furniture)[this._fsel], groups = this._winItems(), one = groups.flat().find(q => q.f === cur);
+    slot.innerHTML = `${one ? `<button class="sh-btn sh-winback" data-winback><ha-icon icon="mdi:format-list-bulleted"></ha-icon>${t('Pick another')}</button>` : ''}<div class="sh-winitems">${groups.map((L, g) => (L.length ? `<small>${t(g ? 'Furniture' : 'Digital twins')}</small>${L.map(q => `<button data-winpick="${q.i}|${q.k}" class="${q.f === cur ? 'on' : ''}" aria-pressed="${q.f === cur}"><ha-icon icon="${esc(q.icon)}"></ha-icon><span>${esc(q.name)}${q.room ? `<i>${esc(q.room)}</i>` : ''}</span></button>`).join('')}` : '')).join('') || `<div class="sh-hint">${t('Nothing to move here yet.')}</div>`}</div>`;
+    const box = slot.querySelector('.sh-winitems'); box.scrollTop = this._winTop || 0; { const b = box.querySelector('.on')?.getBoundingClientRect(), c = box.getBoundingClientRect(); if (b?.height && (b.top < c.top || b.bottom > c.bottom)) box.scrollTop += b.top - c.top - c.height / 3; } box.addEventListener('scroll', () => { this._winTop = box.scrollTop; });
+    slot.querySelector('[data-winback]')?.addEventListener('click', () => { this._fsel = null; this._render(); });
+    slot.querySelectorAll('[data-winpick]').forEach(b => b.addEventListener('click', () => { const [i, k] = b.dataset.winpick.split('|').map(Number); this._sel = i; this._fsel = k; if (!this._roof) this._winMode(this._isTwin(this._rooms[i].furniture[k]) ? 'twins' : 'furniture'); this._render(); }));
   }
   // the sizes and height of the piece; its colours, kind… are on the page
   _winForm(slot, f) {
@@ -633,7 +649,7 @@ class SweetHomeCardEditor extends HTMLElement {
   }
   _render() {
     if (!this._config || !this._hass) return;
-    const at = [this._step, this._mode, this._roof, this._lvl, this._mode === 'entities' && this._lpick].join(); // elsewhere: the plan is locked again
+    const at = this._planKey(); // elsewhere: the plan is locked again
     if (this._planAt !== at) { this._planAt = at; this._planEdit(false); } if (this._step === 'rooms' && (this._place || (this._mode === 'entities' && this._lpick))) this._planEdit(true); // something to place: ready for the tap
     const kept = this._keepScroll();
     try { this._render0(); } finally { kept(); }
@@ -752,12 +768,14 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-rooms button.on{border-color:var(--primary-color);box-shadow:0 0 0 1px var(--primary-color) inset}
       .sh-rooms i{width:10px;height:10px;border-radius:3px;display:inline-block}
       .sh-plan.lock{touch-action:auto;cursor:default}.sh-plan:not(.lock){box-shadow:0 0 0 2px var(--primary-color)}.sh-pledit{width:100%;justify-content:center;min-height:44px;margin:8px 0 12px}.sh-pledit.on{background:var(--primary-color);border-color:var(--primary-color);color:var(--text-primary-color,#fff)}
-      .sh-pbox{position:relative}.sh-pics{position:absolute;inset:0;overflow:hidden;pointer-events:none;direction:ltr}.sh-pics>div{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;color:var(--primary-text-color);opacity:.85}.sh-pics .btn{width:30px;height:30px;box-sizing:border-box;border-radius:50%;background:var(--card-background-color,#fff);border:2px solid var(--primary-color);color:var(--primary-color);opacity:1}.sh-pics .on{opacity:1;color:var(--primary-color)}.sh-pics .btn.on{background:var(--primary-color);border-color:var(--card-background-color,#fff);color:var(--text-primary-color,#fff)}.sh-pics ha-icon{display:flex}
+      .sh-pbox{position:relative}.sh-pics{position:absolute;inset:0;overflow:hidden;pointer-events:none;direction:ltr}.sh-pics>div{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;color:var(--primary-text-color);opacity:.85}.sh-pics .btn{width:30px;height:30px;box-sizing:border-box;border-radius:50%;background:var(--card-background-color,#fff);border:2px solid var(--primary-color);color:var(--primary-color);opacity:1}.sh-pics .on{opacity:1}.sh-pics .btn.on{background:var(--primary-color);border-color:var(--card-background-color,#fff);color:var(--text-primary-color,#fff)}.sh-pics ha-icon{display:flex}
       .sh-win{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;box-sizing:border-box;background:var(--card-background-color,#fff);color:var(--primary-text-color);flex-direction:column;overflow:hidden;overscroll-behavior:none}.sh-win[open]{display:flex}
       .sh-win header{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--divider-color);touch-action:none}.sh-win header b{flex:1;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sh-win header .sh-btn{min-height:44px;padding:7px 16px}.sh-win header .on{background:var(--primary-color);border-color:var(--primary-color);color:var(--text-primary-color,#fff)}
       .sh-winin{flex:1;min-height:0;display:flex;flex-direction:column}.sh-winplan{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}.sh-winplan .sh-pbox{flex:1;min-height:0}.sh-winplan .sh-plan.sh-plan{position:absolute;inset:0;width:100%;height:100%;border-radius:0;box-shadow:none}.sh-wintools{display:flex;justify-content:space-between;padding:6px 12px;touch-action:none}.sh-wintools .sh-btn{min-height:40px}
-      .sh-winfoot{max-height:42%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;box-sizing:border-box;padding:10px 12px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--divider-color);display:flex;flex-direction:column;gap:10px}.sh-winform:empty{display:none}
-      @media (min-width:800px){.sh-winin{flex-direction:row}.sh-winfoot{width:340px;max-height:none;border-top:0;border-inline-start:1px solid var(--divider-color)}}
+      .sh-winfoot{max-height:42%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;box-sizing:border-box;padding:10px 12px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--divider-color);display:flex;flex-direction:column;gap:10px}.sh-winform:empty,.sh-winlist:empty{display:none}.sh-winfoot .sh-winback{width:100%;justify-content:center;min-height:44px}.sh-winitems{display:grid;grid-template-columns:1fr 1fr;gap:6px}.sh-winitems small{grid-column:1/-1;color:var(--secondary-text-color);font-size:12px;margin-top:4px}
+      .sh-winitems button{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;padding:6px 10px;border-radius:10px;border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);font:inherit;font-size:13px;text-align:start;cursor:pointer}.sh-winitems button.on{border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 14%,transparent);font-weight:600}.sh-winitems span{min-width:0;overflow-wrap:anywhere;line-height:1.25}.sh-winitems i{display:block;font-style:normal;font-weight:400;font-size:11px;color:var(--secondary-text-color)}.sh-winitems ha-icon{--mdc-icon-size:20px;flex:none}
+      .sh-winfoot.picked .sh-winitems{display:none}.sh-winfoot:not(.picked) .sh-winhint{order:-1}
+      @media (min-width:800px){.sh-winin{flex-direction:row}.sh-winfoot{width:340px;max-height:none;border-top:0;border-inline-start:1px solid var(--divider-color)}.sh-winfoot .sh-winback{display:none}.sh-winfoot.picked .sh-winitems{display:grid}.sh-winitems{grid-template-columns:1fr;max-height:45vh;overflow-y:auto;overscroll-behavior:contain}.sh-winfoot .sh-winhint.sh-winhint{order:0}}
       .sh-plan{direction:ltr}.sh-plan:focus{outline:none}.sh-plan:focus-visible{outline:2px solid var(--primary-color)}
       .sh-plan{width:100%;touch-action:none;background:var(--secondary-background-color);border-radius:12px;cursor:crosshair;user-select:none;-webkit-user-select:none;display:block}
       .sh-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -1195,7 +1213,7 @@ class SweetHomeCardEditor extends HTMLElement {
       ${r && this._mode === 'entities' && this._lpick ? `<div class="sh-row sh-lpick"><span class="sh-hint" style="flex:1">${esc(this._lmsg || '')}</span><button data-lpdone><ha-icon icon="mdi:check"></ha-icon>${t('Done')}</button></div>` : ''}
       ${win ? `<div style="height:${this._planH || 300}px"></div><dialog class="sh-win" aria-label="${esc(t('Place on the plan'))}"><header><button class="sh-btn" data-wincancel>${t('Cancel')}</button><b>${esc(this._place ? this._placeName() : this._winName(r) || (roof ? t('Roof') : this._roomName(r, this._sel)))}</b><button class="sh-btn on" data-winsave>${t('Save')}</button></header>
         <div class="sh-winin"><div class="sh-winplan"><div class="sh-wintools"><button class="sh-btn ic" data-winundo title="${t('Undo')}" aria-label="${t('Undo')}"><ha-icon icon="mdi:undo"></ha-icon></button>${!roof && rooms.length > 1 ? `<button class="sh-btn" data-winall><ha-icon icon="${this._planAll ? 'mdi:crop-free' : 'mdi:floor-plan'}"></ha-icon>${t(this._planAll ? 'Only this room' : 'Whole floor')}</button>` : ''}</div><svg class="sh-plan"></svg></div>
-        <div class="sh-winfoot"><div class="sh-hint sh-winhint"></div><div class="sh-mvslot"></div><div class="sh-winform"></div></div></div></dialog>`
+        <div class="sh-winfoot${!this._place && arr(r.furniture)[this._fsel] ? ' picked' : ''}"><div class="sh-winlist"></div><div class="sh-hint sh-winhint"></div><div class="sh-mvslot"></div><div class="sh-winform"></div></div></div></dialog>`
         : r && this._furn && !this._planOn ? `<svg class="sh-plan lock"></svg>${!this._place && arr(r.furniture)[this._fsel] && !roof ? '' : `<button class="sh-btn sh-pledit on" data-pledit><ha-icon icon="mdi:cursor-move"></ha-icon>${t('Place on the plan')}</button>`}` : r && (this._mode !== 'entities' || this._lpick) ? `<svg class="sh-plan${this._planOn ? '' : ' lock'}"></svg><div class="sh-mvslot"></div><button class="sh-btn sh-pledit${this._planOn ? ' on' : ''}" data-pledit><ha-icon icon="mdi:${this._planOn ? 'content-save-edit-outline' : 'pencil-outline'}"></ha-icon>${t(this._planOn ? 'Save' : 'Edit')}</button>` : ''}
       <div class="sh-mode"></div>
     </div>`;
@@ -1252,8 +1270,8 @@ class SweetHomeCardEditor extends HTMLElement {
     if (svg) { svg.setAttribute('tabindex', '0'); const box = document.createElement('div'), pics = document.createElement('div'); box.className = 'sh-pbox'; pics.className = 'sh-pics'; svg.replaceWith(box); box.append(svg, pics); } // the icons lie over the plan
     if (win) {
       const f = this._place ? null : arr(r.furniture)[this._fsel], cam = f && this._camHere(f), keys = matchMedia('(any-pointer: fine)').matches;
-      body.querySelector('.sh-winhint').textContent = this._place ? t('Tap the plan where it goes: {0}.', this._placeName()) : !f ? t('Tap what you want to move.')
-        : t(cam ? 'Drag the camera to where it goes, and the green dot to where it looks and how far.' : 'Drag it to where it goes; from an empty spot too.') + (keys ? ` ${t(cam ? 'Keyboard: the arrows move it; with Shift they turn it and change how far it sees.' : 'Keyboard: the arrows move it; with Shift they turn it.')}` : '');
+      body.querySelector('.sh-winhint').textContent = this._place ? t('Tap the plan where it goes: {0}.', this._placeName()) : !f ? t('Pick what you want to move in the list, or tap it on the plan.')
+        : t('Drag from any spot of the plan: only this one moves.') + (cam ? ` ${t('The green dot sets where it looks and how far.')}` : '') + (keys ? ` ${t(cam ? 'Keyboard: the arrows move it; with Shift they turn it and change how far it sees.' : 'Keyboard: the arrows move it; with Shift they turn it.')}` : '');
       this._winOpen(body.querySelector('.sh-win'), r);
     }
     if (svg) { svg.setAttribute('tabindex', '0'); svg.setAttribute('aria-label', 'Floor plan'); this._bounds(); this._drawPlan(svg); if (this._planOn) this._planInput(svg); if (!win && body.querySelector('.sh-mvslot')) this._moveSlot(body.querySelector('.sh-mvslot'), r); }
@@ -1270,7 +1288,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const o = this._roofs(), f = arr(r.furniture).filter(p => !this._isTwin(p) && !this._pieceOnRoof(r, p, o)).length, tw = new Set(arr(r.furniture).filter(p => this._isTwin(p) && !this._pieceOnRoof(r, p, o)).map(p => p.twin)).size;
     return [[r.outdoor ? t('Outdoor') : t('Shape ✓'), ...(ids.size ? [t(ids.size > 1 ? '{0} sensors' : '{0} sensor', ids.size)] : []), ...(tw ? [t(tw > 1 ? '{0} digital twins' : '{0} digital twin', tw)] : []), ...(ids.size || tw ? [] : [t('No sensors')]), ...(f ? [t(f > 1 ? '{0} pieces' : '{0} piece', f)] : [])].join(' · '), false];
   }
-  _winName(r) { const f = arr(r.furniture)[this._fsel]; return !f ? '' : this._isTwin(f) ? this._twName(this._twins.find(w => w.id === f.twin)) : f.name || t(FURN_TYPES[f.type]?.[0] || f.type); }
+  _winName(r) { const f = arr(r.furniture)[this._fsel]; return (f && this._winItems().flat().find(q => q.f === f)?.name) || ''; }
   _pickRoom(i) { this._roof = false; if (i !== this._sel) { this._planEdit(false); this._sel = i; this._rsel = null; this._fsel = null; this._lpick = null; } this._render(); }
 
   // areas that are not linked to a room yet
@@ -1518,13 +1536,13 @@ class SweetHomeCardEditor extends HTMLElement {
     // furniture
     const fur = this._furn || this._mode === 'doors', roofs = this._roofs(), cams = [], pics = [], px = this._planPx = (B.maxX - B.minX) * S / (svg.clientWidth || 360); // `px`: one pixel of the screen, in the plan's units
     rooms.forEach((r, i) => this._onLv(r) && mine(r) && arr(r.furniture).forEach((f, k) => {
-      if (this._pieceOnRoof(r, f, roofs)) return; // on the roof: its own floor shows it
+      if (!f || this._pieceOnRoof(r, f, roofs)) return; // `furniture: false`; or on the roof: its own floor shows it
       if (this._camHere(f)) { cams.push([f, i === this._sel && k === this._fsel]); return; } // drawn on top of the rest, with what it sees
       const fp = footprint(f), on = i === this._sel && k === this._fsel && this._furn, linked = furnEntities(this._full(f)).length, own = this._furn && this._isTwin(f) === (this._mode === 'twins'), bb = fpBox(fp); // `own`: of the ones that can be picked now
       const heat = f.type === 'floorheat', side = Math.min(bb[2] - bb[0], bb[3] - bb[1]), small = own && (heat || side < 0.35);
       if (own) { // its icon: in its shape, or on a round button of a finger's size for a small one; a rug's in its corner, under nothing
         const low = ['rug', 'path', 'pool'].includes(f.type), cx = low ? bb[0] + 14 * px / S : (bb[0] + bb[2]) / 2, cz = low ? bb[1] + 14 * px / S : (bb[1] + bb[3]) / 2;
-        pics.push({ key: `${i}|${k}`, icon: f.icon || (this._isTwin(f) ? this._twIcon(this._twins.find(w => w.id === f.twin)) : FURN_TYPES[f.type]?.[1]) || 'mdi:shape-outline', x: cx, z: cz, on, small, size: small ? 18 : Math.max(11, Math.min(24, side * S / px * 0.7)) });
+        pics.push({ key: `${i}|${k}`, icon: f.icon || (this._isTwin(f) ? this._twIcon(this._twins.find(w => w.id === f.twin)) : FURN_TYPES[f.type]?.[1]) || 'mdi:shape-outline', x: cx, z: cz, on, small: small || (on && side * S / px < 44), size: small || (on && side * S / px < 44) ? 18 : Math.max(11, Math.min(24, side * S / px * 0.7)) });
         if (small && f.facing && (f.type === 'tv' || f.type === 'ac' || FRONTED.includes(f.type))) { const a = degOf(f.facing); if (a != null) h += `<path transform="translate(${X(cx)} ${Z(cz)}) rotate(${a}) scale(${r2(px)})" d="M-6 -17 L6 -17 L0 -25 Z" fill="var(--primary-color)" pointer-events="none"/>`; } // the side it looks to
       }
       if (heat && own) { // its own pipes as they run, else the part of the room or the room they fill, in its colour
@@ -1735,6 +1753,10 @@ class SweetHomeCardEditor extends HTMLElement {
         return { move: m => sizePiece(f, lo(0, hd[0], m[0], sx), lo(1, hd[1], m[1], sz), hi(0, hd[0], m[0], sx), hi(1, hd[1], m[1], sz)) };
       }
       // a piece (the selected room's first, then any room's, topmost first): select it and drag to move
+      if (this._win) { // in its window only the piece picked moves, wherever the drag starts; a tap picks another
+        const o = f && this._pieceHere(r, f) ? this._pieceDrag(this._sel, this._fsel, p, fine) : null;
+        return { move: o?.move, end: moved => { if (moved && o) return o.end(); const q = this._pieceAt(p, tol * 0.4); if (q) [this._sel, this._fsel] = q; return false; } };
+      }
       const hit = this._pieceAt(p, tol * 0.4); if (hit) return this._pieceDrag(...hit, p, fine);
       // an empty spot: a drag moves the piece picked all the same (the finger does not cover it), a tap lets go of it
       const i = this._roomAt(p), none = () => { if (i != null) this._sel = i; this._fsel = null; return false; }, here = f && this._pieceHere(r, f) && (this._roof || this._isTwin(f) === (this._mode === 'twins')), o = here && this._pieceDrag(this._sel, this._fsel, p, fine);

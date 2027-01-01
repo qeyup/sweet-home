@@ -6,7 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Added
-- Editor: furniture and digital twins are placed in a window of their own, over the whole screen, with the plan and the controls of the piece; Save keeps what was done in it and Cancel takes it back. Pieces go anywhere, in steps of 5 cm, and are no longer pulled to the walls; they can be dragged from an empty spot, and moved with the arrow keys.
+- Editor: furniture and digital twins are placed in a window of their own, over the whole screen, with the plan and the controls of the piece; Save keeps what was done in it and Cancel takes it back. Pieces go anywhere, in steps of 5 cm, and are no longer pulled to the walls; the piece to move is picked in a list there (digital twins and furniture), only that one moves, from wherever the drag starts, and the arrow keys move it too.
 - Editor: a security camera is a button on the plan with the slice of floor it sees and a dot for where it looks and how far; on the wall or the ceiling, height, tilt (`tilt`, new), how wide and how far it sees are set beside it.
 - Editor: the type of a new digital twin is found by typing its name, as an entity is.
 - 3D view: it opens where it was left on that device: angle, place, zoom, floor, room picked in the bar and mode (`remember_view: false`, or Look & access → 3D house, turns it off). A new start view or My view starts from there again.
