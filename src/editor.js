@@ -29,6 +29,7 @@ import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, kioskTile, KIO
 import { NET_SIZE, panelsOf, onRoof, panelsOnRoof } from './netart.js';
 import { roofOf } from './roofart.js';
 import { configChanges, discardChange, valueText } from './changes.js';
+import { canSchedule, hasSchedule } from './schedules.js';
 import { autoItems, cardOfTwin, SHOW_AS, TWIN_KINDS, TWIN_TYPES, ALWAYS_TWIN, kindOfTwin, rolesOfTwin, newTwin, twinFrom, twinsOf, withTwin, linkTwins, freeId, linkKeys, triesOf, tryTwin, tryHouse, isExpr, hasExpr, takesExpr, exprGroup, exprHolds, exprIds, isMade, focusView, twinSensors, panelsLeft } from './twins.js';
 import { APPLIANCES, COUNTERTOP, DEFAULT_STYLE, applianceBox, applianceSize } from './appliances.js';
 import { FUELS, fuelOf } from './fireart.js';
@@ -1040,13 +1041,19 @@ class SweetHomeCardEditor extends HTMLElement {
     box.innerHTML = `<div class="sh-esec"><small>${t('Its card, when you tap it')}</small></div>
       ${ap ? `<div class="sh-hint">${t('A tap opens its live picture. Customize it to open a card of yours instead.')}</div>` : '<div class="sh-twpv"></div>'}
       ${own ? `<div class="sh-row"><div class="sh-chips" role="group" style="flex:1"><button data-twy="0" class="${yaml ? '' : 'on'}" aria-pressed="${!yaml}">${t('Form')}</button><button data-twy="1" class="${yaml ? 'on' : ''}" aria-pressed="${!!yaml}">YAML</button></div><button data-twauto><ha-icon icon="mdi:restore"></ha-icon>${t('Back to automatic')}</button></div><div class="sh-twcf"></div>`
-      : `<button class="sh-btn sh-twadd" data-twown><ha-icon icon="mdi:tune-variant"></ha-icon>${t('Customize')}</button>`}`;
+      : `<button class="sh-btn sh-twadd" data-twown><ha-icon icon="mdi:tune-variant"></ha-icon>${t('Customize')}</button>`}${ap ? '' : '<div class="sh-twsch"></div>'}`;
     const pv = box.querySelector('.sh-twpv'), at = this._twAt(w)[0]; let el = null;
     if (pv) {
       el = document.createElement('sweet-home-twin-card'); const c = this._config, dark = !c.theme?.startsWith?.('home') && (c.appearance || 'dark') === 'dark';
       const show = this._twcShow = () => { el.data = { twin: w, name: this._twName(w), icon: this._twIcon(w), room: at ? this._roomName(this._rooms[at[0]], at[0]) : '', look: dark ? 'dark' : 'ha', api: {} }; el.hass = this._hass; }; pv.appendChild(el); show();
     } else this._twcShow = null;
-    const save = (typing, again) => { if (w.card && !yaml) { const { title, columns, items, ...o } = w.card; for (const k of Object.keys(w.card)) delete w.card[k]; Object.assign(w.card, title ? { title } : {}, columns ? { columns } : {}, o, { items }); } this._emit(typing); if (again) this._twinCard(box, w); else this._twcShow?.(); };
+    const save = (typing, again) => { if (w.card && !yaml) { const { title, columns, items, ...o } = w.card; for (const k of Object.keys(w.card)) delete w.card[k]; Object.assign(w.card, title ? { title } : {}, columns ? { columns } : {}, o, { items }); } this._emit(typing); if (again) this._twinCard(box, w); else { this._twcShow?.(); later(); } };
+    // the switches with a row to turn them on or off later (`schedule` on the twin)
+    const sb = box.querySelector('.sh-twsch'), later = () => {
+      if (!sb) return; const ids = [...new Set(C().items.map(x => x.entity).filter(id => id && H.states[id] && canSchedule(id)))], key = JSON.stringify([ids, w.schedule]); if (sb.dataset.k === key) return; sb.dataset.k = key;
+      sb.innerHTML = ids.length ? `<div class="sh-esec"><small>${t('Schedule on / off')}</small></div><div class="sh-chips" role="group" aria-label="${esc(t('Schedule on / off'))}">${ids.map(id => { const on = hasSchedule(w, id); return `<button data-twsch="${esc(id)}" class="${on ? 'on' : ''}" aria-pressed="${on}"><ha-icon icon="${on ? 'mdi:check' : 'mdi:clock-plus-outline'}"></ha-icon>${esc(this._reg.name(id))}</button>`; }).join('')}</div><div class="sh-hint">${t('The picked ones get a row under them: on or off in some minutes, at a time or every week. Home Assistant’s Scheduler integration does it (from HACS).')}</div>` : '';
+      sb.querySelectorAll('[data-twsch]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.twsch, L = (w.schedule === true ? ids : arr(w.schedule)).filter(x => x !== id); if (!hasSchedule(w, id)) L.push(id); if (L.length) w.schedule = L; else delete w.schedule; this._emit(); this._twcShow?.(); later(); }));
+    }; later();
     box.querySelector('[data-twown]')?.addEventListener('click', () => { w.card = { items: autoItems(w, H) }; this._twOpen = null; save(false, true); });
     box.querySelector('[data-twauto]')?.addEventListener('click', () => { delete w.card; this._twYaml = false; save(false, true); });
     box.querySelectorAll('[data-twy]').forEach(b => b.addEventListener('click', () => { this._twYaml = b.dataset.twy === '1'; this._twinCard(box, w); }));

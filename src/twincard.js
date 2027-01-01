@@ -1,15 +1,17 @@
 // Sweet Home — a digital twin's own card: what a tap on it opens. Its content is the twin's `card` (house.twins[].card): a
 // title, 1 to 3 columns and a list of items, each an entity shown as a row, a large value, a graph or a bar, a heading, or any
 // Home Assistant card. Without `card` it lists the twin's sensors and the rest of their devices. The same element shows it in
-// the card's pop-up and, with nothing it does reaching a device, in the editor. What it lists (`cardOfTwin`, in twins.js) is unit-tested in test/model.test.mjs.
+// the card's pop-up and, with nothing it does reaching a device, in the editor. Under the switches in the twin's `schedule`, a
+// row turns them on or off later (schedules.js). What it lists (`cardOfTwin`, in twins.js) is unit-tested in test/model.test.mjs.
 import { t as tr, isRTL, uiLang, dec, haSay } from './i18n.js';
 import { esc, ic, pretty, domIcon, BAD, BIN_LABEL, stageSay } from './core.js';
 import { stageOf, stateWord } from './appliances.js';
 import { PIECE_KINDS } from './devcard.js';
 import { cardOfTwin, domOf, SHOW_AS } from './twins.js';
+import { SWITCHED, DAYS, MAX_MIN, hasSchedule, addData, dayOf, nextDay, zoned, scheduleKey, schedulesOf } from './schedules.js';
 
 const num = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v));
-const SWITCHED = ['light', 'switch', 'input_boolean', 'fan', 'humidifier', 'siren'], PRESSED = { button: 'press', input_button: 'press', scene: 'turn_on', script: 'turn_on' };
+const PRESSED = { button: 'press', input_button: 'press', scene: 'turn_on', script: 'turn_on' };
 
 // an entity's name without its device's
 function shortName(id, H) {
@@ -27,6 +29,20 @@ export function valueOf(st, H, stage) {
   if (['on', 'off', 'open', 'closed'].includes(v)) return tr({ on: 'On', off: 'Off', open: 'Open', closed: 'Closed' }[v]);
   if (['button', 'input_button', 'scene'].includes(d)) return '';
   return stage ? stageSay(v, stageOf(v)) : pretty(v);
+}
+
+/* ---------- on or off later ---------- */
+const clock = (ms, H, tz, o = { hour: '2-digit', minute: '2-digit' }) => { const f = H.locale?.time_format, h = f === '12' ? { hour12: true } : f === '24' ? { hourCycle: 'h23' } : {}; return new Date(ms).toLocaleTimeString(uiLang(), { timeZone: tz, ...o, ...h }); };
+const atTime = (time, H) => clock(Date.parse(`1970-01-01T${time.slice(0, 5)}:00Z`), H, 'UTC');
+const dayName = (k, w = 'short') => new Date(Date.UTC(2024, 0, 1 + DAYS.indexOf(k))).toLocaleDateString(uiLang(), { weekday: w, timeZone: 'UTC' }); // 1 January 2024 was a Monday
+const daysSay = l => (!l.length || l.includes('daily') ? tr('Every day') : l.map(d => (d === 'workday' ? tr('Working days') : d === 'weekend' ? tr('Weekend') : dayName(d))).join(', '));
+// one of the schedules of an entity, in words
+function saySchedule(s, H, now) {
+  const tz = H.config?.time_zone, act = on => tr(on == null ? 'Changes' : on ? 'Turn on' : 'Turn off'), at = x => (/^\d\d:\d\d/.test(x.start) ? atTime(x.start, H) : s.next ? clock(s.next, H, tz) : x.start);
+  if (!s.once) return `${s.slots.map(x => `${act(x.on)} ${at(x)}`).join(' · ')} · ${daysSay(s.days)}`;
+  const x = s.slots[0]; if (s.missed || !s.next) return s.missed ? tr('Not done: {0}', `${act(x.on)} ${at(x)}`) : `${act(x.on)} ${at(x)}`;
+  const h = clock(s.next, H, tz), d = zoned(s.next, tz).date, today = zoned(now, tz).date; if (x.on == null || s.slots.length > 1) return `${s.slots.map(y => `${act(y.on)} ${at(y)}`).join(' · ')}`;
+  return d === today ? tr(x.on ? 'Turns on at {0}' : 'Turns off at {0}', h) : d === nextDay(today) ? tr(x.on ? 'Turns on tomorrow at {0}' : 'Turns off tomorrow at {0}', h) : `${act(x.on)} ${new Date(s.next).toLocaleDateString(uiLang(), { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' })}, ${h}`;
 }
 
 /* ---------- its element ---------- */
@@ -51,6 +67,12 @@ ha-icon{--mdc-icon-size:20px;flex:none}
 .h{grid-column:1/-1;margin:6px 2px 0;font-size:12px;font-weight:600;color:var(--mu)}.g>.h:first-child{margin-top:0}
 .cam{padding:0;overflow:hidden}.cam img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}.cam .m{padding:8px 12px}.cam button.p{width:100%}
 .own{min-width:0}.no{grid-column:1/-1;padding:14px;color:var(--mu);font-size:13px;display:flex;gap:8px;align-items:center}
+.sch{border-radius:14px;background:var(--panel2);border:1px solid var(--line);min-width:0}.sch>button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:4px 12px}.sch>button span{flex:1}.sch ha-icon{color:var(--mu)}.sch>button .ar{transition:transform .2s}.sch>button[aria-expanded=true] .ar{transform:rotate(180deg)}
+.sp{display:flex;align-items:center;gap:10px;min-height:44px;padding:2px 4px 2px 12px;padding-inline:12px 4px;border-top:1px solid var(--line)}.sp>ha-icon{color:var(--teal)}.sp.off>ha-icon{color:var(--mu)}.sp>span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.3}.sp small{color:var(--mu)}.sp button{width:40px;height:40px;display:grid;place-items:center;flex:none}
+.sf{display:grid;gap:8px;padding:10px 12px 12px;border-top:1px solid var(--line)}.sg{display:flex;gap:4px;padding:4px;border-radius:12px;background:rgba(var(--ink),.07)}.sg button{flex:1;min-width:0;min-height:38px;padding:4px 6px;border-radius:9px;text-align:center;font-size:13px;line-height:1.2;color:var(--mu)}.sg button[aria-pressed=true]{background:var(--sheet);color:var(--hi);font-weight:600;box-shadow:0 1px 3px #0003}
+.sc{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.sc button{flex:1 0 auto;min-width:40px;min-height:40px;padding:0 6px;border-radius:12px;border:1px solid var(--line);text-align:center;font-size:13px}.sc button[aria-pressed=true]{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 18%,transparent);color:var(--hi);font-weight:600}
+.sl{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--mu)}.sl input{font:inherit;font-size:16px;color:var(--hi);background:var(--panel2);border:1px solid var(--line);border-radius:12px;min-height:42px;padding:4px 10px;width:128px}.sl input::-webkit-calendar-picker-indicator{display:none}.sl input:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.ok{min-height:46px;border-radius:12px;scroll-margin:14px;text-align:center;font-weight:600;background:color-mix(in srgb,var(--teal) 24%,transparent);border:1px solid var(--teal);color:var(--hi);padding:6px 10px}.ok:disabled{opacity:.45;cursor:default}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}`;
 const HIST = new Map(); // graphs read: id|hours → { at, pts }
 
@@ -61,13 +83,15 @@ export class SweetHomeTwinCard extends (globalThis.HTMLElement || Object) {
   connectedCallback() {
     if (!this.shadowRoot) {
       const R = this.attachShadow({ mode: 'open' }); R.innerHTML = `<style>${CSS}</style><div class="box" dir="${isRTL() ? 'rtl' : 'ltr'}"></div>`;
-      R.addEventListener('click', e => { const b = e.target.closest?.('[data-a]'); if (b && R.contains(b)) this._tap(b.dataset.a, b.dataset.id); });
+      R.addEventListener('click', e => { const b = e.target.closest?.('[data-a]'); if (b && R.contains(b)) this._tap(b.dataset.a, b.dataset.id, b.dataset.v); });
+      R.addEventListener('input', e => { const i = e.target.closest?.('[data-f]'); if (i) this._schType(i); });
     }
     this._draw();
   }
-  _tap(a, id) {
+  _tap(a, id, v) {
     const A = this._d?.api || {}, st = this._h?.states[id], at = st?.attributes || {}, d = id && domOf(id), call = (dm, s, data = {}) => A.call?.(dm, s, { entity_id: id, ...data });
     if (a === 'close') return A.close?.(); if (!st) return;
+    if (a[0] === 's' && a !== 'sw' && a !== 'stop') return this._schTap(a, id, v);
     if (a === 'more') return A.more?.(id); if (a === 'cam') return A.cam?.(id);
     if (a === 'sw') return call(d, d === 'climate' || d === 'media_player' ? (st.state === 'off' || st.state === 'standby' ? 'turn_on' : 'turn_off') : st.state === 'on' ? 'turn_off' : 'turn_on');
     if (a === 'press') return call(d, PRESSED[d]);
@@ -110,14 +134,64 @@ export class SweetHomeTwinCard extends (globalThis.HTMLElement || Object) {
     const val = SWITCHED.includes(d) && show === 'row' ? '' : valueOf(st, this._h, PIECE_KINDS[this._d.twin.type] && this._d.twin.sensors?.state === id);
     return `<div class="it ${show}${on ? ' on' : ''}${full}"><button class="m" data-a="more" data-id="${esc(id)}">${ic(icon)}<span>${esc(name)}</span>${val ? `<b>${esc(val)}</b>` : ''}</button>${c ? `<div class="c">${c}</div>` : ''}${show === 'bar' ? `<div class="prog"><i style="width:${isNaN(v) ? 0 : Math.min(100, Math.max(0, (v - lo) / (hi - lo || 1) * 100)).toFixed(1)}%"></i></div>` : show === 'graph' ? this._graph(id, x) : ''}</div>`;
   }
+  /* the row under a switch that turns it on or off later: what is pending, and a form to add to it */
+  // what Scheduler has about these, read again when one of its entities changes
+  _schSync(ids) {
+    const H = this._h; if (!ids.length || (H.services && !H.services.scheduler)) { this._schL = null; this._schK = null; return; }
+    const k = scheduleKey(H.states, ids); if (k === this._schK) return; this._schK = k;
+    H.callWS({ type: 'scheduler' }).then(l => l, () => null).then(l => { if (this._schK === k) { this._schL = l; this._draw(); } });
+  }
+  _schForm(id) { return this._sch?.get(id); }
+  _schSay(id) { // what its button does
+    const f = this._schForm(id), H = this._h, tz = H.config?.time_zone, now = Date.now(); if (!addData(id, f, now, tz)) return '';
+    if (f.mode === 'in') return tr(f.on ? 'Turn on in {0} min' : 'Turn off in {0} min', Math.round(Number(f.min)));
+    const h = atTime(f.time, H); if (f.mode === 'week') return `${tr(f.on ? 'Turn on' : 'Turn off')} ${h} · ${daysSay(f.days.length === 7 ? ['daily'] : DAYS.filter(d => f.days.includes(d)))}`;
+    return dayOf(f.time, now, tz) === zoned(now, tz).date ? tr(f.on ? 'Turn on at {0}' : 'Turn off at {0}', h) : tr(f.on ? 'Turn on tomorrow at {0}' : 'Turn off tomorrow at {0}', h);
+  }
+  _schTap(a, id, v) {
+    const F = (this._sch ||= new Map()), A = this._d?.api || {}, H = this._h; let f = F.get(id);
+    if (a === 'sdel') { if (this._busy) return; this._busy = true; Promise.resolve(A.schedule?.(id, 'remove', { entity_id: v })).finally(() => { this._busy = false; }); return; }
+    if (a === 'sopen') { if (f) F.delete(id); else F.set(id, { mode: 'in', on: H.states[id]?.state !== 'on', min: 30, time: zoned(Date.now() + 36e5, H.config?.time_zone).time.slice(0, 2) + ':00', days: [] }); this._draw(); return this._schSee(id); }
+    if (!f) return;
+    if (a === 'sadd') { const d = addData(id, f, Date.now(), H.config?.time_zone); if (!d || this._busy) return; this._busy = true; Promise.resolve(A.schedule?.(id, 'add', d)).then(ok => { if (ok && F.get(id) === f) { F.delete(id); this._draw(); } }).finally(() => { this._busy = false; }); return; }
+    if (a === 'smode') f.mode = v; else if (a === 'son') f.on = v === '1'; else if (a === 'smin') f.min = Number(v); else if (a === 'sday') f.days = f.days.includes(v) ? f.days.filter(d => d !== v) : [...f.days, v];
+    this._draw(); if (a === 'smode') this._schSee(id);
+  }
+  // all of the form in sight, in a pop-up that scrolls
+  _schSee(id) { [...this.shadowRoot.querySelectorAll('.sf')].find(f => f.querySelector('[data-id]')?.dataset.id === id)?.lastElementChild.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+  // typing in it: the field is left alone, only what depends on it changes
+  _schType(i) {
+    const id = i.dataset.id, f = this._schForm(id); if (!f) return; f[i.dataset.f] = i.value; const box = i.closest('.sch'), b = box.querySelector('.ok'), say = this._schSay(id);
+    b.textContent = say || tr('Schedule on / off'); b.disabled = !say; box.querySelectorAll('[data-a=smin]').forEach(c => c.setAttribute('aria-pressed', String(Number(c.dataset.v) === Number(f.min))));
+    const n = this._parts?.findIndex(p => p.sch === id); if (n >= 0) this._parts[n].html = this._schBox(id);
+  }
+  _schBox(id) {
+    const H = this._h, f = this._schForm(id), now = Date.now(), I = `data-id="${esc(id)}"`, B = (a, v, on, n, x = '') => `<button data-a="${a}" ${I} data-v="${v}" aria-pressed="${!!on}"${x}>${esc(n)}</button>`;
+    const P = this._schL ? schedulesOf(this._schL, id, H.states, now) : [], gone = (H.services && !H.services.scheduler) || (this._schL === null && this._schK != null);
+    const list = P.map(s => { const n = saySchedule(s, H, now); return `<div class="sp${s.missed || s.paused ? ' off' : ''}">${ic(s.missed ? 'mdi:clock-alert-outline' : s.once ? 'mdi:clock-outline' : 'mdi:calendar-sync-outline')}<span>${esc(n)}${s.paused ? ` <small>${tr('Paused')}</small>` : ''}</span>${s.own ? `<button data-a="sdel" ${I} data-v="${esc(s.key)}" aria-label="${esc(`${tr('Cancel')}: ${n}`)}" title="${esc(tr('Cancel'))}">${ic('mdi:close')}</button>` : ''}</div>`; }).join('');
+    let form = ''; if (f && gone) form = `<div class="sf">${esc(tr('This needs the Scheduler integration: install it from HACS, restart Home Assistant and add it in Settings → Devices & services.'))}</div>`;
+    else if (f) {
+      const say = this._schSay(id);
+      form = `<div class="sf"><div class="sg" role="group">${B('smode', 'in', f.mode === 'in', tr('In minutes'))}${B('smode', 'at', f.mode === 'at', tr('At a time'))}${B('smode', 'week', f.mode === 'week', tr('Every week'))}</div>
+        <div class="sg" role="group">${B('son', '1', f.on, tr('Turn on'))}${B('son', '0', !f.on, tr('Turn off'))}</div>
+        ${f.mode === 'in' ? `<div class="sc" role="group">${[15, 30, 60, 120].map(m => B('smin', m, Number(f.min) === m, `${m} min`)).join('')}</div><label class="sl"><span>${tr('Minutes')}</span><input type="number" inputmode="numeric" min="1" max="${MAX_MIN}" step="1" data-f="min" ${I} value="${esc(f.min)}"></label>`
+        : `${f.mode === 'week' ? `<div class="sc" role="group">${DAYS.map(d => B('sday', d, f.days.includes(d), dayName(d), ` aria-label="${esc(dayName(d, 'long'))}"`)).join('')}</div>` : ''}<label class="sl"><span>${tr('Time')}</span><input type="time" data-f="time" ${I} value="${esc(f.time)}"></label>`}
+        <button class="ok" data-a="sadd" ${I}${say ? '' : ' disabled'}>${esc(say || tr('Schedule on / off'))}</button></div>`;
+    }
+    return `<div class="sch full"><button data-a="sopen" ${I} aria-expanded="${!!f}">${ic('mdi:clock-plus-outline')}<span>${tr('Schedule on / off')}</span>${ic('mdi:chevron-down', 'ar')}</button>${form}${list}</div>`;
+  }
   _draw() {
     const box = this.shadowRoot?.querySelector('.box'), D = this._d; if (!box || !D || !this._h) return;
-    const C = cardOfTwin(D.twin, this._h);
-    const html = `<div class="hd">${ic(D.icon || 'mdi:cube-scan')}<div><b>${esc(C.title || D.name || '')}</b><span>${esc(D.room || '')}</span></div><button class="x" data-a="close" aria-label="${tr('Close')}">${ic('mdi:close')}</button></div>
-      <div class="g" style="--n:${C.columns}">${C.items.map((x, i) => this._item(x, i)).join('') || `<div class="no">${ic('mdi:information-outline')}${tr('Nothing to show yet: pick its sensors, or add something here.')}</div>`}</div>`;
-    if (html === this._html) return; const act = this.shadowRoot.activeElement, back = act?.dataset?.a && [act.dataset.a, act.dataset.id]; this._html = html; box.innerHTML = html;
-    if (back) [...box.querySelectorAll('[data-a]')].find(b => b.dataset.a === back[0] && b.dataset.id === back[1])?.focus({ preventScroll: true });
-    this._own(box, C.items);
+    const C = cardOfTwin(D.twin, this._h), later = [...new Set(C.items.map(x => x.entity).filter(id => id && this._h.states[id] && hasSchedule(D.twin, id)))]; this._schSync(later);
+    const head = `<div class="hd">${ic(D.icon || 'mdi:cube-scan')}<div><b>${esc(C.title || D.name || '')}</b><span>${esc(D.room || '')}</span></div><button class="x" data-a="close" aria-label="${tr('Close')}">${ic('mdi:close')}</button></div>`;
+    const left = new Set(later), parts = C.items.flatMap((x, i) => [{ html: this._item(x, i) }, ...(left.delete(x.entity) ? [{ sch: x.entity, html: this._schBox(x.entity) }] : [])]);
+    const shape = JSON.stringify([head, C.columns, parts.map(p => p.sch || 0)]), act = this.shadowRoot.activeElement, back = act && (act.dataset.a || act.dataset.f) && { ...act.dataset }, was = this._parts; this._parts = parts;
+    if (this._html !== shape || !was) {
+      this._html = shape; box.innerHTML = `${head}<div class="g" style="--n:${C.columns}">${parts.map(p => p.html).join('') || `<div class="no">${ic('mdi:information-outline')}${tr('Nothing to show yet: pick its sensors, or add something here.')}</div>`}</div>`; this._own(box, C.items);
+    } else { // only what changed, so a field being filled in stays as it is
+      const E = [...box.querySelector('.g').children]; let n = 0; parts.forEach((p, i) => { if (p.html !== was[i].html) { E[i].outerHTML = p.html; n++; } }); if (!n) return;
+    }
+    if (back && !this.shadowRoot.activeElement) [...box.querySelectorAll('[data-a],[data-f]')].find(b => ['a', 'f', 'id', 'v'].every(k => b.dataset[k] === back[k]))?.focus({ preventScroll: true });
   }
   // Home Assistant's cards among them: made once, kept while their settings are the same
   async _own(box, items) {

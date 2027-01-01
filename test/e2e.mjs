@@ -1164,7 +1164,7 @@ try {
     const R = card.shadowRoot, out = {}, c0 = card._config, h0 = window.hassObj, H = 3600e3, q = s => R.querySelector(s), txt = s => (q(s)?.textContent || '').replace(/\s+/g, ' ');
     const until = async f => { for (let i = 0; i < 60 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return !!f(); };
     // 4 kWh in two hours, 2, 40 and 400 days ago
-    const h = Math.floor(Date.now() / H) * H, at = [2, 40, 400].flatMap(d => [h - d * 24 * H, h - d * 24 * H + H]), asked = [];
+    const h = Math.floor(Date.now() / H) * H, at = [2, 40, 400].flatMap(d => [h - d * 24 * H, h - d * 24 * H + H]).sort((a, b) => a - b), asked = [];
     const callWS = async m => {
       if (m.type === 'energy/get_prefs') return { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.g', number_energy_price: 0.5 }], flow_to: [] }], device_consumption: [] };
       if (m.type !== 'recorder/statistics_during_period') return h0.callWS(m);
@@ -3401,7 +3401,9 @@ try {
     // its card: automatic, then its own; a tap on the piece opens it, and what is in it goes through the card
     editor._step = 'twins'; editor._tw = w.id; editor._render(); const pc = () => editor.querySelector('.sh-twpv sweet-home-twin-card')?.shadowRoot; out.auto = pc()?.querySelectorAll('.it').length === 2 && !w.card;
     editor.querySelector('[data-twown]').click(); editor.querySelector('[data-iadd=heading]').click(); out.own = w.card.items.length === 3 && !!pc().querySelector('.h'); editor.querySelectorAll('[data-iup]')[2].click(); out.up = w.card.items[1].heading !== undefined && pc().querySelector('.g').children[1].className === 'h';
-    editor.querySelector('[data-twy="1"]').click(); out.yaml = !!editor.querySelector('.sh-twcf [name=yaml]'); editor.querySelector('[data-twauto]').click(); out.again = !w.card; w.card = { title: 'Mine', items: ['light.kitchen'] }; editor._emit();
+    editor.querySelector('[data-twy="1"]').click(); out.yaml = !!editor.querySelector('.sh-twcf [name=yaml]'); editor.querySelector('[data-twauto]').click(); out.again = !w.card;
+    { const ch = () => editor.querySelector('.sh-twsch [data-twsch="light.kitchen"]'); ch().click(); out.later = JSON.stringify(w.schedule) === '["light.kitchen"]' && ch().classList.contains('on') && !!pc().querySelector('.sch') && !editor.querySelector('[data-twsch^=binary]'); ch().click(); out.notLater = !('schedule' in w) && !pc().querySelector('.sch'); }
+    w.card = { title: 'Mine', items: ['light.kitchen'] }; editor._emit();
     { const e = document.createElement('sweet-home-twin-card'), got = []; document.body.appendChild(e); e.data = { twin: w, api: { call: (...a) => got.push(a), more: id => got.push(id) } }; e.hass = editor._hass; e.shadowRoot.querySelector('.sw').click(); e.shadowRoot.querySelector('.m').click(); out.acts = got[0][0] === 'light' && /^turn_/.test(got[0][1]) && got[0][2].entity_id === 'light.kitchen' && got[1] === 'light.kitchen' && e.shadowRoot.querySelector('.hd b').textContent === 'Mine'; e.remove(); }
     // Rooms → Digital twins: only the ones that are nowhere
     editor._step = 'rooms'; editor._sel = 0; editor._render(); editor.querySelector('[data-mode=twins]').click(); const q = s => editor.querySelector(s), chip = id => !!q(`[data-ptwin="${id}"]`), rows = () => editor.querySelectorAll('[data-twsel]').length; editor._config.house.twins.push({ id: 'loose', type: 'tv', sensors: {} }); editor._render();
@@ -3942,6 +3944,25 @@ try {
       const turn = i => Math.round((((ang[i][0] - ang[0][0]) * 180 / Math.PI) % 360 + 360) % 360); out.sides = [1, 2, 3].map(turn).join() === '90,225,0' && Math.abs(ang[0][1] - 50 * Math.PI / 180) < 0.001 && Math.abs(ang[2][1] - 80 * Math.PI / 180) < 0.001 && ang[3][2] > ang[0][2] * 1.5; if (!out.sides) out.ang = JSON.stringify(ang); }
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Sweet Home 3D: a room\u2019s ball lists its devices, half the window at most, and the camera goes to the one tapped', r === true, r); }
+  { const r = await p.evaluate(async () => { // a switch on or off later (`schedule` on its twin), with a made-up Scheduler
+    const wait = ms => new Promise(r => setTimeout(r, ms)), until = async f => { for (let i = 0; i < 60 && !f(); i++) await wait(50); return !!f(); }, out = {}, h0 = card._hass._raw || card._hass, id = 'switch.zz_plug', list = [], sent = []; let c;
+    const H = { ...h0, services: { scheduler: { add: {}, remove: {} } }, user: { id: 'kid', name: 'Kid', is_admin: false }, states: { ...h0.states, [id]: { entity_id: id, state: 'off', attributes: { friendly_name: 'Plug' } }, 'sensor.zz_w': { entity_id: 'sensor.zz_w', state: '1', attributes: { unit_of_measurement: 'W', friendly_name: 'Watts' } } } };
+    const give = o => { H.states = { ...H.states, ...o }; c.hass = { ...H }; };
+    H.callWS = m => (m.type === 'scheduler' ? Promise.resolve(JSON.parse(JSON.stringify(list))) : h0.callWS(m));
+    H.callService = async (d, s, x) => { sent.push([d, s, x]); const e = 'switch.schedule_zz'; if (d !== 'scheduler') return; if (s === 'add') { list.push({ ...x, entity_id: e, enabled: true, timestamps: [new Date(Date.now() + 9e5).toISOString()] }); give({ [e]: { entity_id: e, state: 'on', attributes: { timeslots: ['x'], entities: [id] } } }); } else { list.length = 0; delete H.states[e]; give({}); } };
+    const make = async more => { c?.remove(); c = document.createElement('sweet-home-3d-card'); c.setConfig({ type: 'custom:sweet-home-3d-card', remember_view: false, house: { rooms: [{ name: 'A', rects: [[0, 0, 4, 4]], furniture: [{ type: 'radiator', twin: 'r', x: 2, z: 2 }] }], twins: [{ id: 'r', type: 'radiator', name: 'Heater', sensors: { state: id, more: ['sensor.zz_w'] }, schedule: [id] }] }, ...more }); c.hass = { ...H }; c.style.cssText = 'display:block;width:420px'; document.body.append(c);
+      await until(() => c._model?.furniture?.length); c._openInfo('tw:0'); return until(() => $('.sch')); };
+    const $ = s => c.shadowRoot.querySelector('sweet-home-twin-card')?.shadowRoot.querySelector(s), tap = s => $(s).click();
+    await make({}); out.place = $('.sch').previousElementSibling.textContent.includes('Plug') && $('.sch').nextElementSibling.textContent.includes('Watts') && !$('.sf');
+    tap('[data-a=sopen]'); const i = $('[data-f=min]'); i.focus(); i.value = '45'; i.dispatchEvent(new Event('input', { bubbles: true })); out.says = $('.ok').textContent === 'Turn on in 45 min';
+    give({ 'sensor.zz_w': { ...H.states['sensor.zz_w'], state: '77' } }); await until(() => $('.g').textContent.includes('77')); out.typing = $('.g').textContent.includes('77') && $('[data-f=min]') === i && i.value === '45'; // the home changes, the field stays
+    i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); out.empty = $('.ok').disabled; tap('[data-a=smin][data-v="15"]'); tap('[data-a=son][data-v="0"]'); tap('.ok'); await until(() => $('.sp'));
+    out.sent = sent.length === 1 && sent[0].slice(0, 2).join() === 'scheduler,add' && sent[0][2].repeat_type === 'single' && sent[0][2].timeslots[0].actions[0].service === 'switch.turn_off' && !$('.sf') && /^Turns off/.test($('.sp').textContent);
+    tap('[data-a=sdel]'); await until(() => !$('.sp')); out.gone = sent[1][1] === 'remove' && sent[1][2].entity_id === 'switch.schedule_zz' && !$('.sp');
+    sent.length = 0; await make({ view_only: 'non_admins', view_lock_entities: [id] }); tap('[data-a=sopen]'); tap('.ok'); await wait(100); out.locked = !sent.length && !!$('.sf'); // a switch locked for this user is not scheduled either
+    H.services = {}; await make({}); tap('[data-a=sopen]'); out.missing = /Scheduler/.test($('.sf').textContent) && !$('.ok');
+    c.remove(); return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('a switch on or off later: its row, what Scheduler is sent, cancelling, a locked switch, no Scheduler', r === true, r); }
   { const r = await p.evaluate(async () => { // the last view on this device (`remember_view`): a new card opens on it, unless the start view changed or it is off
     const wait = ms => new Promise(r => setTimeout(r, ms)), T = card._three, out = {}, base = { ...card._config, room: undefined }, near = (a, b) => Math.abs(a - b) < 0.02;
     const cfg0 = card._config, ed0 = window.__sweetHomeEditor; window.__sweetHomeEditor = null; card._config = base; const fo = card._focus; card._focus = null; const k = card._lastKey(); if (!k) return 'no key ' + JSON.stringify([card._previewProp, card._inDialog(card), base.remember_view]); const was = { vmode: T.vmode, ...T.goal, target: T.goal.target.clone() };

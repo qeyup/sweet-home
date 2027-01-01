@@ -153,6 +153,21 @@ house:
 
 A row has the controls of its entity (a switch, a thermostat's target, a cover's buttons); a tap on its name opens Home Assistant's details.
 
+`schedule` on the twin gives its switches a **Schedule on / off** row under them, with its own card or the automatic one:
+
+```yaml
+    - id: heater
+      type: radiator
+      sensors: { state: switch.heater_plug }
+      schedule: [switch.heater_plug]   # lights, switches, fans, humidifiers, sirens, input_booleans; true: all of the card's
+```
+
+It turns the switch on or off in some minutes (up to 24 hours), once at a time, or every week on the days you pick, and lists what is
+pending, with a button to cancel it. The [Scheduler](https://github.com/nielsfaber/scheduler-component) integration, from HACS, has to be
+installed: it does it, whether the card is open or not. What is set here is in the Scheduler card too, and the other way round. One that is
+done only once and was missed (Home Assistant was off) is not done later: it is listed as not done until you remove it. Times are in Home
+Assistant's time zone.
+
 ## Furniture
 
 Each piece has a `type` plus a position. `x`, `z` give the centre; `from` and `to` give the corners. Colors are `#hex`.

@@ -1612,7 +1612,7 @@ export class SweetHomeCard extends HTMLElement {
     const idx = Number(this._info.slice(3)), f = FURN[idx], w = this._twinOf(f); if (!w) { this._closeSheet(); return; }
     let e = box.querySelector('sweet-home-twin-card'); if (e) { e.hass = this._hass; return; }
     e = document.createElement('sweet-home-twin-card');
-    e.data = { twin: w, name: f.name || w.name || furnName(f), icon: furnIcon(f), room: this._whereOf(f), api: { call: (d, s, x) => { this.haptic('light'); return this.call(d, s, x); }, more: id => this.more(id), cam: id => this._openCam(f, id), close: () => this._closeSheet() } };
+    e.data = { twin: w, name: f.name || w.name || furnName(f), icon: furnIcon(f), room: this._whereOf(f), api: { call: (d, s, x) => { this.haptic('light'); return this.call(d, s, x); }, schedule: (id, s, x) => { this.haptic('light'); return this._gate(this._viewKind(id.split('.')[0], s, { entity_id: id }), () => this._callNow('scheduler', s, x), [id]); }, more: id => this.more(id), cam: id => this._openCam(f, id), close: () => this._closeSheet() } };
     e.hass = this._hass; box.replaceChildren(e);
   }
   _selectFurn(idx) {

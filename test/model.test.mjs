@@ -32,6 +32,7 @@ import { streamPaths, tidy } from '../src/camlive.js';
 import { tvSource, cameraRoles, cameraOf, turnOf, reading, carLive } from '../src/sensorart.js';
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { configChanges, discardChange, valueText } from '../src/changes.js';
+import { addData, schedulesOf, scheduleKey, hasSchedule, zoned } from '../src/schedules.js';
 import { cardOfTwin, linkTwins, twinLinks, withTwin, newTwin, triesOf, tryTwin, TWIN_TYPES, exprHolds, withExprs, twinSensors, isMade, panelsLeft } from '../src/twins.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { heatOf, heatOfAll, pipeRuns } from '../src/heatart.js';
@@ -2546,4 +2547,21 @@ test('the last view of a device: whole and of the same start view, or none', () 
   assert.deepEqual(lastViewOk(m, 'a'), m); assert.equal(lastViewOk(m, 'b'), null); assert.equal(lastViewOk(null, 'a'), null);
   for (const bad of [{ zoom: 0 }, { zoom: null }, { theta: 'x' }, { y: undefined }, { view: 'side' }]) assert.equal(lastViewOk({ ...m, ...bad }, 'a'), null);
   assert.equal(lastViewOk({ ...m, phi: 9 }, 'a').phi, 1.55);
+});
+test('a switch on or off later: what Scheduler is sent, in Home Assistant\u2019s time zone, and what its list says', () => {
+  const tz = 'Europe/Madrid', now = Date.parse('2027-01-01T23:50:30+01:00'), id = 'switch.plug', one = f => { const d = addData(id, f, now, tz); return d && [d.start_date, d.end_date, d.timeslots[0].start, d.timeslots[0].actions[0].service, d.repeat_type]; };
+  assert.deepEqual(zoned(now, tz), { date: '2027-01-01', time: '23:50:30' });
+  assert.deepEqual(one({ mode: 'in', on: false, min: 15 }), ['2027-01-02', '2027-01-02', '00:05:30', 'switch.turn_off', 'single']); // past midnight: tomorrow
+  assert.deepEqual(one({ mode: 'at', on: true, time: '23:55' }), ['2027-01-01', '2027-01-01', '23:55:00', 'switch.turn_on', 'single']);
+  assert.deepEqual(one({ mode: 'at', on: true, time: '23:50' })[0], '2027-01-02'); // gone by
+  const w = addData(id, { mode: 'week', on: true, time: '07:00', days: ['sun', 'mon'] }, now, tz); assert.deepEqual([w.weekdays, w.repeat_type, w.start_date], [['mon', 'sun'], 'repeat', undefined]);
+  for (const f of [{ mode: 'in', min: '' }, { mode: 'in', min: 0 }, { mode: 'in', min: 1441 }, { mode: 'at', time: '' }, { mode: 'week', time: '07:00', days: [] }]) assert.equal(addData(id, f, now, tz), null, JSON.stringify(f));
+  assert.ok(hasSchedule({ schedule: true }, id) && hasSchedule({ schedule: [id] }, id) && !hasSchedule({}, id) && !hasSchedule({ schedule: true }, 'sensor.x') && !hasSchedule({ schedule: ['switch.b'] }, id));
+  const S = (n, type, at, service = 'switch.turn_off', more = {}) => ({ entity_id: 'switch.schedule_' + n, repeat_type: type, weekdays: ['daily'], enabled: true, timestamps: [at], timeslots: [{ start: '22:30:00', actions: [{ entity_id: id, service }] }], ...more });
+  const list = [S('a', 'repeat', '2027-01-02T22:30:00+01:00'), S('b', 'single', '2027-01-02T00:05:30+01:00', 'switch.turn_on'), S('c', 'single', '2027-01-01T20:00:00+01:00'), S('d', 'single', '2027-01-01T23:50:25+01:00'),
+    S('e', 'repeat', '2027-01-03T22:30:00+01:00', 'switch.turn_on', { enabled: false, timeslots: [{ start: '22:30:00', actions: [{ entity_id: id, service: 'switch.turn_on' }, { entity_id: 'light.b', service: 'light.turn_on' }] }] }), S('f', 'repeat', '2027-01-02T00:00:00+01:00', 'x', { timeslots: [{ start: '1', actions: [{ entity_id: 'light.b', service: 'light.turn_on' }] }] })];
+  const L = schedulesOf(list, id, { 'switch.schedule_d': { state: 'triggered' } }, now);
+  assert.deepEqual(L.map(s => [s.key.slice(-1), s.once, s.missed, s.paused, s.own, s.slots[0].on]), [['b', true, false, false, true, true], ['a', false, false, false, true, false], ['e', false, false, true, false, true], ['c', true, true, false, true, false]]);
+  const st = { 'switch.schedule_a': { entity_id: 'switch.schedule_a', state: 'on', attributes: { timeslots: ['22:30:00'], entities: [id], next_trigger: 'x' } } };
+  assert.ok(scheduleKey(st, [id]) && !scheduleKey(st, ['switch.b']) && !scheduleKey({}, [id])); assert.deepEqual(schedulesOf(null, id, {}, now), []);
 });

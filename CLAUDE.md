@@ -66,6 +66,8 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   options, care), by the integration's `translation_key`, else the entity id (pure, unit-tested with `test/brands.mjs`, made-up devices of
   each brand); `src/devart.js` draws their pictures (SVG); `src/panels/device.js`: their rows in the room panel and their card
   (sheet `ap:<piece number>` / `dev:<device id>`). The brands' status words are `STAGE_WORDS` in `src/appliances.js`.
+- `src/schedules.js`: a switch on or off later (a twin's `schedule`): what is sent to the Scheduler integration (`scheduler.add`) and what its list
+  (WebSocket `scheduler`) says about one entity (pure, unit-tested); the `_sch…` methods in `src/twincard.js` draw the row and its form.
 - `src/fireplace.js`: a fireplace's entities → what each is for (flame switch, height, speed, color, embers, light, fan, front burner, pilot,
   thermostat, timer), which devices are fireplaces, and `fireState`: how the fire looks now (pure, unit-tested; `fireList` in `src/devcard.js` makes
   its list). `src/fireart.js` draws that state: the 3D piece (`buildFireplace`, moved each frame by `tendFire`: flames are a small shader) and the card's
