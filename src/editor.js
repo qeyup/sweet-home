@@ -911,7 +911,13 @@ class SweetHomeCardEditor extends HTMLElement {
     const n = this._twNew, options = TWIN_TYPES.map(k => ({ value: k, label: TWIN_KINDS[k].label || FURN_TYPES[k]?.[0] || k })).sort((x, y) => t(x.label).localeCompare(t(y.label)));
     slot.innerHTML = `<div class="sh-twh"></div><div class="sh-hint">${t('Its type cannot be changed later.')}</div><button class="sh-btn sh-twadd" data-twmake><ha-icon icon="mdi:check"></ha-icon>${t('Create')}</button>`;
     const make = slot.querySelector('[data-twmake]'); make.disabled = !n.type;
-    slot.querySelector('.sh-twh').appendChild(this._form([{ name: 'name', selector: { text: {} } }, { name: 'type', selector: { select: { mode: 'dropdown', options } } }], { name: n.name || '', ...(n.type ? { type: n.type } : {}) }, v => { n.name = v.name || ''; n.type = v.type || ''; make.disabled = !n.type; }, {}, true));
+    // `custom_value` is what gives Home Assistant's list a search box, as an entity's; what is typed there is only taken when it
+    // is one of the types, by its name or the start of only one
+    const fold = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase(), named = s => { const q = fold(s), L = options.map(o => [o.value, fold(t(o.label))]), starts = q ? L.filter(o => o[1].startsWith(q)) : []; return (L.find(o => o[1] === q) || (starts.length === 1 ? starts[0] : []))[0] || ''; };
+    const now = () => ({ name: n.name || '', ...(n.type ? { type: n.type } : {}) }), form = this._form([{ name: 'name', selector: { text: {} } }, { name: 'type', selector: { select: { mode: 'dropdown', custom_value: true, options } } }], now(), v => {
+      n.name = v.name || ''; const k = v.type || ''; if (!k || TWIN_TYPES.includes(k)) n.type = k; else { n.type = named(k) || n.type || ''; queueMicrotask(() => { form.data = now(); }); } make.disabled = !n.type;
+    }, {}, true);
+    slot.querySelector('.sh-twh').appendChild(form);
     make.addEventListener('click', () => {
       const w = newTwin(n.type, this._twins); if (n.name) { w.id = freeId(n.name, this._twins); w.name = n.name; }
       (this._H.twins ||= []).push(w); this._tw = w.id; this._twNew = null; this._emit(); this._render(); this.querySelector('.sh-steps')?.scrollIntoView({ block: 'start' });
