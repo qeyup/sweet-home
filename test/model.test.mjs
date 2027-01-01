@@ -16,7 +16,7 @@ import { VIEW_MODES, CARD_ORDER, tankRate, movePiece, groupParts, clipBox } from
 import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
 import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEntityId, dashKey, similarEntity } from '../src/repairs.js';
 import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
-import { carSide } from '../src/carart.js';
+import { carSide, carPhoto } from '../src/carart.js';
 import { faceName, faceSensors, lastFace } from '../src/faces.js';
 import { isPeopleCount, peopleSensors, peopleIn } from '../src/people.js';
 import { appOf, appKey, isNoise, appTimes, appList, historyRows } from '../src/appuse.js';
@@ -2348,6 +2348,11 @@ test('Charging card: the car from the side, drawn from its body style and color'
   const m3 = carSide(carModel('tesla_model_3'), true);
   assert.ok(m3.includes('stop-color="#e8eaec"') && m3.includes('class="roofk"') && /class="cbarf"[^>]*width="64"/.test(m3), 'the color, the glass roof, charging');
   assert.ok(!/NaN|undefined/.test(bodies.map(b => carSide({ body: b }) + carSide({ body: b, roof: 'black' })).join('')), 'every number drawn');
+  // the realistic picture: the car's color on its paint, what is open marked, lamps only while they flash
+  const ph = (o = {}) => carPhoto({ name: 'Tucson <x>', color: '#54585f' }, { car: 'data:a', paint: 'data:b' }, o), all = { doors: true, boot: true, frunk: true, windows: true, sunroof: true };
+  assert.ok(ph().includes('fill="#717780"') && !ph().includes('class="open"') && !ph().includes('class="lights"') && !ph().includes('<x>'));
+  assert.equal(ph({ open: all }).match(/class="open"/g).length, 5); assert.ok(ph({ flash: true }).includes('class="lights"') && ph({ charging: true }).includes('cport'));
+  assert.ok(!/NaN|undefined/.test(ph({ open: all, flash: true, charging: true })));
   assert.ok(carSide({ body: 'suv' }).includes('class="rail"') && !carSide({ body: 'sedan' }).includes('class="rail"'));
 });
 

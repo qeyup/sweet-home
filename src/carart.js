@@ -117,6 +117,35 @@ export function carTop(m, o = {}) {
 </svg>`;
 }
 
+/* ---------- from above, a realistic picture (carpics.js) ---------- */
+// p: { car, paint }: the two images, 0.54 : 1, 4.86 m from top to bottom with the car in the middle; o: as in carTop. What is
+// open is outlined in amber on the picture, like on the drawing. The size on the card is the drawing's too.
+export function carPhoto(m, p, o = {}) {
+  const W = 200, H = 483, S = 107.2, id = `cp${o.uid || ''}`, h = r1(4.86 * S), w = r1(h * 0.54), ix = r1((W - w) / 2), iy = r1((H - h) / 2);
+  const P = pts => 'M' + pts.map(([x, y]) => `${r1(W / 2 + x * S)} ${r1(H / 2 - y * S)}`).join(' L') + 'Z', both = pts => P(pts) + ' ' + P(pts.map(([x, y]) => [-x, y]));
+  // white paint shades a little darker than the color it is multiplied by: the color goes up first
+  const tint = '#' + hexRGB(m?.color).map(v => Math.min(255, Math.round(v * 1.35)).toString(16).padStart(2, '0')).join('');
+  const img = (src, extra = '') => `<image href="${src}" x="${ix}" y="${iy}" width="${w}" height="${h}"${extra}/>`, rect = a => `<rect x="${ix}" y="${iy}" width="${w}" height="${h}" ${a}/>`;
+  const OP = o.open || {}, amber = '#f59e0b';
+  const opened = [
+    OP.frunk && P([[-0.6, 2.08], [0, 2.14], [0.6, 2.08], [0.77, 1.75], [0.76, 1.06], [0.4, 1.12], [0, 1.15], [-0.4, 1.12], [-0.76, 1.06], [-0.77, 1.75]]),
+    OP.boot && P([[-0.56, -1.66], [0.56, -1.66], [0.68, -2.05], [0.6, -2.2], [0, -2.25], [-0.6, -2.2], [-0.68, -2.05]]),
+    OP.doors && both([[0.77, 1.0], [0.9, 1.02], [0.9, -0.98], [0.8, -0.98]]),
+    OP.windows && both([[0.78, 0.68], [0.8, 0], [0.78, -0.95], [0.7, -1.6], [0.65, 0.2]]),
+    OP.sunroof && P([[-0.46, 0.27], [0.46, 0.27], [0.46, -0.27], [-0.46, -0.27]]),
+  ].filter(Boolean).map(d => `<path class="open" d="${d}"/>`).join('');
+  // the lamps are in the picture; drawn over it only while they flash
+  const lamp = (k, cls, pts) => `<path class="${cls}" d="M${pts.map(([x, y]) => `${r1(W / 2 + k * x * S)} ${r1(H / 2 - y * S)}`).join(' L')}"/>`;
+  const lights = o.flash ? `<g class="lights">${[1, -1].map(k => lamp(k, 'hl', [[0.52, 2.12], [0.7, 2.03], [0.84, 1.8]]) + lamp(k, 'tl', [[0.68, -2.12], [0.84, -1.98]])).join('')}</g>` : '';
+  return `<svg class="cartop real${o.flash ? ' flash' : ''}${o.charging ? ' charging' : ''}" viewBox="-30 -16 ${W + 60} ${H + 32}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${(m?.name || 'Car').replace(/[<>&"]/g, '')}">
+  <defs><mask id="${id}m" maskUnits="userSpaceOnUse" x="${ix}" y="${iy}" width="${w}" height="${h}" style="mask-type:luminance">${img(p.paint)}</mask></defs>
+  <g style="isolation:isolate">${img(p.car)}${rect(`fill="${tint}" mask="url(#${id}m)" style="mix-blend-mode:multiply"`)}</g>
+  ${lights}
+  ${o.charging ? `<circle class="cport" cx="${r1(o.port === 'rl' ? W / 2 - 0.9 * S : W / 2 + 0.9 * S)}" cy="${r1(H / 2 + 1.5 * S)}" r="5"/>` : ''}
+  ${opened ? `<g class="opens" fill="${amber}" fill-opacity=".38" stroke="${amber}" stroke-width="2">${opened}</g>` : ''}
+</svg>`;
+}
+
 /* ---------- the cabin from above, front to the right ---------- */
 // s: { heat: { driver, passenger, rear_left, rear_right, rear_center }, vent: { driver, passenger }: [level, max];
 // wheel: level (0 off); air: 'cool' | 'heat' | null (air from the vents); rhd: the wheel on the right; color: the body's }

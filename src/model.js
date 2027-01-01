@@ -1453,7 +1453,7 @@ export function buildModel(cfg = {}, hass) {
       return null;
     };
     const E2 = {
-      device: dev, model: M, modelKey: M?.key || null, image: given('image'), cabinImage: given('cabin_image'),
+      device: dev, model: M, modelKey: M?.key || null, image: given('image'), cabinImage: given('cabin_image'), drawing: CAR.picture === 'drawing',
       name: CAR.name || (M ? M.model && M.brand ? `${M.brand} ${M.model}` : M.model : null) || D.name_by_user || D.name || null,
       brand: CAR.brand || M?.brand || D.manufacturer || '', kind: CAR.kind || carKind(M),
       color: hex(CAR.color) || M?.color || null, capacity: Number(CAR.capacity) > 0 ? Number(CAR.capacity) : null,

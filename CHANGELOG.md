@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Added
+- Car tab: the **Hyundai Tucson** is a realistic picture from above instead of a drawing, in the car's color, with its doors, windows, boot, bonnet and sunroof marked on it while they are open (`picture: drawing` goes back to the drawing).
 - 3D view: what is around the house follows the time of day and the weather (`environment`): dawn, day, dusk and a starry night, light and shadows from where the sun is (`house.facing`: the way the bottom of the plan faces), clouds, rain, snow that settles, fog and storms. Look & access → General turns it off.
 - Separate walls: **Brick with iron and glass** (`type: stained`), a garden wall with a panel of dark iron and coloured glass between two brick pillars; on a garden wall it takes that part's place. A gate can have the same drawing in its upper half (`style: stained`).
 - With the floors below drawn (`floors_below`), a device of another floor that is in sight, in the garden, in the street or behind a window, can be tapped without going to its floor, and has its ball. A car with a wall charger has its ball at the charger.

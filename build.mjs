@@ -42,7 +42,7 @@ const common = {
   minify: true,
   legalComments: 'eof',
   define: { __SH_VERSION__: JSON.stringify(version) },
-  loader: { '.woff2': 'dataurl' }, // the Inter font is bundled (no request to an outside font server)
+  loader: { '.woff2': 'dataurl', '.webp': 'dataurl' }, // the Inter font and the cars' pictures are bundled (no request to an outside server)
   plugins: [minifyCss, sharedLangKeys],
   logLevel: 'info',
 };

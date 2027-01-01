@@ -56,7 +56,7 @@ export class AccessPanels {
   _carIds() {
     const C = E?.car, out = new Set(); if (!C) return out;
     const walk = v => { if (typeof v === 'string') { if (/^[a-z_]+\.[a-z0-9_]+$/.test(v)) out.add(v); } else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
-    for (const [k, v] of Object.entries(C)) if (!/^(device|model|modelKey|image|cabinImage|name|brand|kind|color)$/.test(k)) walk(v);
+    for (const [k, v] of Object.entries(C)) if (!/^(device|model|modelKey|image|cabinImage|drawing|name|brand|kind|color)$/.test(k)) walk(v);
     const ents = this._hass?.entities; if (C.device && ents) for (const [id, e] of Object.entries(ents)) if (e?.device_id === C.device) out.add(id);
     return out;
   }

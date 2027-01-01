@@ -1098,6 +1098,17 @@ try {
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('tabs: a swipe on the footer or the empty space under the cards changes tab, not one on the header', r === true, r); }
   await p.evaluate(() => card._setTab('car')); await p.waitForTimeout(150);
+  check('Hyundai Tucson: a realistic picture in its color with what is open marked; picture: drawing and the other models keep the drawing', await p.evaluate(async () => {
+    const c0 = card._config, V = () => card.shadowRoot.getElementById('vehicle'), out = {};
+    const show = async car => { card.setConfig({ ...c0, panels: { ...c0.panels, car: { ...c0.panels.car, ...car } } }); await settle(); card._setTab('car'); await new Promise(r => setTimeout(r, 150)); };
+    await show({ model: 'hyundai_tucson', color: '#54585f' });
+    out.real = V().querySelectorAll('.cartop.real image').length === 2 && [...V().querySelectorAll('.cartop.real image')].every(i => i.getAttribute('href').startsWith('data:image/webp'));
+    out.buttons = V().querySelectorAll('.vtire').length === 4 && !!V().querySelector('.vlock');
+    await show({ model: 'hyundai_tucson', picture: 'drawing' }); out.drawing = !!V().querySelector('.cartop') && !V().querySelector('.cartop.real');
+    await show({ model: 'tesla_model_3' }); out.other = !!V().querySelector('.cartop') && !V().querySelector('.cartop.real');
+    card.setConfig(c0); await settle(); card._setTab('car'); await new Promise(r => setTimeout(r, 150));
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }) === true);
   check('EV charging card on the Car tab: name, charging power, battery and range, color', await p.evaluate(() => {
     const c = card.shadowRoot.getElementById('car'), t = c?.textContent || '', v = card.shadowRoot.getElementById('vehicle')?.textContent || '';
     return c.style.display !== 'none' && v.includes('Model Y') && t.includes('7.20') && t.includes('64%') && t.includes('310') && !!c.querySelector('stop[stop-color="#dc2626"]');
