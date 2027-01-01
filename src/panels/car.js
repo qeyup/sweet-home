@@ -69,7 +69,7 @@ export class CarPanels {
     const C = E.car, m = this._carM(), { o, list } = this._carOpen();
     const lockV = this.v(C.lock), locked = lockV === 'locked', charging = this.carCharging();
     const stamp = [C.battery, C.location, C.lock, C.odometer, C.range].map(id => this.s(id)?.last_updated).filter(Boolean).sort().pop();
-    const where = this._carWhere();
+    const where = C.showWhere ? this._carWhere() : null; // show_location: false: not by the car (Find car stays)
     const sub = [where ? (where === tr('Home') ? tr('At home') : where) : null, stamp ? tr('updated {0}', ago(stamp, this._lang())) : null].filter(Boolean).join(' · ');
     const chip = (id, icon, label, val, cls = '', act = 'more') => (id && this.s(id) ? `<button class="vchip ${cls}" data-act="${act}" data-id="${id}">${ic(icon)}<span>${esc(tr(label))}</span><b>${val}</b></button>` : '');
     const onOff = id => (CAR_ON(this.v(id)) ? tr('On') : tr('Off'));
@@ -99,7 +99,7 @@ export class CarPanels {
     const lockStat = C.lock ? stat(C.lock, locked ? 'mdi:lock' : 'mdi:lock-open-variant', esc(locked ? tr('Locked') : BAD.includes(lockV) ? '—' : tr(tc(pretty(lockV)))), esc(allClosed ? tr('All closed') : list.join(' · ')), locked && allClosed ? 'ok' : 'warn')
       : list.length ? `<span class="vstat warn">${ic('mdi:car-door')}<b>${esc(list[0])}</b><em></em></span>` : '<span></span>';
     const since = this.s(C.location)?.last_changed;
-    const locStat = stat(C.location, 'mdi:map-marker', esc(where || '—'), esc([since ? tr('since {0}', new Date(since).toLocaleTimeString(this._lang(), { hour: '2-digit', minute: '2-digit' })) : '', tr('Map')].filter(Boolean).join(' · ')), 'loc');
+    const locStat = !C.showWhere ? '' : stat(C.location, 'mdi:map-marker', esc(where || '—'), esc([since ? tr('since {0}', new Date(since).toLocaleTimeString(this._lang(), { hour: '2-digit', minute: '2-digit' })) : '', tr('Map')].filter(Boolean).join(' · ')), 'loc');
     const inT = this.n(C.inside), outT = this.n(C.outside);
     const cabStat = stat(C.inside, 'mdi:thermometer', inT != null ? bidi(`${inT.toFixed(1)}°`) : '—', esc([tr('Cabin'), outT != null ? tr('{0}° out', Math.round(outT)) : ''].filter(Boolean).join(' · ')), 'temp', this._carHasClim() ? 'info" data-kind="carclim' : 'more');
     const odo = this.n(C.odometer), odoU = this.s(C.odometer)?.attributes.unit_of_measurement || '';
@@ -118,22 +118,24 @@ export class CarPanels {
     const fCol = fuel == null ? '#94a3b8' : fuel < 15 ? '#f43f5e' : fuel < 25 ? '#fbbf24' : '#f59e0b';
     const col = soc == null ? '#94a3b8' : soc < 20 ? '#f43f5e' : soc < 40 ? '#fbbf24' : '#34d399';
     const hasBat = soc != null || (C.battery && rng);
-    const bat = [hasBat ? bar(C.battery, C.range, soc, rng, col, charging ? 'charging' : '', '', 'Range') : '',
-      C.fuel && this.s(C.fuel) ? bar(C.fuel, fRid, fuel, fRng, fCol, hasBat ? 'fuel small' : 'fuel', 'mdi:gas-station', hasBat ? 'Fuel range' : 'Range') : '',
+    const duo = hasBat && !!(C.fuel && this.s(C.fuel)); // a plug-in hybrid: two rows that match
+    const bat = [hasBat ? bar(C.battery, C.range, soc, rng, col, `${charging ? 'charging' : ''}${duo ? ' duo' : ''}`, duo ? 'mdi:lightning-bolt' : '', duo ? 'Electric range' : 'Range') : '',
+      C.fuel && this.s(C.fuel) ? bar(C.fuel, fRid, fuel, fRng, fCol, duo ? 'fuel duo' : 'fuel', 'mdi:gas-station', duo ? 'Fuel range' : 'Range') : '',
       !hasBat && !C.fuel && rng ? bar(null, C.range, null, rng, col, '', '', 'Range') : ''].join('');
     const health = this._carHealth();
     // the actions
+    const act = (k, html) => (!C.buttons || C.buttons.includes(k) ? html() : ''); // `buttons`: only these
     const acts = [
-      C.lock && this.s(C.lock) ? `<button class="vact ${locked ? '' : 'warn'}" data-act="lock" data-id="${C.lock}">${ic(locked ? 'mdi:lock-open-variant-outline' : 'mdi:lock-outline')}<span>${tr(locked ? 'Unlock' : 'Lock')}</span></button>` : '',
+      act('lock', () => C.lock && this.s(C.lock) ? `<button class="vact ${locked ? '' : 'warn'}" data-act="lock" data-id="${C.lock}">${ic(locked ? 'mdi:lock-open-variant-outline' : 'mdi:lock-outline')}<span>${tr(locked ? 'Unlock' : 'Lock')}</span></button>` : ''),
       // A/C opens Climate & comfort (its on / off is in there); it glows while the climate or a seat / wheel heater is on
-      this._carHasClim() ? `<button class="vact ${this._carClimOn() ? 'on' : ''}" data-act="info" data-kind="carclim" aria-haspopup="dialog">${ic('mdi:snowflake')}<span>${tr('A/C')}</span></button>` : '',
-      C.flash ? this._carTile(C.flash, 'mdi:car-light-high', 'Flash', 'Flash') : '',
-      C.horn ? this._carTile(C.horn, 'mdi:bullhorn-outline', 'Horn', 'Horn', 'ask') : '',
-      C.location && this.s(C.location) ? `<button class="vact" data-act="more" data-id="${C.location}">${ic('mdi:map-search-outline')}<span>${tr('Find car')}</span></button>` : '',
-      C.windows ? this._carTile(C.windows, 'mdi:car-door', 'Open windows', 'Close windows') : '',
-      C.boot && !C.boot.startsWith('binary_sensor.') ? this._carTile(C.boot, 'mdi:car-back', 'Open boot', 'Close boot') : '',
-      C.frunk && !C.frunk.startsWith('binary_sensor.') ? this._carTile(C.frunk, 'mdi:car-select', 'Open frunk', 'Close frunk') : '',
-      C.port && !C.port.startsWith('binary_sensor.') ? this._carTile(C.port, 'mdi:ev-plug-type2', 'Open charge port', 'Close charge port') : '',
+      act('climate', () => this._carHasClim() ? `<button class="vact ${this._carClimOn() ? 'on' : ''}" data-act="info" data-kind="carclim" aria-haspopup="dialog">${ic('mdi:snowflake')}<span>${tr('A/C')}</span></button>` : ''),
+      act('flash', () => C.flash ? this._carTile(C.flash, 'mdi:car-light-high', 'Flash', 'Flash') : ''),
+      act('horn', () => C.horn ? this._carTile(C.horn, 'mdi:bullhorn-outline', 'Horn', 'Horn', 'ask') : ''),
+      act('find', () => C.location && this.s(C.location) ? `<button class="vact" data-act="more" data-id="${C.location}">${ic('mdi:map-search-outline')}<span>${tr('Find car')}</span></button>` : ''),
+      act('windows', () => C.windows ? this._carTile(C.windows, 'mdi:car-door', 'Open windows', 'Close windows') : ''),
+      act('boot', () => C.boot && !C.boot.startsWith('binary_sensor.') ? this._carTile(C.boot, 'mdi:car-back', 'Open boot', 'Close boot') : ''),
+      act('frunk', () => C.frunk && !C.frunk.startsWith('binary_sensor.') ? this._carTile(C.frunk, 'mdi:car-select', 'Open frunk', 'Close frunk') : ''),
+      act('port', () => C.port && !C.port.startsWith('binary_sensor.') ? this._carTile(C.port, 'mdi:ev-plug-type2', 'Open charge port', 'Close charge port') : ''),
     ].filter(Boolean);
     const plugged = C.plugged && this.ok(C.plugged) ? CAR_ON(this.v(C.plugged)) && !/^(disconnected|unplugged|not_?connected|no)$/i.test(this.v(C.plugged)) : null;
     const plugTxt = charging ? `${esc(tr('Charging'))}${C.power && this.ok(C.power) ? ' · ' + fmtW(this.n(C.power) * (/^kw$/i.test(this.s(C.power)?.attributes.unit_of_measurement || '') ? 1000 : 1)) : ''}` : plugged == null ? '' : esc(plugged ? tr('Plugged in') : tr('Not plugged in'));
@@ -149,7 +151,7 @@ export class CarPanels {
         <div class="vcol r">${locStat}${odoStat}</div>
       </div>
       ${bat}${health}
-      ${acts.length ? `<div class="vacts">${acts.join('')}</div>` : ''}
+      ${acts.length ? `<div class="vacts${acts.length === 1 ? ' one' : ''}">${acts.join('')}</div>` : ''}
       ${plugTxt || lockTxt ? `<div class="vfoot"><span class="${charging ? 'on' : ''}">${plugTxt}</span><span class="${locked && allClosed ? '' : 'warn'}">${esc(lockTxt)}</span></div>` : ''}`;
   }
 
@@ -257,8 +259,8 @@ export class CarPanels {
       <div class="car ${ch ? 'charging' : ''}">
         <div class="carviz" data-act="more" data-id="${C.power || C.charging || C.battery}"${C.time ? ` data-id2="${C.time}"` : ''}>
           ${C.sideImage ? `<div class="cphoto"><img src="${esc(C.sideImage)}" alt="${esc(C.name || tr('Car'))}"><i></i></div>` : front ? carFront(this._carM(), front, ch) : carSide(this._carM(), ch)}
-          <div class="cpow"><b>${fmtW(kw ? p * 1000 : p)}</b><span>${ch ? tr('charging') + (C.time && this.ok(C.time) ? ' · ' + esc(this.v(C.time)) : '') : tr('charger idle')}</span>
-            ${soc != null ? `<div class="csoc" data-act="more" data-id="${C.battery}"${C.range ? ` data-id2="${C.range}"` : ''}><div class="bar"><i style="width:${clamp(soc, 0, 100)}%;background:${soc < 20 ? '#f43f5e' : soc < 40 ? '#fbbf24' : '#34d399'}"></i></div><em>${Math.round(soc)}%${rng ? ` · ${rng}` : ''}</em></div>` : rng ? `<div class="csoc"><em>${rng}</em></div>` : ''}
+          <div class="cpow ${ch || p ? '' : 'idle'}">${p ? `<b>${fmtW(kw ? p * 1000 : p)}</b>` : ''}${ch || p ? `<span>${ch ? tr('charging') + (C.time && this.ok(C.time) ? ' · ' + esc(this.v(C.time)) : '') : tr('charger idle')}</span>` : ''}
+            ${soc != null ? `<div class="csoc" data-act="more" data-id="${C.battery}"${C.range ? ` data-id2="${C.range}"` : ''}>${ch || p ? '' : `<span>${tr('Battery')}</span><b>${bidi(`${Math.round(soc)}<small>%</small>`)}</b>`}<div class="bar"><i style="width:${clamp(soc, 0, 100)}%;background:${soc < 20 ? '#f43f5e' : soc < 40 ? '#fbbf24' : '#34d399'}"></i></div><em>${ch || p ? `${Math.round(soc)}%${rng ? ` · ${rng}` : ''}` : rng ? `${tr('Range')}: ${rng}` : ''}</em></div>` : rng ? `<div class="csoc"><em>${rng}</em></div>` : ''}
           </div>
         </div>
         ${kpis.length ? `<div class="kpis ${['', 'one', 'two', ''][kpis.length]}">${kpis.join('')}</div>` : ''}
@@ -453,6 +455,37 @@ export class CarPanels {
       <div class="vtrip">${stat('Battery', bidi(`−${Math.round(R.used)}<small>%</small>`), tr('{0}% → {1}%', Math.round(R.level), Math.round(R.now)))}
         ${R.driven != null ? stat('Driven', bidi(`${Math.round(R.driven).toLocaleString(lang)}<small>${esc(du)}</small>`)) : ''}${use}</div>
       <div class="vtbar"><i style="width:${clamp(R.level, 0, 100)}%"></i><i class="now" style="width:${clamp(R.now, 0, 100)}%"></i></div>`;
+  }
+
+  /* ---------- the charging schedule: the off-peak hours on a day's bar, and its switches ---------- */
+  _schedV(id) { const P = this._schedP?.[id], m = /^(\d{1,2}):(\d{2})/.exec(P && Date.now() - P.at < 15e3 ? P.v : /(?:^|\s)(\d{1,2}:\d{2})/.exec(this.v(id) ?? '')?.[1] ?? ''); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null; }
+  // a new hour: shown at once, sent when it stays still (typing it changes it digit by digit)
+  _schedTime(id, v) {
+    if (!/^\d{2}:\d{2}/.test(v)) return this._rerender('carsched');
+    (this._schedP ||= {})[id] = { v, at: Date.now() }; this._rerender('carsched');
+    const big = this.shadowRoot.querySelector(`[data-schedt="${id}"]`)?.previousElementSibling; if (big) big.textContent = v.slice(0, 5); // still being typed: not redrawn
+    clearTimeout((this._schedW ||= {})[id]);
+    this._schedW[id] = setTimeout(() => {
+      const d = id.split('.')[0], back = ok => { if (ok === false) { delete this._schedP[id]; this._rerender('carsched'); } };
+      Promise.resolve(this.call(d, d === 'time' ? 'set_value' : 'set_datetime', { entity_id: id, time: `${v.slice(0, 5)}:00` })).then(back);
+    }, 900);
+  }
+  _rCarSched() {
+    const S = E.car.schedule; if (!S) return '';
+    const sw = (id, label) => { const on = this.on(id), bad = BAD.includes(this.v(id) ?? 'unavailable'); return `<button class="csw" role="switch" data-act="car" data-op="toggle" data-id="${id}" aria-checked="${on}" aria-label="${esc(label)}"${bad ? ' disabled' : ''}><i></i></button>`; };
+    const a = S.start && this._schedV(S.start), b = S.end && this._schedV(S.end), min = v => +v.slice(0, 2) * 60 + +v.slice(3), pc = m => +(m / 14.4).toFixed(2);
+    let peak = '';
+    if (S.start) {
+      const A = a ? min(a) : 0, B = b ? min(b) : 0, len = (B - A + 1440) % 1440, parts = !a || !b || !len ? [] : A < B ? [[A, B]] : [[A, 1440], [0, B]].filter(([x, y]) => y > x);
+      const now = new Date(), N = now.getHours() * 60 + now.getMinutes(), onlyOn = !S.only || this.on(S.only);
+      const time = (id, v, label) => `<label class="cst"><span>${tr(label)}</span><b dir="ltr">${v || '—'}</b><input type="time" data-schedt="${id}" value="${v || ''}" aria-label="${esc(`${tr('Off-peak hours')}: ${tr(label)}`)}"${v ? '' : ' disabled'}>${ic('mdi:pencil')}</label>`;
+      peak = `<div class="cspeak ${onlyOn ? '' : 'off'}"><div class="csh">${ic('mdi:weather-night')}<div><b>${tr('Off-peak hours')}</b>${S.only ? `<span>${tr('Charge only in these hours')}</span>` : ''}</div>${S.only ? sw(S.only, tr('Charge only in these hours')) : ''}</div>
+        <div class="csts">${time(S.start, a, 'Starts')}${time(S.end, b, 'Ends')}</div>
+        <div class="csbar" dir="ltr" aria-hidden="true">${parts.map(([x, y]) => `<i style="left:${pc(x)}%;width:${pc(y - x)}%"></i>`).join('')}<u style="left:${pc(N)}%"></u></div>
+        <div class="cshrs" dir="ltr" aria-hidden="true">${['00', '06', '12', '18', '24'].map(h => `<span>${h}</span>`).join('')}</div></div>`;
+    }
+    const rows = S.rows.filter(x => this.s(x.id)).map(x => { const n = x.name || this.s(x.id).attributes.friendly_name || x.id; return `<div class="csrow ${this.on(x.id) ? 'on' : ''}">${ic(this.s(x.id).attributes.icon || 'mdi:calendar-clock')}<span>${esc(n)}</span>${sw(x.id, n)}</div>`; }).join('');
+    return `<div class="ch">${ic('mdi:calendar-clock')}<h3>${tr('Charging schedule')}</h3></div>${peak}${rows ? `<div class="csrows">${rows}</div>` : ''}`;
   }
 
   // the Car tab's buttons: open / close, press, toggle, step a seat heater

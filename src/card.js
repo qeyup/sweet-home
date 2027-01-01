@@ -438,7 +438,7 @@ export class SweetHomeCard extends HTMLElement {
     this.shadowRoot.innerHTML = `<style id="hacss"></style><style>${CSS}</style><style id="hacm"></style><style id="xcss"></style><i id="haprobe" hidden></i>
     ${this._solo ? '<ha-card class="sh-card">' : ''}<div class="app${this._solo ? ' solo' : ''}" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}">
       <div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div><div class="xsnow" aria-hidden="true"></div>
-      <header class="top">
+      <header class="top"${!this._solo && this._config?.header === false ? ' hidden' : ''}>
         <div class="hello">
           <div class="greet" id="greet"></div>
           <div class="clock"><span id="time"></span><span class="date" id="date"></span></div>
@@ -496,7 +496,7 @@ export class SweetHomeCard extends HTMLElement {
       <section class="tab" data-tab="security"><div class="tgrid sec"><div class="card" id="security"></div><div class="card cams" id="cams"></div></div></section>
       <section class="tab" data-tab="climate"><div class="card" id="climate"></div></section>
       <section class="tab" data-tab="energy"><div class="tgrid wide1"><div class="card" id="energy"></div><div class="card" id="ehist"></div></div></section>
-      <section class="tab" data-tab="car"><div class="tgrid carg"><div class="card vehicle" id="vehicle"></div><div class="card" id="car"></div><div class="card" id="cartrip"></div></div></section>
+      <section class="tab" data-tab="car"><div class="tgrid carg"><div class="card vehicle" id="vehicle"></div><div class="card" id="car"></div><div class="card" id="cartrip"></div><div class="card" id="carsched"></div></div></section>
       <section class="tab" data-tab="water"><div class="tgrid"><div class="card" id="water"></div><div class="card" id="irrigation"></div></div></section>
       <section class="tab" data-tab="media"><div class="tgrid"><div class="card" id="media"></div><div class="card music" id="music"></div><div class="card" id="mserver"></div><div class="card" id="tvlight"></div></div></section>
       <section class="tab" data-tab="system"><div class="tgrid"><div class="alerts" id="alerts"></div><div class="card" id="devlog"></div><div class="card" id="zigbee"></div><div class="card" id="zblist"></div><div class="card zbmapc" id="zbmap"></div><div class="card" id="lab"></div><div class="card" id="devices"></div></div></section>
@@ -535,6 +535,7 @@ export class SweetHomeCard extends HTMLElement {
     this.shadowRoot.addEventListener('input', e => { if (e.target.matches?.('input[type=range],input[type=color]')) this._dragging = e.target; this._onSlide(e, false); });
     this.shadowRoot.addEventListener('change', e => { if (e.target.matches?.('[data-rename]')) { this._rename(e.target.dataset.rename, e.target.value); return; } });
     // the Zigbee sheet's area and sort pickers
+    this.shadowRoot.addEventListener('change', e => { const id = e.target.dataset?.schedt; if (id) this._schedTime(id, e.target.value); }); // the charging schedule's hours
     this.shadowRoot.addEventListener('change', e => { const k = e.target.dataset?.pick; if (k) this._picked(k, e.target.value); });
     this.shadowRoot.addEventListener('change', e => { const k = e.target.dataset?.zbsel; if (k && this._zbF) { this._zbF[k] = e.target.value; this._zbF.open = null; this._renderInfo(); } });
     this.shadowRoot.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-rename]')) e.target.blur(); });
@@ -543,7 +544,7 @@ export class SweetHomeCard extends HTMLElement {
     this.shadowRoot.addEventListener('input', e => { const f = e.target.dataset; if (f?.calf) this._cfInput(f.calf, e.target.value); else if (f?.todof) (this._tdNew ||= {})[f.todof] = e.target.value; });
     this.shadowRoot.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; if (e.target.matches?.('[data-todof]')) { e.preventDefault(); this._tdAdd(); } else if (e.target.matches?.('[data-calf]')) { e.preventDefault(); this._cfSave(); } else if (e.target.matches?.('.cwev[role=button],.cwloc')) { e.preventDefault(); e.target.click(); } });
     // a field being typed in (a name, an event, a task) is left alone when its card or pop-up redraws
-    const typing = '[data-rename],[data-calf],[data-todof]';
+    const typing = '[data-rename],[data-calf],[data-todof],[data-schedt]';
     this.shadowRoot.addEventListener('focusin', e => { if (e.target.matches?.(typing)) this._dragging = e.target; this._tdGuard?.(e.target); });
     this.shadowRoot.addEventListener('focusout', e => { if (e.target.matches?.(typing) && this._dragging === e.target) this._dragging = null; });
     this.shadowRoot.addEventListener('change', e => { if (e.target.matches?.('[data-rename]')) return; if (e.target.matches?.('input[type=range]')) this.haptic('light'); this._onSlide(e, true); this._dragging = null; });
@@ -555,7 +556,7 @@ export class SweetHomeCard extends HTMLElement {
     const glanceEnts = all(E.alarm, E.doors.map(d => d.id), E.locks.map(l => l.id), roomEnts, acEnts, E.energy.grid, E.energy.solar,
       E.water.tank, E.car.charging, E.car.parking, E.car.lock, E.car.doors, E.car.boot, E.music.players, E.cameras.map(c => [c.person, c.car]), (E.media.tvs || []).map(x => x.id), E.lab.cpu, E.lab.status);
     const zbEnts = this._zbEnts();
-    const C = E.car, carEnts = all(Object.values(C).filter(v => typeof v === 'string' && v.includes('.')), Object.values(C.tires), C.doors, Object.values(C.seats.heat), Object.values(C.seats.vent));
+    const C = E.car, carEnts = all(Object.values(C).filter(v => typeof v === 'string' && v.includes('.')), Object.values(C.tires), C.doors, C.schedule && [C.schedule.start, C.schedule.end, C.schedule.only, C.schedule.rows.map(x => x.id)], Object.values(C.seats.heat), Object.values(C.seats.vent));
     this._sections = [
       // + the gates / garage doors: the Security tab's counter counts them too
       // the Calendar tab's counter (today's events) follows the calendars too
@@ -582,6 +583,7 @@ export class SweetHomeCard extends HTMLElement {
       // the Car tab (panels/car.js): the car, Since last charge (Climate & comfort is a popup: _carClimSheet)
       { el: $('vehicle'), deps: carEnts, render: () => this._rVehicle() },
       { el: $('cartrip'), deps: all(E.car.charging, E.car.battery, E.car.odometer), render: () => this._rCarTrip() },
+      { el: $('carsched'), deps: all(E.car.schedule && [E.car.schedule.start, E.car.schedule.end, E.car.schedule.only, E.car.schedule.rows.map(x => x.id)]), render: () => this._rCarSched() },
       // Music (panels/media.js): the music players; the progress bar moves with the clock (_tick)
       { el: $('music'), deps: E.music.players, render: () => this._rMusic() },
       { el: $('cams'), deps: all(E.cameras.map(c => [c.person, c.car, c.motion, c.face, c.plate, c.relay, c.door]), E.faces), render: () => this._rCams(), after: () => this._refreshCams(true) },

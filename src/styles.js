@@ -19,6 +19,7 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 @media (hover:none){:host([look=light]) :is(.tile,.ibtn,.pick,.opt,.gl,.abtn):active{filter:brightness(.93)}:is(.tile,.abtn,.lrow,.mrow,.valve,.dev,.go):active{transform:scale(.97);transition:transform .1s}}
 @media (pointer:coarse){.fl.act{animation-timing-function:steps(8)}.pulse,.valve.on .drops{animation-timing-function:steps(6)}.np.playing .eq i{animation-timing-function:steps(4)}.car.charging .cbarf,.car.charging .cphoto i::after{animation-timing-function:steps(12)}} /* battery: looping effects in steps (fewer redraws) on phones / tablets */
 .top{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:18px;flex-wrap:wrap}
+.top[hidden]{display:none}
 .greet{font-size:15px;color:var(--mu);font-weight:500;letter-spacing:.2px}
 .clock{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
 .clock #time{font-size:52px;font-weight:700;letter-spacing:-2px;line-height:1.05;background:linear-gradient(120deg,#fff 30%,#a5b4fc 70%,#5eead4);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -282,9 +283,12 @@ main{scroll-margin-top:84px}
 /* your own cards (`cards`): Home Assistant's card sits in this card's box, its own background, border and shadow cleared, and
    Home Assistant's theme variables point at this card's, so it follows the theme and the light / dark look picked here */
 /* a map's marker: solid, as the clear card background above left it see-through (white on a light map) */
-.card.own{--ha-marker-background:#2563eb;--ha-marker-color:#fff}:host([look=light]) .card.own{--ha-marker-background:#fff;--ha-marker-color:#2563eb}
+.card.own{--ha-marker-background:#e11d48;--ha-marker-color:#fff}
 .card.own{padding:0;font-family:inherit;--ha-card-background:transparent;--card-background-color:transparent;--ha-card-border-width:0;--ha-card-border-color:transparent;--ha-card-box-shadow:none;--ha-card-backdrop-filter:none;--ha-card-border-radius:22px;
   --primary-text-color:var(--tx);--secondary-text-color:var(--mu);--disabled-text-color:var(--mu);--text-primary-color:var(--hi);--divider-color:var(--line);--primary-background-color:transparent;--secondary-background-color:var(--panel2);--mdc-theme-surface:var(--sheet);--md-menu-container-color:var(--sheet);--md-sys-color-surface-container:var(--sheet);
+  --ha-switch-background-color:rgba(var(--ink),.14);--ha-switch-background-color-hover:rgba(var(--ink),.2);--ha-switch-border-color:transparent;--ha-switch-thumb-background-color:#cbd5e1;--ha-switch-thumb-background-color-hover:#cbd5e1;--ha-switch-thumb-border-color:transparent;--ha-switch-thumb-border-color-hover:transparent;
+  --ha-switch-checked-background-color:#0f9f8f;--ha-switch-checked-background-color-hover:#0f9f8f;--ha-switch-checked-border-color:transparent;--ha-switch-checked-border-color-hover:transparent;--ha-switch-checked-thumb-background-color:#fff;--ha-switch-checked-thumb-background-color-hover:#fff;--ha-switch-checked-thumb-border-color:transparent;--ha-switch-checked-thumb-border-color-hover:transparent;
+  --ha-color-form-background:rgba(var(--ink),.06);--ha-color-form-background-hover:rgba(var(--ink),.1);--input-fill-color:rgba(var(--ink),.06);--input-ink-color:var(--tx);--input-label-ink-color:var(--mu);--mdc-text-field-fill-color:rgba(var(--ink),.06);--mdc-text-field-ink-color:var(--tx);--mdc-text-field-label-ink-color:var(--mu);
   --primary-color:var(--teal);--accent-color:var(--teal);--mdc-theme-primary:var(--teal);--switch-checked-color:var(--teal);--state-icon-color:var(--mu);--paper-item-icon-color:var(--mu);
   --amber-color:var(--amber);--yellow-color:var(--amber);--red-color:var(--rose);--green-color:var(--green);--blue-color:var(--blue);--purple-color:var(--violet);--teal-color:var(--teal);--success-color:var(--green);--warning-color:var(--amber);--error-color:var(--rose);--info-color:var(--blue);
   --ha-card-header-color:var(--tx);--ha-card-header-font-size:15px;--ha-card-header-font-weight:600;
@@ -1010,7 +1014,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .car.charging .cf{filter:drop-shadow(0 0 5px rgba(52,211,153,.55))}
 @keyframes cphoto{to{transform:none}}
 @keyframes charge{0%{width:0}100%{width:64px}}
-.cpow{display:flex;flex-direction:column}.cpow b{font-size:22px;font-weight:700}.cpow span{font-size:11px;color:var(--mu)}
+.cpow{display:flex;flex-direction:column}.cpow.idle{flex:1;min-width:0}.cpow.idle .csoc{margin:0}.cpow.idle .csoc>span,.cpow.idle .csoc>b{display:block}.cpow.idle .csoc>span{font-size:12px}.cpow.idle .csoc>b{font-size:26px;line-height:1.2}.cpow.idle .csoc .bar{height:9px;border-radius:5px;margin:8px 0}.cpow.idle .csoc .bar i{border-radius:5px}.cpow.idle .csoc em{font-size:13px}.cpow b{font-size:22px;font-weight:700}.cpow span{font-size:11px;color:var(--mu)}
 
 /* bottom */
 .camgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
@@ -1361,8 +1365,9 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .vbat>b{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.vbat>b small{font-size:16px;color:var(--mu);margin-inline-start:2px;font-weight:600}
 .vbat .segs{flex:1;display:flex;gap:3px;min-width:0}.vbat .segs i{flex:1;height:18px;border-radius:4px;background:rgba(var(--ink),.07)}.vbat .segs i.on{background:var(--bc);box-shadow:0 0 6px -1px var(--bc)}
 .vbat.charging .segs i.on:last-of-type{animation:pendp 1.2s ease-in-out infinite}
-.vbat>ha-icon{--mdc-icon-size:22px;color:var(--bc);flex:none}.vbat.fuel.small{margin:-4px 0 12px;gap:10px}.vbat.small>b{font-size:20px}.vbat.small>b small{font-size:12px}.vbat.small .segs i{height:9px;border-radius:3px}.vbat.small .vrng b{font-size:15px}
-.vbat.small .segs{flex:1 0 104px;gap:2px}.vbat.small .vrng{flex:0 1 auto;min-width:0}.vbat.small .vrng span{text-align:end;line-height:1.2} /* the bar keeps its width: a long label wraps */
+.vbat>ha-icon{--mdc-icon-size:22px;color:var(--bc);flex:none}
+/* a plug-in hybrid: battery and fuel in two rows of the same measures (icon, %, bar, range); a long label wraps */
+.vbat.duo{display:grid;grid-template-columns:22px 76px minmax(0,1fr) 88px;gap:10px;margin:12px 0}.vbat.duo>b{font-size:32px;white-space:nowrap}.vbat.duo>b small{font-size:14px}.vbat.duo .vrng{grid-column:4;min-width:0;text-align:end}.vbat.duo .vrng span{line-height:1.2}.vbat.duo .vrng b{font-size:19px}
 .vhealth{margin:0 0 14px}.vhealth .vchip{height:32px;font-size:12.5px}.vchip.on b{color:var(--teal)}
 .cctl{display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .cbtn{display:flex;align-items:center;justify-content:center;gap:8px;height:42px;border-radius:14px;background:color-mix(in srgb,var(--green) 14%,transparent);border:1px solid color-mix(in srgb,var(--green) 45%,transparent);color:var(--green);font-weight:700;font-size:14px}
@@ -1372,6 +1377,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .vrng{display:flex;flex-direction:column;align-items:flex-end;flex:none}.vrng span{font-size:12px;color:var(--mu)}.vrng b{font-size:21px;font-weight:700;white-space:nowrap}
 .vacts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .vact{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px 12px;border-radius:18px;background:var(--panel2);border:1px solid var(--line);font-size:12.5px;font-weight:600;text-align:center;transition:background .2s,border-color .2s,transform .1s}
+.vacts.one{display:block}.vacts.one .vact{width:100%;box-sizing:border-box;flex-direction:row;justify-content:center;gap:10px;padding:8px 14px;font-size:15px}.vacts.one .vact ha-icon{width:38px;height:38px}
 .vact ha-icon{--mdc-icon-size:22px;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:rgba(var(--ink),.07)}
 .vact span{line-height:1.2;overflow-wrap:anywhere}.vact.dim{opacity:.45}.vact:active{transform:scale(.97)}
 .vact.on{border-color:color-mix(in srgb,var(--teal) 55%,transparent);background:color-mix(in srgb,var(--teal) 13%,transparent)}.vact.on ha-icon{color:var(--teal)}
@@ -1406,6 +1412,22 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .vtrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px;margin-bottom:12px}
 .vtrip div{padding:12px;border-radius:16px;background:var(--panel2);border:1px solid var(--line);display:flex;flex-direction:column;gap:2px;min-width:0}
 .vtrip span{font-size:12px;color:var(--mu)}.vtrip b{font-size:22px;font-weight:700;white-space:nowrap}.vtrip b small{font-size:12px;color:var(--mu);margin-inline-start:3px;font-weight:600}.vtrip em{font-style:normal;font-size:11.5px;color:var(--mu)}
+/* the charging schedule: the off-peak hours (two big times, a day's bar) and its switches */
+.cspeak{padding:14px;border-radius:18px;background:var(--panel2);border:1px solid var(--line);margin-bottom:6px}
+.csh{display:flex;align-items:center;gap:12px}.csh>ha-icon{--mdc-icon-size:20px;color:var(--violet);flex:none}.csh>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.csh b{font-size:14px;font-weight:600;color:var(--tx)}.csh span{font-size:12px;color:var(--mu);line-height:1.3}
+.csts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.cst{position:relative;display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:14px;background:rgba(var(--ink),.05);border:1px solid var(--line);cursor:pointer;min-width:0;transition:border-color .15s}.cst:focus-within,.cst:hover{border-color:var(--teal)}
+.cst>span{font-size:12px;color:var(--mu)}.cst>ha-icon{position:absolute;top:10px;inset-inline-end:10px;--mdc-icon-size:14px;color:var(--mu);pointer-events:none}
+/* the hour in 24 h whatever the phone's own format; the field itself lies over it, unseen, and opens the phone's clock */
+.cst b{font-size:26px;line-height:32px;font-weight:700;color:var(--hi);font-variant-numeric:tabular-nums;text-align:start}
+.cst input{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;padding:0;opacity:0;cursor:pointer;color-scheme:dark;font-size:16px}:host([look=light]) .cst input{color-scheme:light}.cst input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;margin:0;padding:0;cursor:pointer}
+.csbar{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,transparent calc(25% - .5px),var(--line) 0 calc(25% + .5px),transparent 0 calc(50% - .5px),var(--line) 0 calc(50% + .5px),transparent 0 calc(75% - .5px),var(--line) 0 calc(75% + .5px),transparent 0),rgba(var(--ink),.08)}
+.csbar i{position:absolute;inset-block:0;border-radius:6px;background:linear-gradient(90deg,var(--violet),var(--teal));transition:left .3s,width .3s}.csbar u{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--hi);box-shadow:0 0 0 2px var(--sheet)}
+.cshrs{display:flex;justify-content:space-between;margin-top:7px;font-size:11px;color:var(--mu);font-variant-numeric:tabular-nums}.cspeak.off .csbar i{opacity:.35}
+.csrow{display:flex;align-items:center;gap:14px;min-height:52px;padding:0 14px;font-size:14px}.csrow+.csrow{border-top:1px solid var(--line)}.csrow>ha-icon{--mdc-icon-size:20px;color:var(--mu);flex:none}.csrow.on>ha-icon{color:var(--teal)}.csrow>span{flex:1;min-width:0}
+.csw{all:unset;box-sizing:border-box;position:relative;flex:none;width:46px;height:28px;border-radius:14px;background:rgba(var(--ink),.14);cursor:pointer;transition:background .2s;-webkit-tap-highlight-color:transparent}.csw::after{content:'';position:absolute;inset:-9px}.csw i{position:absolute;top:4px;inset-inline-start:4px;width:20px;height:20px;border-radius:50%;background:#cbd5e1;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:inset-inline-start .2s,background .2s}
+.csw[aria-checked=true]{background:#0f9f8f}.csw[aria-checked=true] i{inset-inline-start:22px;background:#fff}.csw:disabled{opacity:.4;cursor:default}.csw:focus-visible{outline:2px solid var(--teal);outline-offset:3px}:host([look=light]) .csw:not([aria-checked=true]) i{background:#fff}
+@media (prefers-reduced-motion:reduce){.csw,.csw i,.csbar i{transition:none}}
 .vtbar{position:relative;height:10px;border-radius:5px;background:rgba(var(--ink),.07);overflow:hidden}
 .vtbar i{position:absolute;inset-block:0;inset-inline-start:0;border-radius:5px;background:color-mix(in srgb,var(--teal) 28%,transparent)}.vtbar i.now{background:linear-gradient(90deg,var(--teal),var(--green))}
 /* device cards (panels/device.js): an appliance's picture and what it is doing, its doors and warnings, then its controls */
@@ -1435,7 +1457,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .cnum.aprng{flex-wrap:wrap;row-gap:4px}.cnum.aprng>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.cnum.aprng input{flex:1 0 100%}.apcard .vcts+.cctl{margin-top:10px}.apcard .vct{padding:11px 12px}.apcard .vct b{font-size:13px;line-height:1.25}.apcard .vtrip{margin:0}.apcard .vtrip b{font-size:18px}.apcard .vtrip div{cursor:pointer}.apcard .vtrip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .apcare{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 10px;padding:10px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);margin-bottom:6px;font-size:12.5px;cursor:pointer}.apcare ha-icon{color:var(--mu)}.apcare b{font-size:11.5px;color:var(--mu)}.apcare .vtbar{grid-column:1/-1;height:5px}.apcard>.almore{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:10px;margin-bottom:0}.apcard>.almore ha-icon{--mdc-icon-size:16px}.apcard>.almore+.mrow{margin-top:8px}
 .aprow b{flex:none;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.aprow ha-icon.apch{--mdc-icon-size:18px;opacity:.6}[dir=rtl] .aprow ha-icon.apch{transform:scaleX(-1)}.aprow .apw{--mdc-icon-size:17px;color:var(--amber)!important}.aprow .pow{margin:-6px 0}.aprow .pow ha-icon{color:inherit}
-@media (max-width:520px){.vacts{grid-template-columns:repeat(3,minmax(0,1fr))}.vname{font-size:24px}.vbat>b{font-size:38px}.vstat b{font-size:17px}.vstage{grid-template-columns:1fr minmax(120px,1.3fr) 1fr}.vcar{min-height:220px}.vct{padding:12px}}
+@media (max-width:520px){.vacts{grid-template-columns:repeat(3,minmax(0,1fr))}.vname{font-size:24px}.vbat>b{font-size:38px}.vbat.duo{grid-template-columns:22px 64px minmax(0,1fr) 84px;gap:9px}.vbat.duo .vrng span{font-size:11.5px}.vbat.duo>b{font-size:28px}.vbat.duo .segs{gap:2px}.vstat b{font-size:17px}.vstage{grid-template-columns:1fr minmax(120px,1.3fr) 1fr}.vcar{min-height:220px}.vct{padding:12px}}
 :host([look=light]) .vcabin{background:#e8ebf0}:host([look=light]) .vtire:not(.low),:host([look=light]) .vcap,:host([look=light]) .vlock{background:rgba(255,255,255,.88);color:#0f172a}
 
 /* ---------- Music (panels/media.js) ---------- */

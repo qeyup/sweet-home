@@ -1140,9 +1140,18 @@ try {
     cfg({ vehicle_card: false }); await settle(); card._setTab('car'); await wait(150); out.noVehicle = !vis('vehicle') && vis('car');
     cfg({ charging_card: false }); await settle(); card._setTab('car'); await wait(150); out.noCharging = vis('vehicle') && !vis('car');
     cfg({ trip_card: false }); await settle(); card._setTab('car'); await wait(150); out.noTrip = !vis('cartrip') && vis('vehicle');
+    // the charging schedule: the hours, the day's bar (over midnight: in two), a new hour sent once; header: false: no greeting nor clock
+    { const h0 = card._hass._raw || card._hass, st = { ...h0.states }, put = (id, state) => { st[id] = { entity_id: id, state, attributes: {} }; }; put('time.cs_a', '23:30:00'); put('time.cs_b', '07:00:00'); put('switch.cs_o', 'on');
+      window.calls = []; card.hass = { ...h0, states: st };
+      card.setConfig({ ...c0, header: false, panels: { ...c0.panels, car: { ...c0.panels.car, show_location: false, buttons: ['lock'], schedule: { start: 'time.cs_a', end: 'time.cs_b', only: 'switch.cs_o', switches: ['switch.cs_o'] } } } }); await settle(); card._setTab('car'); await wait(150);
+      const q = s => R.querySelector('#carsched ' + s), i = q('input'); out.sched = vis('carsched') && q('.cst b').textContent === '23:30' && R.querySelectorAll('#carsched .csbar i').length === 2 && R.querySelectorAll('#carsched .csw[aria-checked=true]').length === 2;
+      out.lockOnly = R.querySelectorAll('#vehicle .vacts.one .vact').length === 1 && !R.querySelector('#vehicle .vstat.loc');
+      out.noHeader = getComputedStyle(R.querySelector('.top')).display === 'none';
+      i.value = '01:15'; i.dispatchEvent(new Event('change', { bubbles: true })); await wait(1100); out.schedSet = q('.cst b').textContent === '01:15' && JSON.stringify(window.calls) === '[["time","set_value",{"entity_id":"time.cs_a","time":"01:15:00"}]]';
+      card.hass = h0; card.setConfig(c0); await settle(); out.noSched = !vis('carsched') && getComputedStyle(R.querySelector('.top')).display !== 'none'; }
     cfg({ vehicle_card: false, charging_card: false, trip_card: false }); await settle(); out.noTab = !card._tabOn('car');
     card.setConfig(c0); await settle(); card._setTab('car'); await wait(150);
-    return Object.values(out).every(Boolean) || JSON.stringify(out);
+    return Object.values(out).every(x => x === true || (x && typeof x !== 'string')) || JSON.stringify(out);
   }); check('Car tab: the Charging card draws the picked model from the side; each card has its own switch (all off: no Car tab)', r === true, r); }
   { const r = await p.evaluate(async () => {
     // Charging: energy and cost worked out from the charger's meter and the Energy settings' price; a tap on one opens the
@@ -1225,9 +1234,9 @@ try {
     card.hass = { ...h, states: { ...h.states, 'sensor.x_fuel': S('sensor.x_fuel', '18', { unit_of_measurement: '%', friendly_name: 'Fuel level' }), 'sensor.x_fuel_range': S('sensor.x_fuel_range', '210', { unit_of_measurement: 'km', friendly_name: 'Fuel range' }) } };
     card.setConfig({ ...c0, panels: { ...c0.panels, car: { ...c0.panels.car, fuel: 'sensor.x_fuel', fuel_range: 'sensor.x_fuel_range' } } }); await settle(); card._setTab('car'); await wait(150);
     const bars = () => [...R.querySelectorAll('#vehicle .vbat')];
-    out.phev = bars().length === 2 && bars()[1].classList.contains('small') && bars()[1].textContent.includes('18') && bars()[1].textContent.includes('Fuel range') && bars()[0].textContent.includes('64');
+    out.phev = bars().length === 2 && bars().every(b => b.classList.contains('duo') && !!b.querySelector(':scope > ha-icon')) && bars()[0].textContent.includes('Electric range') && bars()[1].textContent.includes('18') && bars()[1].textContent.includes('Fuel range') && bars()[0].textContent.includes('64');
     card.setConfig({ ...c0, panels: { ...c0.panels, car: { auto: false, name: 'Golf', model: 'generic_hatch', lock: 'lock.model_y_lock', fuel: 'sensor.x_fuel', fuel_range: 'sensor.x_fuel_range' } } }); await settle(); card._setTab('car'); await wait(150);
-    out.ice = bars().length === 1 && bars()[0].classList.contains('fuel') && !bars()[0].classList.contains('small') && bars()[0].textContent.includes('210') && R.getElementById('car').style.display === 'none';
+    out.ice = bars().length === 1 && bars()[0].classList.contains('fuel') && !bars()[0].classList.contains('duo') && bars()[0].textContent.includes('210') && R.getElementById('car').style.display === 'none';
     card.setConfig(c0); await settle(); card.hass = h; card._setTab('car'); await wait(150);
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Car tab: start / stop charging, charge limit and current sliders, 12 V battery, service and software, fuel bars (hybrid, petrol)', r === true, r); }

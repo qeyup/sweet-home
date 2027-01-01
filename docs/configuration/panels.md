@@ -152,7 +152,8 @@ editor). With no `device`, a car is found on its own (a device with an odometer 
   a second tap). Under the battery: a **fuel** bar for a plug-in hybrid (`fuel`, `fuel_range`; a petrol or diesel car
   shows the fuel bar alone), and health chips: the **12V battery** (`battery_12v`), the next **service** (`service`: a
   date, a distance or days; amber when it is close) and the **software** (`software`, an `update` entity: tap it to
-  see the release notes and install).
+  see the release notes and install). `buttons`: which of the buttons show, any of `lock`, `climate`, `flash`, `horn`, `find`, `windows`, `boot`, `frunk`, `port` (default: all the car has;
+  one alone takes the full width, `[]`: none). `show_location: false`: no place beside the car nor under its name (Find car stays).
 - **Climate & comfort** (a popup: tap the car's **A/C** button or its cabin temperature): the cabin seen from above with the seats glowing as they heat or cool, the climate target
   (− / +), A/C, fresh air, steering wheel and battery heating, defrost, and each seat (tap to step off → low → high).
 - **Charging**: your car from the side (the same model, body style and color as the Car card), charging power, time left, battery and range, **Start / Stop charging** (`charge_switch`, or
@@ -172,6 +173,15 @@ editor). With no `device`, a car is found on its own (a device with an odometer 
     added, with energy, cost and price per kWh, a chart, and the meter they are read from. Charges of about the last 9 days are timed to 5 minutes, older ones to the hour.
   - A sensor of your own (`energy_per_charge`, `cost_per_charge`, `energy_month`…) shows its own number on the card in place of the
     worked-out one; it is listed in the history too.
+- **Charging schedule** (only with `schedule`, set in YAML): the off-peak hours as two times (tap one to change it), a bar of the day with the time now, and switches:
+  ```yaml
+  schedule:
+    start: time.car_off_peak_start   # a time or input_datetime entity
+    end: time.car_off_peak_end
+    only: switch.car_off_peak_only   # charge only in those hours (optional)
+    switches: # optional: ids, or { entity, name }
+      - switch.car_scheduled_charge
+  ```
 - **Since last charge**: from the last 30 days of history: the level it was charged to, the battery used, the distance
   driven, kWh per 100 km and the range a full battery gives at that rate (`capacity`: the battery's usable kWh).
 - `model`: the car drawn (about 75 models: BYD, Tesla, Hyundai, Kia, Toyota, Nissan, Volkswagen, Geely, Zeekr, Deepal,

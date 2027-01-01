@@ -27,6 +27,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - Sweet Home 3D: a room's ball opens the list of its devices, a row each, in the lower half of the window, with the camera on the room; tapping one takes the camera to it. The room's readings are under its name. `room_popup: full` brings back everything in the room with its controls.
 
 ### Fixed
+- Your own cards: a map's marker is red and stands out on a light map; switches and time fields are dark like the rest.
 - Car tab: the fuel bar no longer shrinks to a few lines on phones when its label is long.
 - Your own cards: a map's marker is solid, so it stands out on the map.
 - The clock, the date and the Car tab's numbers are in the card's language (`language`) when it is not Home Assistant's.
@@ -86,8 +87,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - 3D view on a phone: two fingers move and zoom the house also when one of them lands on a room's label, and lifting one of them goes on with the other.
 - Pop-ups on a phone: the last rows are no longer hidden behind the phone's own bottom bar in the Home Assistant app.
 - Room panel: an entity linked to several pieces is listed once, and a car's other entities show their own state (only the first one tells if it is parked).
+- Car tab: a **Charging schedule** card (`panels.car.schedule`): the off-peak hours as two big times to tap and a bar of the day, and the switches that go with them.
+- `header: false`: a card with no greeting, clock and chips at its top, so it starts at its first card.
+- Car tab: `buttons` (`panels.car`) picks the buttons under the car, e.g. `[lock]`; one alone takes the full width.
+- Car tab: `show_location: false` (`panels.car`): no place beside the car's picture nor under its name; Find car stays.
 
 ### Changed
+- Car tab, a plug-in hybrid: the battery and the fuel are two rows alike, each with its icon, %, bar and range (“Electric range”, “Fuel range”).
+- Charging card: nothing charging (0 W) shows the battery and the range only, with no “0 W · charger idle”.
 - Car tab: the odometer has a counter for its icon, not a speedometer, and says what it counts (“km driven”).
 - Sweet Home 3D filling the window: the version is no longer under the 3D view but at the end of a room's pop-up.
 

@@ -2527,3 +2527,9 @@ test('the sky round the house: where the sun is on the plan, and the light by ho
   assert.ok(moodOf(20, 'snowy').snow && moodOf(20, 'pouring').rain > moodOf(20, 'rainy').rain && moodOf(20, 'fog').fog && moodOf(20, 'lightning').storm);
   for (const w of [...Object.keys(WEATHER), 'unavailable', undefined]) for (const el of [-90, -18, -5, 0, 3, 45, 90]) assert.ok(Object.values(moodOf(el, w)).flat().every(Number.isFinite), `${w} ${el}`);
 });
+test('Car: the charging schedule card: times, switches, and nothing for what is not one', () => {
+  const H = { states: { 'sensor.b': { entity_id: 'sensor.b', state: '50', attributes: {} } }, entities: {}, devices: {}, areas: {}, floors: {} };
+  const of = schedule => buildModel({ panels: { car: { battery: 'sensor.b', schedule } } }, H).E.car.schedule;
+  assert.deepEqual(of({ start: 'time.a', end: 'time.b', only: 'switch.o', switches: ['switch.c', { entity: 'switch.d', name: 'D' }, 'light.x', null] }), { start: 'time.a', end: 'time.b', only: 'switch.o', rows: [{ id: 'switch.c', name: null }, { id: 'switch.d', name: 'D' }] });
+  assert.equal(of(undefined), null); assert.equal(of({ start: 'time.a' }), null);
+});
