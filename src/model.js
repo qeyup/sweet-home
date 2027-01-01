@@ -1424,7 +1424,7 @@ export function buildModel(cfg = {}, hass) {
   // The car (Car tab): `panels.car`. Its entities are found on the car's device — `device`, else the device of the
   // battery / range / lock / tracker picked, else (unless `auto: false`) a device that has an odometer or a range and
   // a lock or a tracker. What is picked wins over what is found. `model` (car.js CAR_MODELS, or "auto": from the
-  // device's own name) draws the picture; `image` / `cabin_image` put a photo of your own in its place.
+  // device's own name) draws the picture; `image` / `side_image` / `cabin_image` put a photo of your own in its place.
   function carEntities() {
     const off = P.car === false, given = k => CAR[k] || null;
     const devOf = id => (id ? R.ents[id]?.device_id : null);
@@ -1453,7 +1453,7 @@ export function buildModel(cfg = {}, hass) {
       return null;
     };
     const E2 = {
-      device: dev, model: M, modelKey: M?.key || null, image: given('image'), cabinImage: given('cabin_image'), drawing: CAR.picture === 'drawing',
+      device: dev, model: M, modelKey: M?.key || null, image: given('image'), sideImage: given('side_image'), cabinImage: given('cabin_image'), drawing: CAR.picture === 'drawing',
       name: CAR.name || (M ? M.model && M.brand ? `${M.brand} ${M.model}` : M.model : null) || D.name_by_user || D.name || null,
       brand: CAR.brand || M?.brand || D.manufacturer || '', kind: CAR.kind || carKind(M),
       color: hex(CAR.color) || M?.color || null, capacity: Number(CAR.capacity) > 0 ? Number(CAR.capacity) : null,

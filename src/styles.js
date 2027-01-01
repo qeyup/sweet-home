@@ -17,7 +17,7 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 /* phones: no grey rectangle from the browser on a tap (it ignores rounded corners); the card's own press effect shows instead */
 :host{-webkit-tap-highlight-color:transparent}
 @media (hover:none){:host([look=light]) :is(.tile,.ibtn,.pick,.opt,.gl,.abtn):active{filter:brightness(.93)}:is(.tile,.abtn,.lrow,.mrow,.valve,.dev,.go):active{transform:scale(.97);transition:transform .1s}}
-@media (pointer:coarse){.fl.act{animation-timing-function:steps(8)}.pulse,.valve.on .drops{animation-timing-function:steps(6)}.np.playing .eq i{animation-timing-function:steps(4)}.car.charging .cbarf{animation-timing-function:steps(12)}} /* battery: looping effects in steps (fewer redraws) on phones / tablets */
+@media (pointer:coarse){.fl.act{animation-timing-function:steps(8)}.pulse,.valve.on .drops{animation-timing-function:steps(6)}.np.playing .eq i{animation-timing-function:steps(4)}.car.charging .cbarf,.car.charging .cphoto i::after{animation-timing-function:steps(12)}} /* battery: looping effects in steps (fewer redraws) on phones / tablets */
 .top{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:18px;flex-wrap:wrap}
 .greet{font-size:15px;color:var(--mu);font-weight:500;letter-spacing:.2px}
 .clock{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
@@ -999,6 +999,12 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .carviz .tire{fill:#040506;stroke:#1f2937;stroke-width:1.4}.carviz .rim{fill:#30353d}.carviz .lip{fill:none;stroke:#aab2bd;stroke-width:.7}.carviz .spoke{stroke:#d7dde4;stroke-width:1.4;stroke-linecap:round}.carviz .hub{fill:#15181c;stroke:#c7cdd5;stroke-width:.8}
 .carviz .cbar{fill:rgba(var(--ink),.08)}.carviz .cbarf{fill:url(#cg)}
 .car.charging .cbarf{animation:charge 2s ease-in-out infinite}.car.charging .body{stroke:var(--green);filter:drop-shadow(0 0 6px rgba(52,211,153,.5))}
+/* a picture of your own there (side_image), with the same glow and moving bar while it charges */
+.cphoto{width:62%;max-width:270px;flex:none}.cphoto img{display:block;width:100%;max-height:190px;object-fit:contain;transition:filter .3s}
+.cphoto i{display:block;position:relative;overflow:hidden;width:64px;height:4px;margin:8px auto 0;border-radius:2px;background:rgba(var(--ink),.08)}
+.cphoto i::after{content:"";position:absolute;inset:0;border-radius:2px;background:linear-gradient(90deg,#34d399,#22d3ee);transform:translateX(-101%)}
+.car.charging .cphoto img{filter:drop-shadow(0 0 7px rgba(52,211,153,.55))}.car.charging .cphoto i::after{animation:cphoto 2s ease-in-out infinite}
+@keyframes cphoto{to{transform:none}}
 @keyframes charge{0%{width:0}100%{width:64px}}
 .cpow{display:flex;flex-direction:column}.cpow b{font-size:22px;font-weight:700}.cpow span{font-size:11px;color:var(--mu)}
 

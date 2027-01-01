@@ -1124,6 +1124,9 @@ try {
     const vis = id => { const e = R.getElementById(id); return !!e && e.style.display !== 'none'; };
     out.allOn = vis('vehicle') && vis('car');
     const cfg = o => card.setConfig({ ...c0, panels: { ...c0.panels, car: { ...c0.panels.car, ...o } } });
+    // side_image: a picture of your own instead of the drawing, on this card only
+    cfg({ side_image: 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=#"x' }); await settle(); card._setTab('car'); await wait(150);
+    out.sideImage = R.querySelector('#car .cphoto img')?.getAttribute('src').endsWith('#"x') && !R.querySelector('#car .carviz svg path.body') && !R.querySelector('#vehicle .vimg');
     cfg({ vehicle_card: false }); await settle(); card._setTab('car'); await wait(150); out.noVehicle = !vis('vehicle') && vis('car');
     cfg({ charging_card: false }); await settle(); card._setTab('car'); await wait(150); out.noCharging = vis('vehicle') && !vis('car');
     cfg({ trip_card: false }); await settle(); card._setTab('car'); await wait(150); out.noTrip = !vis('cartrip') && vis('vehicle');

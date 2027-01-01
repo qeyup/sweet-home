@@ -253,7 +253,7 @@ export class CarPanels {
     return `<div class="ch">${ic('mdi:ev-station')}<h3>${tr('Charging')}</h3><span class="pill" style="--c:${ch ? '#34d399' : '#94a3b8'}" ${C.parking ? `data-act="more" data-id="${C.parking}"` : ''}>${ch ? tr('Charging') : esc(tr(pretty(this.v(C.parking) || 'Idle')))}</span></div>
       <div class="car ${ch ? 'charging' : ''}">
         <div class="carviz" data-act="more" data-id="${C.power || C.charging || C.battery}"${C.time ? ` data-id2="${C.time}"` : ''}>
-          ${carSide(this._carM(), ch)}
+          ${C.sideImage ? `<div class="cphoto"><img src="${esc(C.sideImage)}" alt="${esc(C.name || tr('Car'))}"><i></i></div>` : carSide(this._carM(), ch)}
           <div class="cpow"><b>${fmtW(kw ? p * 1000 : p)}</b><span>${ch ? tr('charging') + (C.time && this.ok(C.time) ? ' · ' + esc(this.v(C.time)) : '') : tr('charger idle')}</span>
             ${soc != null ? `<div class="csoc" data-act="more" data-id="${C.battery}"${C.range ? ` data-id2="${C.range}"` : ''}><div class="bar"><i style="width:${clamp(soc, 0, 100)}%;background:${soc < 20 ? '#f43f5e' : soc < 40 ? '#fbbf24' : '#34d399'}"></i></div><em>${Math.round(soc)}%${rng ? ` · ${rng}` : ''}</em></div>` : rng ? `<div class="csoc"><em>${rng}</em></div>` : ''}
           </div>

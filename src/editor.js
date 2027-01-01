@@ -3692,7 +3692,7 @@ class SweetHomeCardEditor extends HTMLElement {
       // the car: the model its picture is drawn as, a photo of your own, its device (everything else is found on it)
       car: [{ name: 'model', selector: { select: { mode: 'dropdown', options: [{ value: '', label: t('Automatic (from the car’s device)') }, ...CAR_MODELS.map(m => ({ value: m.key, label: m.brand ? m.name : t('Other: {0}', t(m.model)) }))] } } },
         { name: 'name', selector: { text: {} } }, { name: 'color', selector: { color_rgb: {} } },
-        { name: 'device', selector: { device: {} } }, { name: 'image', selector: { text: {} } }, { name: 'cabin_image', selector: { text: {} } },
+        { name: 'device', selector: { device: {} } }, { name: 'image', selector: { text: {} } }, { name: 'side_image', selector: { text: {} } }, { name: 'cabin_image', selector: { text: {} } },
         { type: 'grid', name: '', schema: [{ name: 'drive', selector: sel([['', t('Automatic (from your country)')], ['left', t('Left-hand drive')], ['right', t('Right-hand drive')]]) },
           { name: 'capacity', selector: { number: { min: 10, max: 250, step: 0.1, unit_of_measurement: 'kWh', mode: 'box' } } }] },
         { name: 'charging', selector: { entity: { domain: ['binary_sensor', 'switch', 'input_boolean', 'sensor'] } } }, { name: 'power', selector: { entity: { domain: 'sensor', device_class: 'power' } } },
@@ -4045,6 +4045,7 @@ class SweetHomeCardEditor extends HTMLElement {
             status: 'Status (parked, driving…)', time: k === 'car' ? 'Charging time / time left' : 'Watering time', zones: 'Valves (one per zone)', entrances: 'Gates, garage doors, barriers, shutters', doors_view: 'Doors view', doors_timeline: 'Timeline bars', doors_hours: 'Timeline span', trend_hours: 'Tank trend from the last', locks: 'Locks', notification: 'Reminder notification', interval: 'Water every', weekday: 'Day of the week', tomorrow: 'Water tomorrow (switch)', next: 'Next watering', energy_meter: 'Charger’s energy meter', price: 'Price per kWh', month_start_day: 'Month starts on day', energy_per_charge: 'This charge: energy', cost_per_charge: 'This charge: cost', energy_month: 'This month: energy',
             cost_month: 'This month: cost', energy_year: 'This year: energy', cost_year: 'This year: cost',
             model: 'Car model (draws its picture)', device: 'The car’s device (empty: found from the entities below)', image: 'Your own picture of the car from above (URL, e.g. /local/car.png; empty: drawn)',
+            side_image: 'Your own picture of the car for the Charging card (URL, e.g. /local/car-side.png; empty: drawn)',
             cabin_image: 'Your own picture of the cabin (URL; empty: drawn)', drive: 'Steering wheel side', capacity: 'Battery capacity (for kWh used since the last charge)',
             lock: k === 'car' ? 'Lock' : undefined, location: 'Location tracker', odometer: 'Odometer', inside_temp: 'Cabin temperature', outside_temp: 'Outside temperature', pm25: 'PM2.5 (air quality)',
             power_state: 'Car on / off (or gear)', sentry: 'Sentry / guard mode', sunroof: 'Sunroof', windows: 'Windows', boot: 'Boot / trunk', frunk: 'Frunk', charge_port: 'Charge port', plugged: 'Cable plugged in',

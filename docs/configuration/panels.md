@@ -181,7 +181,8 @@ editor). With no `device`, a car is found on its own (a device with an odometer 
 - The Hyundai Tucson is a realistic picture, in the car's `color`, with what is open marked on it; `picture: drawing` goes back to
   the drawing the other models have.
 - `color` (`#hex`; not set: the model's usual color), `name`, `image` / `cabin_image` (your own picture instead of the
-  drawing, seen from above with the front at the top), `drive` (`left` / `right`; not set: from your country),
+  drawing, seen from above with the front at the top), `side_image` (your own picture on the Charging card, from the side or at an
+  angle, best with a transparent background), `drive` (`left` / `right`; not set: from your country),
   `charge_port_side` (`left` / `right`).
 
 ## Water
