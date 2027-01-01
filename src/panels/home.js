@@ -128,7 +128,8 @@ export class HomePanels {
     if (this._alertCount == null) this._alertCount = this._alertSections().reduce((n, x) => n + x[3].length, 0);
     if (E.lab.status && this.s(E.lab.status) && !this.on(E.lab.status)) { badge.system = '!'; say.system = tr('Offline'); }
     else if (this._alertCount) { badge.system = this._alertCount; say.system = tr('{0} alerts', this._alertCount); }
-    return this._tabList().map(([k, n, i]) => {
+    const list = this._tabList(); if (list.length === 1 && list[0][0] !== 'home') return ''; // one tab and no Home (home_tab: false): no bar
+    return list.map(([k, n, i]) => {
       const name = esc(tr(n) + (say[k] ? ' · ' + say[k] : ''));
       return `<button class="tb${this._tab === k ? ' on' : ''}${glow[k] ? ' glow' : ''}" data-act="tab" data-tab="${k}" role="tab" aria-selected="${this._tab === k}" aria-label="${name}" title="${name}"${glow[k] ? ` style="--g:${glow[k]}"` : ''}>
       <span class="ti">${ic(i)}${badge[k] != null ? `<i class="bd ${k === 'calendar' || k === 'media' ? 'info' : 'warn'}" aria-hidden="true">${badge[k]}</i>` : ''}</span><span class="tl">${tr(n)}</span></button>`;

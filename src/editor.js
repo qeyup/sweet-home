@@ -4162,7 +4162,7 @@ class SweetHomeCardEditor extends HTMLElement {
         if (j < 0 || j >= L.length) return; [L[a], L[j]] = [L[j], L[a]]; saveTabs(L);
       }));
       out[tab] = g.querySelector('.sh-tgb');
-      if (tab === 'home') out[tab].insertAdjacentHTML('beforeend', `<div class="sh-hint">${t('Always shown: the 3D house.')}</div>`);
+      if (tab === 'home' && C.home_tab !== false) out[tab].insertAdjacentHTML('beforeend', `<div class="sh-hint">${t('Always shown: the 3D house.')}</div>`);
       if (cards.length > 1) { // the order of this tab's cards, under its panels
         const L = curCards(tab), custom = Array.isArray(C.card_order?.[tab]);
         const det = document.createElement('details'); det.className = 'sh-panel sh-cobox'; det.dataset.coTab = tab; det.open = coOpen.has(tab);

@@ -202,7 +202,11 @@ export class SweetHomeCard extends HTMLElement {
   }
   // which tabs have at least one card to show
   _secOff(id) { const sec = this._sections?.find(x => x.el.id === id); return !sec || !!sec.off; }
-  _tabOn(k) { return k === 'home' || (TAB_SECS[k] || []).some(id => !this._secOff(id)) || (!this._solo && this._config?.panels?.cards !== false && ownCardIds(this._config, k).length > 0); } // a tab with only your own cards shows too
+  _tabOn(k) { return k === 'home' ? !this._homeOff() : (TAB_SECS[k] || []).some(id => !this._secOff(id)) || (!this._solo && this._config?.panels?.cards !== false && ownCardIds(this._config, k).length > 0); } // a tab with only your own cards shows too
+  // `home_tab: false`: no Home tab and no 3D house, for a card with only the car, the energy… (it stays when no other tab has anything to show)
+  _homeOff() { return !this._solo && this._config?.home_tab === false && ALL_TABS.some(([k]) => k !== 'home' && this._tabOn(k)); }
+  // the tab shown first: the one picked (`start_tab`), else Home, else the first there is
+  _firstTab() { const s = MODEL?.startTab; return !this._solo && s && this._tabOn(s) ? s : this._homeOff() ? this._tabList()[0][0] : 'home'; }
   // in the order picked (`tab_order`: the tabs it names first, then the rest as usual). The Water tab is named after what
   // it holds: "Water & Garden" (both cards), "Water" (no irrigation) or "Garden" (irrigation only); the Calendar tab too:
   // "Calendar & To-do", "Calendar" or "To-do"
@@ -272,7 +276,7 @@ export class SweetHomeCard extends HTMLElement {
     if (!this._visH) {
       this._visH = () => {
         if (document.hidden) { this._hiddenAt = Date.now(); this._unmountCams(); return; }
-        if (this._hiddenAt && Date.now() - this._hiddenAt > 60e3 && this._tab !== 'home') { this._select?.(null); this._setTab(MODEL?.startTab && this._tabOn(MODEL.startTab) ? MODEL.startTab : 'home'); }
+        if (this._hiddenAt && Date.now() - this._hiddenAt > 60e3 && this._tab !== 'home') { this._select?.(null); this._setTab(this._firstTab()); }
         this._hiddenAt = 0; this._refreshCams(true);
         this._glCheck(); // back from the background: the 3D view may have lost its WebGL context on the way
       };
@@ -608,7 +612,7 @@ export class SweetHomeCard extends HTMLElement {
     }
     this._mountOwn();
     const kt = this._keepTab; this._keepTab = null;
-    this._setTab(this._solo ? 'home' : kt && this._tabOn(kt) ? kt : MODEL.startTab && this._tabOn(MODEL.startTab) ? MODEL.startTab : 'home');
+    this._setTab(!this._solo && kt && this._tabOn(kt) ? kt : this._firstTab());
     this._syncHold(); // folded in the editor's preview, and the tab being changed opened
     const L = MODEL.levels || [{ level: 0 }];
     this._focus = this._focusId();
@@ -635,7 +639,7 @@ export class SweetHomeCard extends HTMLElement {
       try { this._three.renderer.render(this._three.scene, this._three.cam); } catch (e) { /* next frame */ }
       this._three._wake?.();
       if (this._mode && this._mode !== 'lights') this._setMode(this._mode); // the mode buttons of the new page
-    } else this._init3d();
+    } else if (this._tab === 'home' || !this._homeOff()) this._init3d(); // without the Home tab the 3D house isn't loaded (_setTab does, if the editor opens it)
     this._defsJSON = defsNow;
     this._hintShow();
     this._renderLevels();
@@ -757,6 +761,7 @@ export class SweetHomeCard extends HTMLElement {
     const bar = this.$?.('tabs'), btn = bar?.querySelector('.tb.on');
     if (bar && btn && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: btn.offsetLeft - (bar.clientWidth - btn.offsetWidth) / 2, behavior: 'smooth' });
     if (this._sections) this._update(); // render the cards of the tab being opened
+    if (t === 'home' && this._built && !this._three && this._config?.home_tab === false) this._init3d();
     if (dir) this._scrollUp();
     if (t === 'security') this._refreshCams(true); else this._unmountCams();
     if (t !== 'home' && this._sel) this._select(null);

@@ -1124,6 +1124,13 @@ try {
     const vis = id => { const e = R.getElementById(id); return !!e && e.style.display !== 'none'; };
     out.allOn = vis('vehicle') && vis('car');
     const cfg = o => card.setConfig({ ...c0, panels: { ...c0.panels, car: { ...c0.panels.car, ...o } } });
+    // home_tab: false: no Home tab nor 3D house; with only the car left, no tab bar either; back with the option gone
+    const P0 = Object.fromEntries(['calendar', 'security', 'climate', 'energy', 'water', 'irrigation', 'media', 'media_server', 'music', 'tv_light', 'homelab', 'devices', 'attention', 'timeline', 'zigbee', 'cameras'].map(k => [k, false]));
+    card.setConfig({ ...c0, home_tab: false }); await settle(); out.noHome = !card._tabList().some(t => t[0] === 'home') && card._tab !== 'home' && !!R.querySelector('#tabs .tb') && !R.querySelector('#tabs [data-tab=home]');
+    card.setConfig({ ...c0, home_tab: false, panels: { ...P0, car: c0.panels.car } }); await settle(); await wait(100);
+    out.onlyCar = card._tabList().map(t => t[0]).join() === 'car' && card._tab === 'car' && vis('vehicle') && getComputedStyle(R.getElementById('tabs')).display === 'none' || card._tabList().map(t => t[0]).join();
+    card.setConfig({ ...c0, home_tab: false, panels: { ...P0, car: false } }); await settle(); out.homeKept = card._tab === 'home' && card._tabOn('home');
+    card.setConfig(c0); await settle(); out.homeBack = card._tabOn('home') && !!R.querySelector('#tabs [data-tab=home]') && !!card._three;
     // side_image: a picture of your own instead of the drawing, on this card only
     cfg({ side_image: 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=#"x' }); await settle(); card._setTab('car'); await wait(150);
     out.sideImage = R.querySelector('#car .cphoto img')?.getAttribute('src').endsWith('#"x') && !R.querySelector('#car .carviz svg path.body') && !R.querySelector('#vehicle .vimg');

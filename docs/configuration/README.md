@@ -64,6 +64,7 @@ More in [Styling](styling.md).
 | Option | Description |
 |---|---|
 | `start_tab` | The tab shown first: `home` / `calendar` / `security` / `climate` / `energy` / `car` / `water` / `media` / `system` |
+| `home_tab` | `false`: no Home tab and no 3D house, for a card with only the car, the energy… With one tab left the tab bar goes too. Ignored when no other tab has anything to show. |
 | `tab_order` | The order of the tabs, e.g. `[home, calendar, security]` (named tabs first, the rest after them as usual). Card editor: Tabs & panels → ↑ / ↓ on each tab. |
 | `tab_labels` | The tab bar: `auto` (default: icons and labels; icons only when the card is 760 px wide or less), `always` (labels everywhere; the bar scrolls if they don't fit), `icons` (icons only, everywhere), `stacked` (on phones, a small label under each icon). A red counter on a tab's icon means something needs attention (doors open, water tank low, alerts); a glowing icon means something is running (AC, car charging, TV playing). Card editor: Look & access → Tab bar labels. |
 | `tab_badge` | Where a tab's counter sits on its icon: `top` (default, top corner) or `bottom` (bottom corner). Card editor: Look & access → Tab counters. |
