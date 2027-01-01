@@ -15,7 +15,7 @@ import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, 
 import { VIEW_MODES, CARD_ORDER, tankRate, movePiece, groupParts, clipBox } from '../src/model.js';
 import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
 import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEntityId, dashKey, similarEntity } from '../src/repairs.js';
-import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
+import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge, carCorners } from '../src/car.js';
 import { carSide, carPhoto, carFront } from '../src/carart.js';
 import { faceName, faceSensors, lastFace } from '../src/faces.js';
 import { isPeopleCount, peopleSensors, peopleIn } from '../src/people.js';
@@ -2353,6 +2353,10 @@ test('Charging card: the car from the side, drawn from its body style and color'
   assert.ok(ph().includes('fill="#717780"') && !ph().includes('class="open"') && !ph().includes('class="lights"') && !ph().includes('<x>'));
   assert.equal(ph({ open: all }).match(/class="open"/g).length, 5); assert.ok(ph({ flash: true }).includes('class="lights"') && ph({ charging: true }).includes('cport'));
   assert.ok(!/NaN|undefined/.test(ph({ open: all, flash: true, charging: true })));
+  const wd = windows => ph({ open: { windows } }).match(/class="open" d="([^"]*)"/)?.[1].split('M').length - 1; // only the open window; all of them when it is not known which
+  assert.deepEqual([wd({ fl: true }), wd({ rl: true, rr: true }), wd(true)], [1, 2, 4]);
+  const at = L => carCorners(L.map(x => 'cover.ventanilla_' + x)); assert.deepEqual(at(['trasera_derecha', 'delantera_izquierda', 'delantera_derecha', 'trasera_izquierda']), { rr: 'cover.ventanilla_trasera_derecha', fl: 'cover.ventanilla_delantera_izquierda', fr: 'cover.ventanilla_delantera_derecha', rl: 'cover.ventanilla_trasera_izquierda' });
+  assert.ok(carCorners(['cover.a', 'cover.b', 'cover.c', 'cover.d'], id => ({ 'cover.a': 'Front left window', 'cover.b': 'Front right window', 'cover.c': 'Rear left window', 'cover.d': 'Rear right window' })[id])); assert.equal(at(['1', '2', '3', '4']), null); assert.equal(at(['delantera_izquierda', 'trasera_izquierda']), null);
   const so = open => carPhoto({ name: 'Tucson' }, { car: 'data:a', paint: 'data:b', sunroof: 'data:c' }, { open });
   assert.ok(so(all).includes('href="data:c"') && so(all).match(/class="open"/g).length === 4 && !so({}).includes('data:c'));
   const fr = c => carFront({ name: 'Tucson <x>', color: '#54585f' }, { car: 'data:a', paint: 'data:b' }, c);
@@ -2532,4 +2536,7 @@ test('Car: the charging schedule card: times, switches, and nothing for what is 
   const of = schedule => buildModel({ panels: { car: { battery: 'sensor.b', schedule } } }, H).E.car.schedule;
   assert.deepEqual(of({ start: 'time.a', end: 'time.b', only: 'switch.o', switches: ['switch.c', { entity: 'switch.d', name: 'D' }, 'light.x', null] }), { start: 'time.a', end: 'time.b', only: 'switch.o', rows: [{ id: 'switch.c', name: null }, { id: 'switch.d', name: 'D' }] });
   assert.equal(of(undefined), null); assert.equal(of({ start: 'time.a' }), null);
+  // `windows`: one entity as before, or a list
+  const win = windows => { const C = buildModel({ panels: { car: { battery: 'sensor.b', windows } } }, H).E.car; return [C.windows, C.windowList]; };
+  assert.deepEqual([win('cover.g'), win(['cover.g']), win(['cover.a', 'cover.b']), win(undefined)], [['cover.g', []], ['cover.g', []], [null, ['cover.a', 'cover.b']], [null, []]]);
 });

@@ -134,7 +134,8 @@ export function carPhoto(m, p, o = {}) {
     OP.frunk && whole([[0, 2.19], [0.37, 2.18], [0.6, 2.125], [0.7, 2.07], [0.745, 1.53], [0.76, 1.11], [0.72, 1.03], [0.445, 1.14], [0, 1.19]]),
     OP.boot && whole([[0, -1.71], [0.54, -1.715], [0.605, -1.77], [0.67, -2.09], [0.505, -2.19], [0.23, -2.245], [0, -2.26]]),
     OP.doors && both([[0.875, 0.93], [0.78, 0.91], [0.78, -1.065], [0.885, -1.085]]),
-    OP.windows && both([[0.77, 0.88], [0.76, -1.15], [0.65, -1.01], [0.655, 0.28], [0.61, 0.41], [0.69, 0.745]]),
+    // the side windows: all of them, or only the ones named ({ fl, fr, rl, rr })
+    OP.windows && ['fl', 'fr', 'rl', 'rr'].filter(k => OP.windows === true || OP.windows[k]).map(k => P((k[0] === 'f' ? [[0.77, 0.88], [0.765, 0], [0.655, -0.11], [0.655, 0.28], [0.61, 0.41], [0.69, 0.745]] : [[0.765, -0.165], [0.76, -1.15], [0.65, -1.01], [0.65, -0.21]]).map(([x, y]) => [k[1] === 'l' ? -x : x, y]))).join(' '),
     OP.sunroof && !p.sunroof && P([[-0.45, 0.27], [0.45, 0.27], [0.45, -0.265], [-0.45, -0.265]]),
   ].filter(Boolean).map(d => `<path class="open" d="${d}"/>`).join('');
   // the sunroof: closed in the picture; open, a piece of its own over it (the opening, the glass slid back)

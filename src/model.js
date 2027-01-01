@@ -1460,6 +1460,7 @@ export function buildModel(cfg = {}, hass) {
       const rows = arr(S.switches).map(x => (typeof x === 'string' ? { entity: x } : x)).filter(x => id(x?.entity, B)).map(x => ({ id: x.entity, name: x.name || null }));
       return (start && end) || rows.length ? { start: end && start, end: start && end, only: id(S.only, B), rows } : null;
     };
+    const winList = off ? [] : arr(Array.isArray(CAR.windows) ? CAR.windows : []).filter(x => typeof x === 'string' && x.includes('.'));
     const E2 = {
       schedule: schedule(), showWhere: CAR.show_location !== false, buttons: Array.isArray(CAR.buttons) ? CAR.buttons : null,
       device: dev, model: M, modelKey: M?.key || null, image: given('image'), sideImage: given('side_image'), cabinImage: given('cabin_image'), drawing: CAR.picture === 'drawing',
@@ -1481,7 +1482,8 @@ export function buildModel(cfg = {}, hass) {
       inside: pick('inside_temp'), outside: pick('outside_temp'), pm25: pick('pm25'), sunroof: pick('sunroof'), powerState: pick('power_state'), sentry: pick('sentry'),
       tires: { fl: tire('fl'), fr: tire('fr'), rl: tire('rl'), rr: tire('rr') },
       doors: off ? [] : arr(CAR.doors).length ? arr(CAR.doors) : F.doors || [],
-      windows: pick('windows'), windowsOpen: pick('windows_open'), boot: pick('boot'), frunk: pick('frunk'), port: pick('charge_port'), plugged: pick('plugged'),
+      // `windows`: one entity (a group, a button…), or a list with each window's own
+      windows: winList.length > 1 ? null : Array.isArray(CAR.windows) ? winList[0] || null : pick('windows'), windowList: winList.length > 1 ? winList : [], windowsOpen: pick('windows_open'), boot: pick('boot'), frunk: pick('frunk'), port: pick('charge_port'), plugged: pick('plugged'),
       flash: pick('flash'), horn: pick('horn'), climate: pick('climate'), ac: pick('ac'), freshAir: pick('fresh_air'), steering: pick('steering_heat'),
       batteryHeat: pick('battery_heat'), defrost: pick('defrost'), defrostRear: pick('defrost_rear'),
       seats: { heat: { driver: seat('heat', 'driver'), passenger: seat('heat', 'passenger'), rear_left: seat('heat', 'rear_left'), rear_center: seat('heat', 'rear_center'), rear_right: seat('heat', 'rear_right') },

@@ -1148,6 +1148,11 @@ try {
       out.lockOnly = R.querySelectorAll('#vehicle .vacts.one .vact').length === 1 && !R.querySelector('#vehicle .vstat.loc');
       out.noHeader = getComputedStyle(R.querySelector('.top')).display === 'none';
       i.value = '01:15'; i.dispatchEvent(new Event('change', { bubbles: true })); await wait(1100); out.schedSet = q('.cst b').textContent === '01:15' && JSON.stringify(window.calls) === '[["time","set_value",{"entity_id":"time.cs_a","time":"01:15:00"}]]';
+      // each window's own entity, no group: open ones marked, and one button for them all
+      for (const k of ['front_left', 'front_right', 'rear_left', 'rear_right']) put('cover.w_' + k, k === 'rear_left' ? 'open' : 'closed'); window.calls = [];
+      card.hass = { ...h0, states: { ...st } }; card.setConfig({ ...c0, panels: { ...c0.panels, car: { ...c0.panels.car, model: 'hyundai_tucson', doors: [], windows: ['front_left', 'front_right', 'rear_left', 'rear_right'].map(k => 'cover.w_' + k), buttons: ['windows'] } } }); await settle(); card._setTab('car'); await wait(150);
+      out.winOne = [...R.querySelectorAll('#vehicle .opens path')].some(x => x.getAttribute('d').split('M').length === 2) && card._carOpen().list.length >= 1 && JSON.stringify(card._carOpen().o.windows) === '{"rl":true}';
+      R.querySelector('#vehicle .vact[data-ids]').click(); await wait(50); out.winAll = window.calls.some(c => c[0] === 'cover' && c[1] === 'close_cover' && c[2].entity_id.length === 4) || JSON.stringify(window.calls);
       card.hass = h0; card.setConfig(c0); await settle(); out.noSched = !vis('carsched') && getComputedStyle(R.querySelector('.top')).display !== 'none'; }
     cfg({ vehicle_card: false, charging_card: false, trip_card: false }); await settle(); out.noTab = !card._tabOn('car');
     card.setConfig(c0); await settle(); card._setTab('car'); await wait(150);

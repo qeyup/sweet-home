@@ -4,7 +4,7 @@
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
 import { E, esc, ic, clamp, BAD, pretty, bidi, tc, fmtW, ago } from '../core.js';
-import { CAR_MODELS, seatLevel, seatStep, levelWord, sinceCharge } from '../car.js';
+import { CAR_MODELS, seatLevel, seatStep, levelWord, sinceCharge, carCorners } from '../car.js';
 import { HOUR, gridPrice, pricePicked, priceFactor, powerFactor, kwhBy, meanBy, ratioBy, joinRows, sumRows, findCharges, monthsBack, yearsBack } from '../carcost.js';
 import { fmtDur } from '../screentime.js';
 import { carTop, carPhoto, carFront, carCabin, carSide } from '../carart.js';
@@ -23,11 +23,20 @@ export class CarPanels {
     return { ...m, color: C.color || m.color, name: C.name || m.name };
   }
   _carOpenOf(id) { const v = this.v(id); if (!id || v == null || BAD.includes(v)) return false; return id.startsWith('lock.') ? v === 'unlocked' : OPEN_RE.test(v) && !/^(off)$/i.test(v); }
+  // the windows that are open: true (some of them), or { fl, fr, rl, rr } when each has its entity and its name says which it is
+  _carWinOpen() {
+    const C = E.car, L = C.windowList.filter(id => /^(cover|binary_sensor|sensor)\./.test(id) && this._carOpenOf(id));
+    if (L.length) {
+      const at = carCorners(C.windowList, id => this.s(id)?.attributes.friendly_name);
+      return at ? Object.fromEntries(Object.entries(at).filter(([, id]) => L.includes(id)).map(([k]) => [k, true])) : true;
+    }
+    return !!(C.windows?.startsWith('cover.') && this._carOpenOf(C.windows)) || this.v(C.windowsOpen) === 'on';
+  }
   // what is open: { doors, boot, frunk, windows, sunroof, port }, and their names for the status line
   _carOpen() {
     const C = E.car, o = {
       doors: C.doors.some(id => this.v(id) === 'on'), boot: this._carOpenOf(C.boot) && !C.boot?.startsWith('button.'), frunk: this._carOpenOf(C.frunk) && !C.frunk?.startsWith('button.'),
-      windows: (C.windows?.startsWith('cover.') && this._carOpenOf(C.windows)) || this.v(C.windowsOpen) === 'on', sunroof: this._carOpenOf(C.sunroof),
+      windows: this._carWinOpen(), sunroof: this._carOpenOf(C.sunroof),
       // an open charge port is no news while the cable is in or it charges
       port: (C.port?.startsWith('cover.') || C.port?.startsWith('binary_sensor.')) && this._carOpenOf(C.port) && !this.carCharging() && !CAR_ON(this.v(C.plugged)),
     };
@@ -62,6 +71,13 @@ export class CarPanels {
     else { op = 'toggle'; label = this.on(id) ? nameClose : nameOpen; }
     const on = (d === 'switch' || d === 'input_boolean') && this.on(id);
     return `<button class="vact ${on ? 'on' : ''} ${bad ? 'dim' : ''}" data-act="car" data-op="${op}" data-id="${id}"${confirm ? ` data-confirm="${confirm}"` : ''}>${ic(icon)}<span>${esc(tr(label))}</span></button>`;
+  }
+
+  // every window at once, when each has its own cover: Close while one is open
+  _carWinTile(ids) {
+    if (!ids.length) return '';
+    const open = ids.some(id => this._carOpenOf(id));
+    return `<button class="vact" data-act="car" data-op="${open ? 'close' : 'open'}" data-id="${ids[0]}" data-ids="${ids.join(',')}"${open ? '' : ' data-confirm="Tap again to open"'}>${ic('mdi:car-door')}<span>${esc(tr(open ? 'Close windows' : 'Open windows'))}</span></button>`;
   }
 
   /* ---------- the car ---------- */
@@ -132,7 +148,7 @@ export class CarPanels {
       act('flash', () => C.flash ? this._carTile(C.flash, 'mdi:car-light-high', 'Flash', 'Flash') : ''),
       act('horn', () => C.horn ? this._carTile(C.horn, 'mdi:bullhorn-outline', 'Horn', 'Horn', 'ask') : ''),
       act('find', () => C.location && this.s(C.location) ? `<button class="vact" data-act="more" data-id="${C.location}">${ic('mdi:map-search-outline')}<span>${tr('Find car')}</span></button>` : ''),
-      act('windows', () => C.windows ? this._carTile(C.windows, 'mdi:car-door', 'Open windows', 'Close windows') : ''),
+      act('windows', () => C.windows ? this._carTile(C.windows, 'mdi:car-door', 'Open windows', 'Close windows') : this._carWinTile(C.windowList.filter(id => id.startsWith('cover.') && this.s(id)))),
       act('boot', () => C.boot && !C.boot.startsWith('binary_sensor.') ? this._carTile(C.boot, 'mdi:car-back', 'Open boot', 'Close boot') : ''),
       act('frunk', () => C.frunk && !C.frunk.startsWith('binary_sensor.') ? this._carTile(C.frunk, 'mdi:car-select', 'Open frunk', 'Close frunk') : ''),
       act('port', () => C.port && !C.port.startsWith('binary_sensor.') ? this._carTile(C.port, 'mdi:ev-plug-type2', 'Open charge port', 'Close charge port') : ''),
@@ -502,7 +518,7 @@ export class CarPanels {
     else if (d === 'lock') call = ['lock', op === 'open' ? 'unlock' : 'lock', {}];
     else if (d === 'button' || d === 'input_button') call = [d, 'press', {}];
     else call = [d === 'input_boolean' ? 'input_boolean' : 'homeassistant', op === 'open' ? 'turn_on' : 'turn_off', {}];
-    this.call(call[0], call[1], { entity_id: id, ...call[2] });
+    this.call(call[0], call[1], { entity_id: t.dataset.ids ? t.dataset.ids.split(',') : id, ...call[2] });
     if (id === E.car.flash) { this._carFlash = Date.now(); this._rerender('vehicle'); setTimeout(() => this._rerender('vehicle'), 2700); }
     if (op === 'press') this._toast(tr('Pressed'));
   }

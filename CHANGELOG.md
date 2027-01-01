@@ -25,6 +25,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - 3D view: a new model of the security camera (hood, lens, night lights, joint and cable), seen from close in the editor; its ring lights up red on motion.
 - 3D view: a tapped device's card takes at most the lower half of the window and scrolls inside, nothing is dimmed, and the camera goes to the device; closed, the view is as it was.
 - Sweet Home 3D: a room's ball opens the list of its devices, a row each, in the lower half of the window, with the camera on the room; tapping one takes the camera to it. The room's readings are under its name. `room_popup: full` brings back everything in the room with its controls.
+- Car tab: `windows` can be a list with each window's own entity, with no group to create; only the open one is marked on the realistic picture.
 
 ### Fixed
 - Your own cards: a map's marker is red and stands out on a light map; switches and time fields are dark like the rest.

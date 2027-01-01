@@ -3707,9 +3707,9 @@ class SweetHomeCardEditor extends HTMLElement {
           { name: 'price', selector: { entity: { domain: ['sensor', 'input_number', 'number'] } } }, { name: 'month_start_day', selector: { number: { min: 1, max: 31, step: 1, mode: 'box' } } }] },
         { type: 'grid', name: '', schema: ['energy_per_charge', 'cost_per_charge', 'energy_month', 'cost_month', 'energy_year', 'cost_year'].map(name => ({ name, selector: { entity: { domain: 'sensor' } } })) },
         { type: 'grid', name: '', schema: [['lock', 'lock'], ['location', 'device_tracker'], ['odometer', 'sensor'], ['inside_temp', 'sensor'], ['outside_temp', 'sensor'], ['pm25', 'sensor'],
-          ['power_state', ['binary_sensor', 'sensor']], ['sentry', ['switch', 'input_boolean']], ['sunroof', ['cover', 'binary_sensor', 'sensor']], ['windows', ['cover', 'button', 'switch']],
+          ['power_state', ['binary_sensor', 'sensor']], ['sentry', ['switch', 'input_boolean']], ['sunroof', ['cover', 'binary_sensor', 'sensor']], ['windows', ['cover', 'button', 'switch', 'binary_sensor']],
           ['boot', ['cover', 'button', 'switch', 'lock', 'binary_sensor']], ['frunk', ['cover', 'button', 'switch', 'binary_sensor']], ['charge_port', ['cover', 'switch', 'button', 'binary_sensor', 'lock']],
-          ['plugged', ['binary_sensor', 'sensor']], ['flash', ['button', 'script']], ['horn', ['button', 'script']]].map(([name, domain]) => ({ name, selector: { entity: { domain } } })) },
+          ['plugged', ['binary_sensor', 'sensor']], ['flash', ['button', 'script']], ['horn', ['button', 'script']]].map(([name, domain]) => ({ name, selector: { entity: { domain, ...(name === 'windows' ? { multiple: true } : {}) } } })) },
         { name: 'doors', selector: { entity: { domain: 'binary_sensor', multiple: true } } },
         { type: 'grid', name: '', schema: ['tire_fl', 'tire_fr', 'tire_rl', 'tire_rr'].map(name => ({ name, selector: { entity: { domain: 'sensor' } } })) },
         { type: 'grid', name: '', schema: [['climate', 'climate'], ['ac', ['switch', 'input_boolean', 'button']], ...['fresh_air', 'steering_heat', 'battery_heat', 'defrost', 'defrost_rear'].map(n => [n, ['switch', 'select', 'number', 'button', 'input_boolean']]),
@@ -3890,6 +3890,7 @@ class SweetHomeCardEditor extends HTMLElement {
           }
           if (k === 'irrigation' && (cur.zones || cur.valves)) { data.zones = arr(cur.zones ?? cur.valves).map(entityId).filter(Boolean); delete data.valves; }
           if (k === 'car' && cur.color) data.color = hex2rgb(cur.color);
+          if (k === 'car' && cur.windows) data.windows = arr(cur.windows); // one entity or each window's own: shown as a list
           if (k === 'energy') for (const f of ['solar_power', 'solar_energy']) if (cur[f]) data[f] = arr(cur[f]); // one sensor or a list: shown as a list
           if (k === 'media' && cur.player) data.player = arr(cur.player).map(entityId).filter(Boolean); // one TV or several: shown as a list
           let schema = enStats ? schemas[k].filter(f => !['month_sensor', 'year_sensor'].includes(f.name)) : schemas[k];
@@ -3996,6 +3997,7 @@ class SweetHomeCardEditor extends HTMLElement {
               if (k === 'security' && kk === 'entrances') val = arr(vv).map(id => arr(next.entrances).find(o => typeof o === 'object' && entityId(o) === id) || id); // a gate's sensor and name stay
               if (k === 'irrigation' && kk === 'zones') { val = arr(vv).map(id => arr(next.zones ?? next.valves).find(o => typeof o === 'object' && entityId(o) === id) || id); delete next.valves; } // a zone's name and duration are kept
               if (k === 'car' && kk === 'color') val = rgb2hex(vv);
+              if (k === 'car' && kk === 'windows') { const w = arr(vv).filter(Boolean); val = w.length > 1 ? w : w[0] || null; } // one: stored as itself, as before
               if (k === 'car' && kk === 'month_start_day') { // the Energy card's day is the default: not stored
                 const d = Math.round(Number(vv)), def = Math.round(Number(P.energy?.month_start_day)) || 1; if (d >= 1 && d <= 31 && d !== def) next[kk] = d; else delete next[kk]; continue;
               }

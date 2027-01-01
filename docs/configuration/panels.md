@@ -142,7 +142,8 @@ rest is found on that device: lock, location, odometer, range, inside and outsid
 doors, boot, frunk, windows, sunroof, charge port and cable, Sentry, flash / horn buttons, climate, seat heating and
 cooling, steering wheel and battery heating, defrost. Any of them can be set by hand (same names as in the card
 editor). With no `device`, a car is found on its own (a device with an odometer or range, and a lock or a location;
-`auto: false` turns that off). The tab shows three cards and a popup. Each card has its own switch in the card editor
+`auto: false` turns that off). `windows` is one entity (a group, a button) or a list with each window's own, no group needed: with
+front / rear and left / right in their names, only the open one is marked on the realistic picture. The tab shows three cards and a popup. Each card has its own switch in the card editor
 (Tabs & panels → Car: a box per card with the fields only it uses), stored only when off: `vehicle_card: false`,
 `charging_card: false`, `trip_card: false`; with all three off the Car tab goes:
 - **Car**: brand and body type, location and last update, chips (outside temperature, PM2.5, sunroof, car on / off,

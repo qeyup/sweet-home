@@ -556,7 +556,7 @@ export class SweetHomeCard extends HTMLElement {
     const glanceEnts = all(E.alarm, E.doors.map(d => d.id), E.locks.map(l => l.id), roomEnts, acEnts, E.energy.grid, E.energy.solar,
       E.water.tank, E.car.charging, E.car.parking, E.car.lock, E.car.doors, E.car.boot, E.music.players, E.cameras.map(c => [c.person, c.car]), (E.media.tvs || []).map(x => x.id), E.lab.cpu, E.lab.status);
     const zbEnts = this._zbEnts();
-    const C = E.car, carEnts = all(Object.values(C).filter(v => typeof v === 'string' && v.includes('.')), Object.values(C.tires), C.doors, C.schedule && [C.schedule.start, C.schedule.end, C.schedule.only, C.schedule.rows.map(x => x.id)], Object.values(C.seats.heat), Object.values(C.seats.vent));
+    const C = E.car, carEnts = all(Object.values(C).filter(v => typeof v === 'string' && v.includes('.')), Object.values(C.tires), C.doors, C.windowList, C.schedule && [C.schedule.start, C.schedule.end, C.schedule.only, C.schedule.rows.map(x => x.id)], Object.values(C.seats.heat), Object.values(C.seats.vent));
     this._sections = [
       // + the gates / garage doors: the Security tab's counter counts them too
       // the Calendar tab's counter (today's events) follows the calendars too

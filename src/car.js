@@ -206,6 +206,19 @@ export const levelWord = (level, max) => (level <= 0 ? 'Off' : max <= 1 ? 'On' :
 /* ---------- since the last charge ---------- */
 // the value a series had at time t: [[ms, value]] oldest first
 export const valueAt = (pts, t) => { let v = null; for (const [x, y] of pts || []) { if (x > t) break; v = y; } return v ?? (pts?.length ? pts[0][1] : null); };
+// which window (or door) each entity is, from its names in any of these languages: { fl: id, fr, rl, rr } when the four are told apart, else null
+export function carCorners(ids, nameOf = () => '') {
+  const out = {};
+  for (const id of ids) {
+    const t = `${id.split('.')[1]} ${nameOf(id) || ''}`.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ');
+    const has = re => re.test(` ${t} `), f = has(/ (front|delanter[ao]s?|avant|vorne|vordere?|anteriore?|dianteir[ao]|voor|on) /), b = has(/ (rear|back|traser[ao]s?|tras|arriere|hinten|hintere?|posteriore?|traseir[ao]|achter|arka) /);
+    const l = has(/ (left|izquierd[ao]|izq|gauche|links|linke?|sinistr[ao]|esquerd[ao]|sol) /), d = has(/ (right|derech[ao]|droite?|rechts|rechte?|destr[ao]|direit[ao]|sag) /);
+    if (f === b || l === d) return null;
+    const k = (f ? 'f' : 'r') + (l ? 'l' : 'r'); if (out[k]) return null; out[k] = id;
+  }
+  return Object.keys(out).length === 4 ? out : null;
+}
+
 // When the last charge ended, and what was used since: charging (on / off), battery (%) and odometer series, oldest first.
 // With no charging series, the end of the last charge is the battery's last peak after a rise of 2 points or more.
 // capacity (kWh, optional) turns % into kWh and kWh / 100 km. null: not enough history.
