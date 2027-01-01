@@ -88,6 +88,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - Room panel: an entity linked to several pieces is listed once, and a car's other entities show their own state (only the first one tells if it is parked).
 
 ### Changed
+- Car tab: the odometer has a counter for its icon, not a speedometer, and says what it counts (“km driven”).
 - Sweet Home 3D filling the window: the version is no longer under the 3D view but at the end of a room's pop-up.
 
 ### Added

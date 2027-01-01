@@ -1827,6 +1827,7 @@ export default {
   'Rear': 'Arka',
   'Use': 'Tüketim',
   'Driven': 'Gidilen',
+  '{0} driven': '{0} gidildi',
   'Seat heating': 'Koltuk ısıtma',
   'Seat cooling': 'Koltuk soğutma',
   'Electric': 'Elektrikli',

@@ -103,7 +103,7 @@ export class CarPanels {
     const inT = this.n(C.inside), outT = this.n(C.outside);
     const cabStat = stat(C.inside, 'mdi:thermometer', inT != null ? bidi(`${inT.toFixed(1)}°`) : '—', esc([tr('Cabin'), outT != null ? tr('{0}° out', Math.round(outT)) : ''].filter(Boolean).join(' · ')), 'temp', this._carHasClim() ? 'info" data-kind="carclim' : 'more');
     const odo = this.n(C.odometer), odoU = this.s(C.odometer)?.attributes.unit_of_measurement || '';
-    const odoStat = stat(C.odometer, 'mdi:speedometer', odo != null ? bidi(Math.round(odo).toLocaleString(this._lang())) : '—', esc(odoU));
+    const odoStat = stat(C.odometer, 'mdi:counter', odo != null ? bidi(Math.round(odo).toLocaleString(this._lang())) : '—', esc(odoU ? tr('{0} driven', odoU) : ''));
     // the battery: % with a bar of 25 segments, the range beside it; a car with fuel (hybrid, petrol, diesel): a fuel
     // bar under it, or in its place when there is no battery
     const soc = this.n(C.battery), rng = C.range && this.ok(C.range) ? this.f(C.range, 0) : '';

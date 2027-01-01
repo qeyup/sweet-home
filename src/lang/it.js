@@ -1827,6 +1827,7 @@ export default {
   'Rear': 'Posteriore',
   'Use': 'Consumo',
   'Driven': 'Percorsi',
+  '{0} driven': '{0} percorsi',
   'Seat heating': 'Sedili riscaldati',
   'Seat cooling': 'Sedili ventilati',
   'Electric': 'Elettrica',

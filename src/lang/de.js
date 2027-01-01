@@ -1827,6 +1827,7 @@ export default {
   'Rear': 'Hinten',
   'Use': 'Verbrauch',
   'Driven': 'Gefahren',
+  '{0} driven': '{0} gefahren',
   'Seat heating': 'Sitzheizung',
   'Seat cooling': 'Sitzkühlung',
   'Electric': 'Elektrisch',
