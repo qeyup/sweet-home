@@ -16,7 +16,7 @@ import { VIEW_MODES, CARD_ORDER, tankRate, movePiece, groupParts, clipBox } from
 import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
 import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEntityId, dashKey, similarEntity } from '../src/repairs.js';
 import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
-import { carSide, carPhoto } from '../src/carart.js';
+import { carSide, carPhoto, carFront } from '../src/carart.js';
 import { faceName, faceSensors, lastFace } from '../src/faces.js';
 import { isPeopleCount, peopleSensors, peopleIn } from '../src/people.js';
 import { appOf, appKey, isNoise, appTimes, appList, historyRows } from '../src/appuse.js';
@@ -2353,6 +2353,8 @@ test('Charging card: the car from the side, drawn from its body style and color'
   assert.ok(ph().includes('fill="#717780"') && !ph().includes('class="open"') && !ph().includes('class="lights"') && !ph().includes('<x>'));
   assert.equal(ph({ open: all }).match(/class="open"/g).length, 5); assert.ok(ph({ flash: true }).includes('class="lights"') && ph({ charging: true }).includes('cport'));
   assert.ok(!/NaN|undefined/.test(ph({ open: all, flash: true, charging: true })));
+  const fr = c => carFront({ name: 'Tucson <x>', color: '#54585f' }, { car: 'data:a', paint: 'data:b' }, c);
+  assert.ok(fr(false).includes('fill="#717780"') && !fr(false).includes('<x>') && /cbarf"[^>]*width="0"/.test(fr(false)) && /cbarf"[^>]*width="64"/.test(fr(true)));
   assert.ok(carSide({ body: 'suv' }).includes('class="rail"') && !carSide({ body: 'sedan' }).includes('class="rail"'));
 });
 

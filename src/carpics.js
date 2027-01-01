@@ -1,7 +1,9 @@
-// Sweet Home — the cars that have a realistic picture from above (Car card), by their key in CAR_MODELS: rendered from a
-// model of our own (no photo of the maker's). Two images of the same size: the car with white paint, and where its paint is
-// (white on black), which carPhoto (carart.js) tints with the car's color. Only the bundle can read them (esbuild, dataurl).
+// Sweet Home — the cars that have a realistic picture, from above (Car card) and from the front (Charging card), by their key in CAR_MODELS: rendered from a
+// model of our own and drawn by us (no photo of the maker's). Two images of the same size for each: the car with white paint, and where its paint is
+// (white on black), which carPhoto / carFront (carart.js) tint with the car's color. Only the bundle can read them (esbuild, dataurl).
 import tucson from './pics/hyundai_tucson.webp';
 import tucsonPaint from './pics/hyundai_tucson-paint.webp';
+import tucsonFront from './pics/hyundai_tucson-front.webp';
+import tucsonFrontPaint from './pics/hyundai_tucson-front-paint.webp';
 
-export const CAR_PICS = { hyundai_tucson: { car: tucson, paint: tucsonPaint } };
+export const CAR_PICS = { hyundai_tucson: { car: tucson, paint: tucsonPaint, front: { car: tucsonFront, paint: tucsonFrontPaint } } };

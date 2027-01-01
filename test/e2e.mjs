@@ -1131,6 +1131,9 @@ try {
     out.onlyCar = card._tabList().map(t => t[0]).join() === 'car' && card._tab === 'car' && vis('vehicle') && getComputedStyle(R.getElementById('tabs')).display === 'none' || card._tabList().map(t => t[0]).join();
     card.setConfig({ ...c0, home_tab: false, panels: { ...P0, car: false } }); await settle(); out.homeKept = card._tab === 'home' && card._tabOn('home');
     card.setConfig(c0); await settle(); out.homeBack = card._tabOn('home') && !!R.querySelector('#tabs [data-tab=home]') && !!card._three;
+    // the Hyundai Tucson: its picture from the front; `picture: drawing`: the drawing
+    cfg({ model: 'hyundai_tucson' }); await settle(); card._setTab('car'); await wait(150); out.front = R.querySelectorAll('#car .carfront image[href^="data:image/webp"]').length === 2 && !R.querySelector('#car .carviz path.body');
+    cfg({ model: 'hyundai_tucson', picture: 'drawing' }); await settle(); card._setTab('car'); await wait(150); out.frontDrawn = !R.querySelector('#car .carfront') && !!R.querySelector('#car .carviz path.body');
     // side_image: a picture of your own instead of the drawing, on this card only
     cfg({ side_image: 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=#"x' }); await settle(); card._setTab('car'); await wait(150);
     out.sideImage = R.querySelector('#car .cphoto img')?.getAttribute('src').endsWith('#"x') && !R.querySelector('#car .carviz svg path.body') && !R.querySelector('#vehicle .vimg');

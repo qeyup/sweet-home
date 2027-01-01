@@ -178,7 +178,8 @@ editor). With no `device`, a car is found on its own (a device with an odometer 
   MG, XPeng, NIO, Polestar, BMW, Mercedes-Benz, Audi, Porsche, Lucid, Rivian, Ford, Chevrolet, Renault, Škoda, Volvo,
   Lexus, plus a generic SUV, crossover, hatchback, sedan, estate, coupé, van and pickup), e.g. `model: byd_atto_3`.
   Not set: guessed from the car's device (its make and model). Pick it from the list in the card editor.
-- The Hyundai Tucson is a realistic picture, in the car's `color`, with what is open marked on it; `picture: drawing` goes back to
+- The Hyundai Tucson is a realistic picture, in the car's `color`: from above with what is open marked on it, and from the front at an
+  angle on the Charging card; `picture: drawing` goes back to
   the drawing the other models have.
 - `color` (`#hex`; not set: the model's usual color), `name`, `image` / `cabin_image` (your own picture instead of the
   drawing, seen from above with the front at the top), `side_image` (your own picture on the Charging card, from the side or at an

@@ -1005,6 +1005,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .cphoto i{display:block;position:relative;overflow:hidden;width:64px;height:4px;margin:8px auto 0;border-radius:2px;background:rgba(var(--ink),.08)}
 .cphoto i::after{content:"";position:absolute;inset:0;border-radius:2px;background:linear-gradient(90deg,#34d399,#22d3ee);transform:translateX(-101%)}
 .car.charging .cphoto img{filter:drop-shadow(0 0 7px rgba(52,211,153,.55))}.car.charging .cphoto i::after{animation:cphoto 2s ease-in-out infinite}
+.car.charging .cf{filter:drop-shadow(0 0 5px rgba(52,211,153,.55))}
 @keyframes cphoto{to{transform:none}}
 @keyframes charge{0%{width:0}100%{width:64px}}
 .cpow{display:flex;flex-direction:column}.cpow b{font-size:22px;font-weight:700}.cpow span{font-size:11px;color:var(--mu)}

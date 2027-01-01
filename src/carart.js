@@ -117,14 +117,16 @@ export function carTop(m, o = {}) {
 </svg>`;
 }
 
+// white paint shades a little darker than the color it is multiplied by: the color goes up first
+const paintTint = c => '#' + hexRGB(c).map(v => Math.min(255, Math.round(v * 1.35)).toString(16).padStart(2, '0')).join('');
+
 /* ---------- from above, a realistic picture (carpics.js) ---------- */
 // p: { car, paint }: the two images, 0.54 : 1, 4.86 m from top to bottom with the car in the middle; o: as in carTop. What is
 // open is outlined in amber on the picture, like on the drawing. The size on the card is the drawing's too.
 export function carPhoto(m, p, o = {}) {
   const W = 200, H = 483, S = 107.2, id = `cp${o.uid || ''}`, h = r1(4.86 * S), w = r1(h * 0.54), ix = r1((W - w) / 2), iy = r1((H - h) / 2);
   const P = pts => 'M' + pts.map(([x, y]) => `${r1(W / 2 + x * S)} ${r1(H / 2 - y * S)}`).join(' L') + 'Z', both = pts => P(pts) + ' ' + P(pts.map(([x, y]) => [-x, y]));
-  // white paint shades a little darker than the color it is multiplied by: the color goes up first
-  const tint = '#' + hexRGB(m?.color).map(v => Math.min(255, Math.round(v * 1.35)).toString(16).padStart(2, '0')).join('');
+  const tint = paintTint(m?.color);
   const img = (src, extra = '') => `<image href="${src}" x="${ix}" y="${iy}" width="${w}" height="${h}"${extra}/>`, rect = a => `<rect x="${ix}" y="${iy}" width="${w}" height="${h}" ${a}/>`;
   const OP = o.open || {}, amber = '#f59e0b';
   const opened = [
@@ -143,6 +145,17 @@ export function carPhoto(m, p, o = {}) {
   ${lights}
   ${o.charging ? `<circle class="cport" cx="${r1(o.port === 'rl' ? W / 2 - 0.9 * S : W / 2 + 0.9 * S)}" cy="${r1(H / 2 + 1.5 * S)}" r="5"/>` : ''}
   ${opened ? `<g class="opens" fill="${amber}" fill-opacity=".38" stroke="${amber}" stroke-width="2">${opened}</g>` : ''}
+</svg>`;
+}
+
+// The Charging card's car when it has such a picture (carpics.js `front`): from the front at an angle, its paint in the car's color; ch: charging
+export function carFront(m, p, ch = false) {
+  const W = 240, H = 130.8, box = `x="0" y="0" width="${W}" height="${H}"`;
+  return `<svg class="carfront" viewBox="0 0 ${W} 142" role="img" aria-label="${(m?.name || 'Car').replace(/[<>&"]/g, '')}">
+  <defs><linearGradient id="cg" x1="0" x2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
+  <mask id="cfm" maskUnits="userSpaceOnUse" ${box} style="mask-type:luminance"><image href="${p.paint}" ${box}/></mask></defs>
+  <g class="cf"><g style="isolation:isolate"><image href="${p.car}" ${box}/><rect ${box} fill="${paintTint(m?.color)}" mask="url(#cfm)" style="mix-blend-mode:multiply"/></g></g>
+  <rect class="cbar" x="88" y="137" width="64" height="3.4" rx="1.7"/><rect class="cbarf" x="88" y="137" width="${ch ? 64 : 0}" height="3.4" rx="1.7"/>
 </svg>`;
 }
 
