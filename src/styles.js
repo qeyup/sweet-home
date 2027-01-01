@@ -1355,10 +1355,8 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .vlock{position:absolute;top:50%;left:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;display:grid;place-items:center;background:rgba(6,10,20,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:2px solid var(--line)}
 .vlock ha-icon{--mdc-icon-size:28px}.vlock.ok{border-color:color-mix(in srgb,var(--green) 70%,transparent);box-shadow:0 0 18px -4px var(--green)}.vlock.ok ha-icon{color:var(--green)}
 .vlock.warn{border-color:var(--amber);box-shadow:0 0 18px -4px var(--amber)}.vlock.warn ha-icon{color:var(--amber)}
-/* the sunroof on the realistic picture: a tap on its glass, its state under it */
-.vroof{position:absolute;top:42%;left:50%;width:36%;min-width:64px;height:27%;transform:translateX(-50%);display:flex;align-items:flex-end;justify-content:center;border-radius:12px}
-.vroof span{padding:3px 8px;border-radius:9px;font-size:12px;font-weight:700;line-height:1.3;white-space:nowrap;background:rgba(6,10,20,.82);border:1px solid var(--line);color:#34d399}
-.vroof.warn span{color:#1f1300;background:var(--amber);border-color:var(--amber)}.cartop .roofg .hole{animation:pendp 1.6s ease-in-out infinite}
+/* the sunroof on the realistic picture: a tap on its glass */
+.vroof{position:absolute;top:43.5%;left:50%;width:37%;min-width:56px;height:20%;transform:translateX(-50%);border-radius:12px}
 .vbat{display:flex;align-items:center;gap:14px;margin:10px 0 14px;cursor:pointer}
 .vbat>b{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.vbat>b small{font-size:16px;color:var(--mu);margin-inline-start:2px;font-weight:600}
 .vbat .segs{flex:1;display:flex;gap:3px;min-width:0}.vbat .segs i{flex:1;height:18px;border-radius:4px;background:rgba(var(--ink),.07)}.vbat .segs i.on{background:var(--bc);box-shadow:0 0 6px -1px var(--bc)}

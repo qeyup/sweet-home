@@ -2353,7 +2353,8 @@ test('Charging card: the car from the side, drawn from its body style and color'
   assert.ok(ph().includes('fill="#717780"') && !ph().includes('class="open"') && !ph().includes('class="lights"') && !ph().includes('<x>'));
   assert.equal(ph({ open: all }).match(/class="open"/g).length, 5); assert.ok(ph({ flash: true }).includes('class="lights"') && ph({ charging: true }).includes('cport'));
   assert.ok(!/NaN|undefined/.test(ph({ open: all, flash: true, charging: true })));
-  assert.ok(ph({ sunroof: true }).includes('class="roofg"') && ph({ sunroof: true, open: all }).includes('class="roofg open"') && !/NaN|undefined/.test(ph({ sunroof: true, open: all })) && !ph().includes('roofg'));
+  const so = open => carPhoto({ name: 'Tucson' }, { car: 'data:a', paint: 'data:b', sunroof: 'data:c' }, { open });
+  assert.ok(so(all).includes('href="data:c"') && so(all).match(/class="open"/g).length === 4 && !so({}).includes('data:c'));
   const fr = c => carFront({ name: 'Tucson <x>', color: '#54585f' }, { car: 'data:a', paint: 'data:b' }, c);
   assert.ok(fr(false).includes('fill="#717780"') && !fr(false).includes('<x>') && /cbarf"[^>]*width="0"/.test(fr(false)) && /cbarf"[^>]*width="64"/.test(fr(true)));
   assert.ok(carSide({ body: 'suv' }).includes('class="rail"') && !carSide({ body: 'sedan' }).includes('class="rail"'));

@@ -125,28 +125,25 @@ const paintTint = c => '#' + hexRGB(c).map(v => Math.min(255, Math.round(v * 1.3
 // open is outlined in amber on the picture, like on the drawing. The size on the card is the drawing's too.
 export function carPhoto(m, p, o = {}) {
   const W = 200, H = 483, S = 107.2, id = `cp${o.uid || ''}`, h = r1(4.86 * S), w = r1(h * 0.54), ix = r1((W - w) / 2), iy = r1((H - h) / 2);
-  const P = pts => 'M' + pts.map(([x, y]) => `${r1(W / 2 + x * S)} ${r1(H / 2 - y * S)}`).join(' L') + 'Z', both = pts => P(pts) + ' ' + P(pts.map(([x, y]) => [-x, y]));
+  const P = pts => 'M' + pts.map(([x, y]) => `${r1(W / 2 + x * S)} ${r1(H / 2 - y * S)}`).join(' L') + 'Z', both = pts => P(pts) + ' ' + P(pts.map(([x, y]) => [-x, y])),
+    whole = pts => P([...pts, ...pts.slice(1, -1).reverse().map(([x, y]) => [-x, y])]); // half a shape, from the middle line round to it
   const tint = paintTint(m?.color);
   const img = (src, extra = '') => `<image href="${src}" x="${ix}" y="${iy}" width="${w}" height="${h}"${extra}/>`, rect = a => `<rect x="${ix}" y="${iy}" width="${w}" height="${h}" ${a}/>`;
   const OP = o.open || {}, amber = '#f59e0b';
   const opened = [
-    OP.frunk && P([[-0.6, 2.08], [0, 2.14], [0.6, 2.08], [0.77, 1.75], [0.76, 1.06], [0.4, 1.12], [0, 1.15], [-0.4, 1.12], [-0.76, 1.06], [-0.77, 1.75]]),
-    OP.boot && P([[-0.56, -1.66], [0.56, -1.66], [0.68, -2.05], [0.6, -2.2], [0, -2.25], [-0.6, -2.2], [-0.68, -2.05]]),
-    OP.doors && both([[0.77, 1.0], [0.9, 1.02], [0.9, -0.98], [0.8, -0.98]]),
-    OP.windows && both([[0.78, 0.68], [0.8, 0], [0.78, -0.95], [0.7, -1.6], [0.65, 0.2]]),
-    OP.sunroof && !o.sunroof && P([[-0.46, 0.27], [0.46, 0.27], [0.46, -0.27], [-0.46, -0.27]]),
+    OP.frunk && whole([[0, 2.19], [0.37, 2.18], [0.6, 2.125], [0.7, 2.07], [0.745, 1.53], [0.76, 1.11], [0.72, 1.03], [0.445, 1.14], [0, 1.19]]),
+    OP.boot && whole([[0, -1.71], [0.54, -1.715], [0.605, -1.77], [0.67, -2.09], [0.505, -2.19], [0.23, -2.245], [0, -2.26]]),
+    OP.doors && both([[0.875, 0.93], [0.78, 0.91], [0.78, -1.065], [0.885, -1.085]]),
+    OP.windows && both([[0.77, 0.88], [0.76, -1.15], [0.65, -1.01], [0.655, 0.28], [0.61, 0.41], [0.69, 0.745]]),
+    OP.sunroof && !p.sunroof && P([[-0.45, 0.27], [0.45, 0.27], [0.45, -0.265], [-0.45, -0.265]]),
   ].filter(Boolean).map(d => `<path class="open" d="${d}"/>`).join('');
-  // the sunroof (o.sunroof: the car has one with a sensor): its glass, closed; open, the glass slid back over the roof
-  const pane = (y0, y1, a) => `<rect x="${r1(W / 2 - 0.47 * S)}" y="${r1(H / 2 - y0 * S)}" width="${r1(0.94 * S)}" height="${r1((y0 - y1) * S)}" rx="7" ${a}/>`;
-  const gl = `<linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fb4cc"/><stop offset=".3" stop-color="#3a4a60"/><stop offset=".52" stop-color="#1a2331"/><stop offset=".56" stop-color="#4b5f79"/><stop offset=".7" stop-color="#1c2635"/><stop offset="1" stop-color="#0d131d"/></linearGradient>`;
-  const roof = !o.sunroof ? '' : OP.sunroof
-    ? `<g class="roofg open">${pane(0.27, -0.29, 'fill="#e8c992" fill-opacity=".2"')}${pane(-0.13, -0.66, `fill="url(#${id}g)" stroke="#c9d6e6" stroke-opacity=".7" stroke-width="1.6"`)}${pane(0.27, -0.13, `class="hole" fill="none" stroke="${amber}" stroke-width="3"`)}</g>`
-    : `<g class="roofg">${pane(0.27, -0.28, `fill="url(#${id}g)" fill-opacity=".78" stroke="#c9d6e6" stroke-opacity=".6" stroke-width="1.6"`)}</g>`;
+  // the sunroof: closed in the picture; open, a piece of its own over it (the opening, the glass slid back)
+  const k = h / 1053, roof = OP.sunroof && p.sunroof ? `<image class="roofo" href="${p.sunroof}" x="${r1(W / 2 - 112 * k)}" y="${r1(H / 2 - 71.5 * k)}" width="${r1(224 * k)}" height="${r1(220 * k)}"/>` : '';
   // the lamps are in the picture; drawn over it only while they flash
   const lamp = (k, cls, pts) => `<path class="${cls}" d="M${pts.map(([x, y]) => `${r1(W / 2 + k * x * S)} ${r1(H / 2 - y * S)}`).join(' L')}"/>`;
-  const lights = o.flash ? `<g class="lights">${[1, -1].map(k => lamp(k, 'hl', [[0.52, 2.12], [0.7, 2.03], [0.84, 1.8]]) + lamp(k, 'tl', [[0.68, -2.12], [0.84, -1.98]])).join('')}</g>` : '';
+  const lights = o.flash ? `<g class="lights">${[1, -1].map(k => lamp(k, 'hl', [[0.675, 2.105], [0.755, 2.04], [0.82, 1.91]]) + lamp(k, 'tl', [[0.745, -1.97], [0.665, -2.1], [0.6, -2.13]])).join('')}</g>` : '';
   return `<svg class="cartop real${o.flash ? ' flash' : ''}${o.charging ? ' charging' : ''}" viewBox="-30 -16 ${W + 60} ${H + 32}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${(m?.name || 'Car').replace(/[<>&"]/g, '')}">
-  <defs><mask id="${id}m" maskUnits="userSpaceOnUse" x="${ix}" y="${iy}" width="${w}" height="${h}" style="mask-type:luminance">${img(p.paint)}</mask>${roof ? gl : ''}</defs>
+  <defs><mask id="${id}m" maskUnits="userSpaceOnUse" x="${ix}" y="${iy}" width="${w}" height="${h}" style="mask-type:luminance">${img(p.paint)}</mask></defs>
   <g style="isolation:isolate">${img(p.car)}${rect(`fill="${tint}" mask="url(#${id}m)" style="mix-blend-mode:multiply"`)}</g>
   ${roof}${lights}
   ${o.charging ? `<circle class="cport" cx="${r1(o.port === 'rl' ? W / 2 - 0.9 * S : W / 2 + 0.9 * S)}" cy="${r1(H / 2 + 1.5 * S)}" r="5"/>` : ''}
