@@ -1265,12 +1265,11 @@ class SweetHomeCardEditor extends HTMLElement {
     if (roof) hint.textContent = this._place ? t('Tap the plan where it goes: {0}.', this._placeName()) : t('The roof and the solar panels on it. Drag the panels to move them; their sensors are in Digital twins.');
     if (!this._planOn && body.querySelector('.sh-plan')) hint.textContent += ` ${t(this._furn ? 'Tap Place on the plan to move them, in a window of its own.' : 'Tap Edit under the plan first.')}`;
     const svg = body.querySelector('.sh-plan');
-    if (svg && this._furn && !this._planOn) svg.addEventListener('click', e => { // a tap on it opens its window, on the piece tapped
-      const b = svg.getBoundingClientRect(), B = this._B, k = (B.maxX - B.minX) / b.width, hit = this._pieceAt([B.minX + (e.clientX - b.left) * k, B.minZ + (e.clientY - b.top) * k], 8 * k); if (hit) [this._sel, this._fsel] = hit; this._planEdit(true); this._render(); });
+    if (svg && this._furn && !this._planOn) svg.addEventListener('click', () => { this._planEdit(true); this._render(); }); // a tap on it opens its window
     if (svg) { svg.setAttribute('tabindex', '0'); const box = document.createElement('div'), pics = document.createElement('div'); box.className = 'sh-pbox'; pics.className = 'sh-pics'; svg.replaceWith(box); box.append(svg, pics); } // the icons lie over the plan
     if (win) {
       const f = this._place ? null : arr(r.furniture)[this._fsel], cam = f && this._camHere(f), keys = matchMedia('(any-pointer: fine)').matches;
-      body.querySelector('.sh-winhint').textContent = this._place ? t('Tap the plan where it goes: {0}.', this._placeName()) : !f ? t('Pick what you want to move in the list, or tap it on the plan.')
+      body.querySelector('.sh-winhint').textContent = this._place ? t('Tap the plan where it goes: {0}.', this._placeName()) : !f ? t('Pick what you want to move in the list.')
         : t('Drag from any spot of the plan: only this one moves.') + (cam ? ` ${t('The green dot sets where it looks and how far.')}` : '') + (keys ? ` ${t(cam ? 'Keyboard: the arrows move it; with Shift they turn it and change how far it sees.' : 'Keyboard: the arrows move it; with Shift they turn it.')}` : '');
       this._winOpen(body.querySelector('.sh-win'), r);
     }
@@ -1753,9 +1752,9 @@ class SweetHomeCardEditor extends HTMLElement {
         return { move: m => sizePiece(f, lo(0, hd[0], m[0], sx), lo(1, hd[1], m[1], sz), hi(0, hd[0], m[0], sx), hi(1, hd[1], m[1], sz)) };
       }
       // a piece (the selected room's first, then any room's, topmost first): select it and drag to move
-      if (this._win) { // in its window only the piece picked moves, wherever the drag starts; a tap picks another
+      if (this._win) { // in its window only the piece picked in the list moves, wherever the drag starts; a tap on the plan picks nothing
         const o = f && this._pieceHere(r, f) ? this._pieceDrag(this._sel, this._fsel, p, fine) : null;
-        return { move: o?.move, end: moved => { if (moved && o) return o.end(); const q = this._pieceAt(p, tol * 0.4); if (q) [this._sel, this._fsel] = q; return false; } };
+        return { move: o?.move, end: moved => (moved && o ? o.end() : false) };
       }
       const hit = this._pieceAt(p, tol * 0.4); if (hit) return this._pieceDrag(...hit, p, fine);
       // an empty spot: a drag moves the piece picked all the same (the finger does not cover it), a tap lets go of it

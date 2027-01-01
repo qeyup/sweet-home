@@ -85,7 +85,7 @@ The dashboard is generated for you until you take control of it:
         (or corner counter; worktops at the same height join too). Pieces made of several parts have a color for each:
         a sofa's frame and back, seat cushions and pillows; a bed's duvet, frame, headboard and pillows; a table's top and
         legs; a chair's frame and seat. Pieces are placed in a window of their own
-        (**Place on the plan**), each with its icon: pick one in the list there, or tap it, and drag from any spot of the plan (only that one moves), or use the arrows (5 cm);
+        (**Place on the plan**), each with its icon: pick one in the list there and drag from any spot of the plan (only that one moves), or use the arrows (5 cm);
         a dot on a side changes only that side. Save keeps what was done there, Cancel takes it back.
       - **Doors & windows**: rooms are closed by walls until you add a way through. Drag along a wall to add a door
         (pick its contact sensor to make it swing open in 3D), a window, an open passage or a **gate** (a gate leaf
