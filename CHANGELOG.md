@@ -6,7 +6,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Added
-- Editor: a security camera is easy to place on the plan, on a phone too. It is a button of its own size with the slice of floor it sees; it slides along the nearest wall, slanted ones included, and looks along the middle of a corner; a dot sets where it looks and how far. Under the plan: on the wall or the ceiling, height, tilt (`tilt`, new), how wide and how far it sees. On a computer the arrow keys move it, and turn it with Shift.
+- Editor: furniture and digital twins are placed in a window of their own, over the whole screen, with the plan and the controls of the piece; Save keeps what was done in it and Cancel takes it back. Pieces go anywhere, in steps of 5 cm, and are no longer pulled to the walls; they can be dragged from an empty spot, and moved with the arrow keys.
+- Editor: a security camera is a button on the plan with the slice of floor it sees and a dot for where it looks and how far; on the wall or the ceiling, height, tilt (`tilt`, new), how wide and how far it sees are set beside it.
 - Editor: the type of a new digital twin is found by typing its name, as an entity is.
 - 3D view: it opens where it was left on that device: angle, place, zoom, floor, room picked in the bar and mode (`remember_view: false`, or Look & access → 3D house, turns it off). A new start view or My view starts from there again.
 - Car tab: the **Hyundai Tucson** is a realistic picture from above instead of a drawing, in the car's color, with its doors, windows, boot, bonnet and sunroof marked on it while they are open (`picture: drawing` goes back to the drawing). The Charging card shows it from the front, at an angle. Its sunroof shows on the roof, closed or slid open, in place of the lock.

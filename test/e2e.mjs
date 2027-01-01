@@ -2264,17 +2264,17 @@ try {
   await p.click('[data-pal="fridge"]'); await p.mouse.click(...await pt(3, 5.2)); await p.waitForTimeout(150);
   { const r = await p.evaluate(() => {
     const f = editor._config.house.rooms[2].furniture.at(-1), form = editor.querySelector('.sh-piece ha-form'), pos = editor.querySelector('.sh-piece')?.compareDocumentPosition(editor.querySelector('.sh-add'));
-    return (f.type === 'fridge' && (f.facing === 's' ? Math.abs(f.z - f.d / 2 - 5.06) : Math.abs(f.z + f.d / 2 - 4.94)) < 0.011 && !!form && !!(pos & Node.DOCUMENT_POSITION_FOLLOWING)) || JSON.stringify(f);
-  }); check('placing a fridge: flat against the wall, facing the room, its settings right under the plan', r === true, r); }
+    return (f.type === 'fridge' && Math.abs(f.x - 3) < 0.03 && Math.abs(f.z - 5.2) < 0.03 && !!form && !!(pos & Node.DOCUMENT_POSITION_FOLLOWING)) || JSON.stringify(f);
+  }); check('placing a fridge: right where the tap was, by a wall or not, its settings right under the plan', r === true, r); }
   check('…another type takes its usual size, unless it was given one', await p.evaluate(() => {
     const f = () => editor._config.house.rooms[2].furniture.at(-1), set = v => { const s = editor.querySelector('.sh-piece ha-form select[name=style]'); s.value = v; s.dispatchEvent(new Event('change')); };
     set('side'); const a = f().w; f().w = 1.1; editor._render(); set('top'); const b = f().w; editor._config.house.rooms[2].furniture.pop(); editor._fsel = null; editor._palQ = ''; editor._emit(); editor._render(); return (a === 0.9 && b === 1.1) || [a, b].join();
   }) === true);
-  check('Lights & devices has a computer, a router, an irrigation controller, panels and an inverter; placed by a wall they face the room; a router can hang on it', await p.evaluate(() => {
+  check('Lights & devices has a computer, a router, an irrigation controller, panels and an inverter; a router can hang on a wall', await p.evaluate(() => {
     editor.querySelector('[data-palg="devices"]').click(); const has = ['pc', 'irrigation', 'solar', 'inverter', 'meter', 'fusebox'].every(k => editor.querySelector(`[data-pal="${k}"]`)) && !editor.querySelector('[data-pal="router"]'), out = []; // a router is always a digital twin
     for (const k of ['pc', 'router', 'irrigation', 'inverter', 'meter', 'fusebox']) { editor._addPiece(editor._sel, k, 3, 5.2); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1); editor._render(); out.push(f.type === k && f.facing === 's' && !!editor.querySelector('.sh-piece ha-form')); r.furniture.pop(); }
     { editor._addPiece(editor._sel, 'router', 3, 5.2); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1); editor._render(); const s = editor.querySelector('.sh-piece ha-form select[name=style]'), set = v => { const e = editor.querySelector('.sh-piece ha-form select[name=style]'); e.value = v; e.dispatchEvent(new Event('change')); };
-      set('wall'); out.push(!!s && f.style === 'wall' && f.d === 0.06 && f.facing === 's' && Math.abs(f.z - 0.03 - 5.06) < 0.011); set('table'); out.push(!f.style && f.d === 0.2); r.furniture.pop(); }
+      set('wall'); out.push(!!s && f.style === 'wall' && f.d === 0.06 && f.facing === 's' && f.z === 5.2); set('table'); out.push(!f.style && f.d === 0.2); r.furniture.pop(); }
     editor._fsel = null; editor._palQ = ''; editor._palGroup = ''; editor._emit(); editor._render(); return (has && out.every(Boolean)) || JSON.stringify([has, out]);
   }) === true);
   await p.click('[data-pal="blinds"]'); await p.mouse.click(...await pt(3, 5.2)); await p.waitForTimeout(150);
@@ -3421,20 +3421,26 @@ try {
   { const r = await p.evaluate(async () => { // a security camera on the plan: along the walls, a slanted one too, in a corner, turned by its dot, on the ceiling
     const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, E = document.createElement('sweet-home-card-editor'), D = document.createElement('hui-dialog-edit-card'); E.solo = true; D.appendChild(E); document.body.appendChild(D);
     E.setConfig({ type: 'custom:sweet-home-3d-card', house: { twins: [{ id: 'cam', type: 'camera', sensors: {} }], rooms: [{ name: 'A', points: [[0, 0], [6, 0], [6, 3], [4, 5], [0, 5]], furniture: [] }, { name: 'B', rects: [[6, 0, 9, 3]] }] } }); E.hass = editor._hass; await wait(50);
-    E._step = 'rooms'; E._mode = 'twins'; E._sel = 0; E._place = 'camera'; E._placeTw = 'cam'; E._render(); await wait(50);
-    const F = () => E._config.house.rooms[0].furniture[0], is = o => Object.entries(o).every(([k, v]) => JSON.stringify(F()[k]) === JSON.stringify(v)), svg = () => E.querySelector('.sh-plan');
+    let sent = 0; E.addEventListener('config-changed', () => { sent++; }); E._step = 'rooms'; E._mode = 'twins'; E._sel = 0; E._place = 'camera'; E._placeTw = 'cam'; E._render(); await wait(80);
+    const F = () => E._config.house.rooms[0].furniture[0], is = o => Object.entries(o).every(([k, v]) => JSON.stringify(F()[k]) === JSON.stringify(v)), svg = () => E.querySelector('.sh-plan'), win = () => E.querySelector('dialog.sh-win'), q = x => E.querySelector(x);
     const ev = (ty, [x, z]) => { const b = svg().getBoundingClientRect(), B = E._B, e = new PointerEvent(ty, { bubbles: true, cancelable: true, pointerId: 1, clientX: b.left + (x - B.minX) / (B.maxX - B.minX) * b.width, clientY: b.top + (z - B.minZ) / (B.maxZ - B.minZ) * b.height }); svg().dispatchEvent(e); };
-    const cap = SVGElement.prototype.setPointerCapture; SVGElement.prototype.setPointerCapture = () => {}; const drag = (a, b) => { ev('pointerdown', a); ev('pointermove', b); ev('pointerup', b); };
-    ev('pointerdown', [2.3, 0.4]); ev('pointerup', [2.3, 0.4]); out.placed = is({ x: 2.3, z: 0.06, facing: 's', twin: 'cam' }) && !('aim' in F()) && !!svg().querySelector('[data-cone]') && !!E.querySelector('.sh-cam [data-mount=wall].on');
-    drag([2.3, 0.06], [5, 3.9]); out.slant = is({ facing: 315 }) && Math.abs(F().x + F().z - 9 + 0.085) < 0.02;
-    drag([F().x, F().z], [0.2, 0.15]); out.corner = is({ aim: 135 }) && F().x < 0.3 && F().z < 0.3;
-    drag([3, 2.5], [5, 2.5]); out.empty = is({ facing: 's' }) && Math.abs(F().x - 2.2) < 0.2 && !('aim' in F()); // from an empty spot
-    const at = E._camDot(F()); drag(at, [F().x + 3, F().z + 3]); out.turned = is({ aim: 135 }) && Math.abs(F().reach - 4.2) < 0.15; drag([F().x, F().z], [F().x + 0.5, 0.06]); out.kept = is({ aim: 135, facing: 's' });
-    drag(E._camDot(F()), [F().x + 2, -0.9]); out.notIntoWall = is({ aim: 95 });
-    { const k = (key, shiftKey) => svg().dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, composed: true, cancelable: true })), x = F().x, far = F().reach; k('ArrowRight'); k('ArrowUp'); out.keys = Math.abs(F().x - x - 0.05) < 0.011 && F().z === 0.06; k('ArrowRight', true); k('ArrowDown', true); out.keyTurn = is({ aim: 100 }) && Math.abs(F().reach - far + 0.1) < 0.011; k('ArrowLeft', true); }
-    E.querySelector('.sh-cam [data-mount=ceiling]').click(); drag([F().x, F().z], [3, 2.5]); out.ceiling = is({ mount: 'ceiling', x: 3, z: 2.5, aim: 95 }) && !('y' in F());
+    const cap = SVGElement.prototype.setPointerCapture; SVGElement.prototype.setPointerCapture = () => {}; const drag = async (a, b) => { ev('pointerdown', a); ev('pointermove', b); ev('pointerup', b); await wait(30); }, near = (a, b) => Math.abs(a - b) < 0.03;
+    { const b = win().getBoundingClientRect(); out.full = win().matches(':modal') && b.width === innerWidth && b.height === innerHeight && E.querySelectorAll('.sh-plan').length === 1; }
+    ev('pointerdown', [2.3, 0.2]); ev('pointerup', [2.3, 0.2]); await wait(50); out.placed = is({ x: 2.3, z: 0.2, facing: 's', twin: 'cam' }) && !('aim' in F()) && !!q('[data-cone]') && !!q('.sh-winfoot .sh-cam [data-mount=wall].on') && sent === 0;
+    await drag([F().x, F().z], [3, 2.5]); out.free = near(F().x, 3) && near(F().z, 2.5) && is({ facing: 's' });
+    await drag([1, 4], [2.5, 4.5]); out.empty = near(F().x, 4.5) && near(F().z, 3); // from an empty spot
+    await drag(E._camDot(F()), [F().x - 2, F().z + 2]); out.turned = is({ facing: 225 }); await drag([F().x, F().z], [5.9, 1.5]); out.plate = is({ facing: 'w', aim: 225 }); // near a wall: its plate on it, still looking the same way
+    { const k = (key, shiftKey) => svg().dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, composed: true, cancelable: true })), x = F().x, far = F().reach; k('ArrowLeft'); out.keys = Math.abs(F().x - x + 0.05) < 0.001; k('ArrowRight', true); k('ArrowDown', true); out.keyTurn = is({ aim: 230 }) && Math.abs(F().reach - far + 0.1) < 0.011; }
+    q('[data-mount=ceiling]').click(); out.ceiling = is({ mount: 'ceiling' }) && !('y' in F());
+    { const x = F().x; await drag([1, 4], [2, 4]); q('[data-winundo]').click(); await wait(30); out.undo = F().x === x && !!win(); }
+    q('[data-winsave]').click(); await wait(50); const saved = JSON.stringify(F()); out.saved = !win() && sent === 1 && q('.sh-plan').classList.contains('lock');
+    q('[data-placeit]').click(); await wait(50); await drag([1, 4], [2, 4]); out.moved = JSON.stringify(F()) !== saved; win().dispatchEvent(new Event('cancel', { cancelable: true })); await wait(50); out.cancelled = !win() && JSON.stringify(F()) === saved && sent === 1;
+    { const L = E._config.house.rooms[0].furniture; E._config.house.twins.push({ id: 'th', type: 'thermometer', sensors: {} }, { id: 'h1', type: 'floorheat', sensors: {} }, { id: 'h2', type: 'floorheat', sensors: {} }); L.push({ type: 'thermometer', twin: 'th', x: 1, z: 0.06, w: 0.42, d: 0.06, facing: 's' }, { type: 'floorheat', twin: 'h1', x: 1, z: 2 }, { type: 'floorheat', twin: 'h2', x: 2, z: 3, pipes: [[2, 3], [3, 3], [3, 4]] }, { type: 'rug', x: 2, z: 2, w: 2, d: 1.5 });
+      E._emit(); E._fsel = null; E._planEdit(true); E._render(); await wait(50); const pics = () => [...E.querySelectorAll('.sh-pics > div')]; out.icons = pics().length === 3 && pics().every(e => e.classList.contains('btn') && e.firstChild.icon) && E.querySelectorAll('path[data-heat]').length === 1 && E.querySelectorAll('polyline[data-heat]').length === 1;
+      ev('pointerdown', [1, 0.25]); ev('pointerup', [1, 0.25]); await wait(30); out.finger = E._fsel === 1; E._winCancel(); E._mode = 'furniture'; E._fsel = 4; E._render(); E.querySelector('[data-placeit]').click(); await wait(50); out.rug = pics().length === 1 && !pics()[0].classList.contains('btn') && E._handles().length === 5;
+      const h = E._handles().find(q => q[2] === -1); await drag(h, [h[0] - 0.5, h[1]]); const g = L => L.find(f => f.type === 'rug'), rug = g(E._config.house.rooms[0].furniture); out.side = near(rug.w, 2.5) && near(rug.x, 1.75) && rug.d === 1.5; E._winCancel(); }
     SVGElement.prototype.setPointerCapture = cap; D.remove(); return Object.values(out).every(Boolean) || JSON.stringify([out, F()]); });
-  check('a camera on the plan: along its walls, slanted ones and corners too, turned by its dot, or on the ceiling', r === true, r); }
+  check('placing on the plan: a window of its own over everything, free of the walls, undone, saved or cancelled; a camera turned by its dot', r === true, r); }
   await p.evaluate(() => { const r = editor._config.house.rooms[0]; r.furniture.pop(); if (!r.furniture.length) delete r.furniture; editor._fsel = null; editor._mode = 'shape'; editor._emit(); editor._step = 'panels'; editor._render(); });
   await openPanels();
   await p.evaluate(() => { editor._step = 'rooms'; editor._render(); });
@@ -3511,18 +3517,16 @@ try {
   }));
   await p.evaluate(() => { editor._mode = 'shape'; editor._fsel = null; editor._render(); });
   // resizing a turned sofa: only the side dragged changes, the other keeps its exact size
-  check('editor: a toilet put near the bottom wall turns to face into the room and sits flat against it', await p.evaluate(() => { const r = editor._config.house.rooms[0]; r.furniture = []; editor._addPiece(0, 'toilet', 3, 4.8); const f = r.furniture[0]; return f.facing === 'n' && Math.abs(f.z + f.d / 2 - (5 - 0.06)) < 0.011 && f.d === 0.65; }));
+  check('editor: a toilet put near a wall stays where it was put', await p.evaluate(() => { const r = editor._config.house.rooms[0]; r.furniture = []; editor._addPiece(0, 'toilet', 3, 4.8); const f = r.furniture[0]; return f.x === 3 && f.z === 4.8 && f.d === 0.65; }));
   check('editor: an AC with no entity picked still has the "show a badge" switch', await p.evaluate(() => { const r = editor._config.house.rooms[0]; r.furniture = [{ type: 'ac', x: 3, z: 0.2, facing: 's' }]; editor._sel = 0; editor._mode = 'furniture'; editor._fsel = 0; editor._render(); return [...editor.querySelectorAll('ha-form')].some(f => JSON.stringify(f.schema).includes('"badge"')); }));
   await p.evaluate(() => { const r = editor._config.house.rooms[0]; r.furniture = [{ type: 'sofa', x: 3, z: 2.5, w: 2, d: 0.9, back: 'n' }]; editor._sel = 0; editor._mode = 'furniture'; editor._fsel = 0; editor._render(); editor.querySelector('[data-turn]').click(); });
   const hd = await p.evaluate(() => editor._handles()[0]);
-  await drag(hd, [hd[0] + 0.08, hd[1] + 1]);
+  await drag(hd, [hd[0] + 0.01, hd[1] + 1]);
   check('resizing a turned sofa keeps its width (0.9 m) and changes only its length', await p.evaluate(() => { const f = editor._config.house.rooms[0].furniture[0]; return f.w === 0.9 && f.d === 3; }));
-  // a counter dropped near a wall is pulled flat against it (the grid alone left a gap)
+  // a counter goes where it is dropped, in steps of 5 cm, near a wall or not
   await p.evaluate(() => { const r = editor._config.house.rooms[0]; r.furniture = [{ type: 'block', from: [1, 3], to: [3, 3.6], h: 0.9 }]; editor._sel = 0; editor._mode = 'furniture'; editor._fsel = 0; editor._render(); });
-  await drag([2, 3.3], [2, 4.3]);
-  check('a counter dragged near a wall goes flat against it', await p.evaluate(() => { const f = editor._config.house.rooms[0].furniture[0]; return Math.abs(Math.max(f.from[1], f.to[1]) - 4.94) < 1e-6 && Math.abs(Math.abs(f.to[1] - f.from[1]) - 0.6) < 1e-6; }));
-  await drag([2, 4.6], [2, 2.6]);
-  check('…and away from walls it just follows the grid', await p.evaluate(() => { const f = editor._config.house.rooms[0].furniture[0]; return Math.abs(Math.min(f.from[1], f.to[1]) - 2.34) < 1e-6; }));
+  await drag([2, 3.3], [2, 4.45]);
+  check('a counter dragged near a wall is not pulled to it', await p.evaluate(() => { const f = editor._config.house.rooms[0].furniture[0]; return Math.abs(f.from[1] - 4.15) < 1e-6 && Math.abs(f.to[1] - 4.75) < 1e-6; }));
   await p.evaluate(() => { delete editor._config.house.rooms[0].furniture; editor._sel = 0; editor._render(); });
   // a sofa's parts each get a colour: frame and back, seat cushions, pillows
   await p.evaluate(() => { const r = editor._config.house.rooms[0]; r.furniture = [{ type: 'sofa', x: 3, z: 2.5, w: 2, d: 0.9, back: 'n' }]; editor._fsel = 0; editor._render(); });
@@ -3564,15 +3568,15 @@ try {
     pick('color', '#102030'); pick('material', 'oak'); out.kept = f().color === '#102030'; reset(0).click(); out.own = !f().color && q('color').value === '#c69c6d'; pick('top_material', 'granite'); out.top = f().top_material === 'granite' && !f().top && q('c_top').value === '#a9a7a6' && q('color').value === '#c69c6d'; pick('top_material', ''); out.same = !('top_material' in f()) && q('c_top').value === '#c69c6d'; pick('material', ''); out.none = !('material' in f()) && !f().color;
     // a table put on the wall: turned to come out of the nearest one, flat against it; back on four legs
     const [wx, wz] = (() => { const s = editor._wallSegsHere().filter(s => Math.abs(s[0] - s[2]) < 1e-6).sort((a, b) => Math.abs(b[3] - b[1]) - Math.abs(a[3] - a[1]))[0]; return [s[0], (s[1] + s[3]) / 2]; })();
-    editor._config.house.rooms[0].furniture[0] = { type: 'table', x: wx + 0.55, z: wz, w: 0.8, d: 1.2 }; editor._render(); out.four = !q('facing') && q('style').options.length === 2; pick('style', 'wall'); out.wall = f().style === 'wall' && f().facing === 'e' && f().w === 1.2 && f().d === 0.8 && Math.abs(f().x - 0.6 - wx - 0.06) < 0.011 && q('facing').value === 'e';
-    editor.querySelector('[data-turn]').click(); out.turn = f().facing === 's' && f().w === 0.8; pick('style', '__default__'); out.back = !('style' in f()) && !('facing' in f());
+    editor._config.house.rooms[0].furniture[0] = { type: 'table', x: wx + 0.55, z: wz, w: 0.8, d: 1.2 }; editor._render(); out.four = !q('facing') && q('style').options.length === 2; pick('style', 'wall'); out.wall = f().style === 'wall' && f().facing === 's' && f().w === 0.8 && f().d === 1.2 && Math.abs(f().x - 0.55 - wx) < 0.011 && q('facing').value === 's';
+    editor.querySelector('[data-turn]').click(); out.turn = f().facing === 'w' && f().w === 1.2; pick('style', '__default__'); out.back = !('style' in f()) && !('facing' in f());
     editor._config.house.rooms[0].furniture[0] = JSON.parse(keep); editor._emit(); editor._render(); return Object.values(out).every(x => x === true) || JSON.stringify(out);
   }); check('Color codes: a tap brings back the default color; a counter\'s material sets its color until one is picked; a table on the wall', r === true, r); }
   // the same for a counter (written with corners, as the suggested kitchen set writes it) and a counter at its default size
   for (const piece of [{ type: 'block', from: [1, 1], to: [3.5, 1.6], h: 0.9 }, { type: 'block', x: 3, z: 3, w: 2, d: 0.6 }]) {
     await p.evaluate(pc => { const r = editor._config.house.rooms[0]; r.furniture = [pc]; editor._fsel = 0; editor._render(); editor.querySelector('[data-turn]').click(); }, piece);
     const h2 = await p.evaluate(() => editor._handles()[0]);
-    await drag(h2, [h2[0] + 0.1, h2[1] + 1]);
+    await drag(h2, [h2[0] + 0.01, h2[1] + 1]);
     check(`resizing a turned counter keeps its depth (${piece.from ? 'corners' : 'centre and size'})`, await p.evaluate(() => { const f = editor._config.house.rooms[0].furniture[0], b = f.from ? [Math.abs(f.to[0] - f.from[0]), Math.abs(f.to[1] - f.from[1])] : [f.w, f.d]; return Math.abs(b[0] - 0.6) < 1e-6 && b[1] > 2.5; }));
   }
   await p.evaluate(() => { delete editor._config.house.rooms[0].furniture; editor._mode = 'shape'; editor._fsel = null; editor._emit(); editor._render(); });

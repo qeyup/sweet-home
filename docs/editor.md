@@ -84,8 +84,9 @@ The dashboard is generated for you until you take control of it:
         Two sofas (or two counters) placed at a right angle with their ends overlapping become one L-shaped corner sofa
         (or corner counter; worktops at the same height join too). Pieces made of several parts have a color for each:
         a sofa's frame and back, seat cushions and pillows; a bed's duvet, frame, headboard and pillows; a table's top and
-        legs; a chair's frame and seat. A piece moved or placed within 35 cm of a wall goes flat against it. Resizing
-        changes only the side you drag; the other keeps its exact size.
+        legs; a chair's frame and seat. Pieces are placed in a window of their own
+        (**Place on the plan**), each with its icon: drag one to where it goes, from an empty spot too, or use the arrows (5 cm);
+        a dot on a side changes only that side. Save keeps what was done there, Cancel takes it back.
       - **Doors & windows**: rooms are closed by walls until you add a way through. Drag along a wall to add a door
         (pick its contact sensor to make it swing open in 3D), a window, an open passage or a **gate** (a gate leaf
         with bars, about fence height: drag it along a fence or an outer wall; pick its sensor or cover to make it swing
