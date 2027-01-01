@@ -93,6 +93,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - Car tab: `show_location: false` (`panels.car`): no place beside the car's picture nor under its name; Find car stays.
 
 ### Changed
+- Car tab: the Charging card is titled “Charge”, as it also shows while nothing charges; Since last charge leaves out the consumption of a car with fuel, as it counted the km driven on fuel too.
 - Car tab, a plug-in hybrid: the battery and the fuel are two rows alike, each with its icon, %, bar and range (“Electric range”, “Fuel range”).
 - Charging card: nothing charging (0 W) shows the battery and the range only, with no “0 W · charger idle”.
 - Car tab: the odometer has a counter for its icon, not a speedometer, and says what it counts (“km driven”).

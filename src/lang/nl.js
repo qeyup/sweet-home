@@ -1861,6 +1861,7 @@ export default {
   'Found on {0}: {1} entities. Pick one only to use another.': 'Gevonden op {0}: {1} entiteiten. Kies er alleen een om een andere te gebruiken.',
   'Pick the car’s device (or its battery sensor) and the rest is found on it.': 'Kies het apparaat van de auto (of de batterijsensor) en de rest wordt daarop gevonden.',
   'Picture: {0}.': 'Afbeelding: {0}.',
+  'Charge': 'Laden',
   'Electric range': 'Elektrisch bereik',
   'Fuel range': 'Bereik op brandstof',
   'Fuel': 'Brandstof',

@@ -450,6 +450,7 @@ const AR = {
   'Automatic (from the car’s device)': 'تلقائي (من جهاز السيارة)', 'Other: {0}': 'أخرى: {0}', 'Automatic (from your country)': 'تلقائي (حسب بلدك)', 'Left-hand drive': 'المقود على اليسار', 'Right-hand drive': 'المقود على اليمين',
   'Found on {0}: {1} entities. Pick one only to use another.': 'تم العثور على {1} كيانات في {0}. اختر كيانًا فقط إذا أردت استخدام غيره.', 'Pick the car’s device (or its battery sensor) and the rest is found on it.': 'اختر جهاز السيارة (أو مستشعر بطاريتها) وسيُعثر على الباقي تلقائيًا.', 'Picture: {0}.': 'الصورة: {0}.',
   // car: charging controls, health, fuel
+  'Charge': 'الشحن',
   'Electric range': 'المدى الكهربائي',
   'Fuel range': 'مدى الوقود', Fuel: 'الوقود', 'Charge limit': 'حد الشحن', 'Charging current': 'تيار الشحن', 'Start charging': 'بدء الشحن', 'Stop charging': 'إيقاف الشحن',
   '12V battery': 'بطارية 12 فولت', Service: 'الصيانة', Software: 'البرنامج', 'Up to date': 'محدَّث', '{0} available': 'الإصدار {0} متاح', Overdue: 'متأخرة', 'in {0} days': 'بعد {0} يوم', Due: 'مستحقة',
@@ -1620,6 +1621,7 @@ const FR = {
   'Automatic (from the car’s device)': 'Automatique (d’après l’appareil de la voiture)', 'Other: {0}': 'Autre : {0}', 'Automatic (from your country)': 'Automatique (d’après votre pays)', 'Left-hand drive': 'Conduite à gauche', 'Right-hand drive': 'Conduite à droite',
   'Found on {0}: {1} entities. Pick one only to use another.': 'Trouvé sur {0} : {1} entités. N’en choisissez une que pour en utiliser une autre.', 'Pick the car’s device (or its battery sensor) and the rest is found on it.': 'Choisissez l’appareil de la voiture (ou son capteur de batterie) : le reste y est trouvé.', 'Picture: {0}.': 'Image : {0}.',
   // car: charging controls, health, fuel
+  'Charge': 'Charge',
   'Electric range': 'Autonomie électrique',
   'Fuel range': 'Autonomie carburant', Fuel: 'Carburant', 'Charge limit': 'Limite de charge', 'Charging current': 'Courant de charge', 'Start charging': 'Démarrer la charge', 'Stop charging': 'Arrêter la charge',
   '12V battery': 'Batterie 12 V', Service: 'Entretien', Software: 'Logiciel', 'Up to date': 'À jour', '{0} available': '{0} disponible', Overdue: 'En retard', 'in {0} days': 'dans {0} jours', Due: 'À faire',
@@ -2791,6 +2793,7 @@ const ES = {
   'Automatic (from the car’s device)': 'Automático (según el dispositivo del coche)', 'Other: {0}': 'Otro: {0}', 'Automatic (from your country)': 'Automático (según tu país)', 'Left-hand drive': 'Volante a la izquierda', 'Right-hand drive': 'Volante a la derecha',
   'Found on {0}: {1} entities. Pick one only to use another.': 'Encontrado en {0}: {1} entidades. Elige una solo si quieres usar otra.', 'Pick the car’s device (or its battery sensor) and the rest is found on it.': 'Elige el dispositivo del coche (o su sensor de batería) y el resto se encuentra en él.', 'Picture: {0}.': 'Imagen: {0}.',
   // car: charging controls, health, fuel
+  'Charge': 'Carga',
   'Electric range': 'Autonomía eléctrica',
   'Fuel range': 'Autonomía con combustible', Fuel: 'Combustible', 'Charge limit': 'Límite de carga', 'Charging current': 'Corriente de carga', 'Start charging': 'Iniciar la carga', 'Stop charging': 'Detener la carga',
   '12V battery': 'Batería de 12 V', Service: 'Mantenimiento', Software: 'Software', 'Up to date': 'Actualizado', '{0} available': '{0} disponible', Overdue: 'Vencido', 'in {0} days': 'dentro de {0} días', Due: 'Pendiente',

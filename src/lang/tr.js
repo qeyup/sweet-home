@@ -1861,6 +1861,7 @@ export default {
   'Found on {0}: {1} entities. Pick one only to use another.': 'Bulunduğu cihaz: {0}, {1} varlık. Yalnızca başka birini kullanmak için seçim yapın.',
   'Pick the car’s device (or its battery sensor) and the rest is found on it.': 'Arabanın cihazını (veya pil sensörünü) seçin, geri kalanı onda bulunur.',
   'Picture: {0}.': 'Resim: {0}.',
+  'Charge': 'Şarj',
   'Electric range': 'Elektrikli menzil',
   'Fuel range': 'Yakıt menzili',
   'Fuel': 'Yakıt',

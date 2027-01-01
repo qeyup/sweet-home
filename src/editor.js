@@ -106,7 +106,7 @@ const PANEL_TAB = { glance: 'home', modes: 'home', cards: 'home', people: 'home'
 const TAB_KEYS = [['home', 'Home', 'mdi:home-modern'], ['calendar', 'Calendar & To-do', 'mdi:calendar-month'], ['security', 'Security', 'mdi:shield-home'], ['climate', 'Climate', 'mdi:air-conditioner'],
   ['energy', 'Energy', 'mdi:lightning-bolt'], ['car', 'Car', 'mdi:car-electric'], ['water', 'Water & Garden', 'mdi:water'], ['media', 'Media', 'mdi:television-play'], ['system', 'System', 'mdi:server']];
 // the cards' names (Tabs & panels → Card order, Access → Lock whole cards)
-const CARD_NAMES = { glance: 'At a glance', agenda: 'Today & tomorrow', calendar: 'Calendar', todo: 'To-do', modes: 'Modes', security: 'Security', cams: 'Cameras', climate: 'Climate', energy: 'Energy', car: 'Charging', vehicle: 'Car', cartrip: 'Since last charge', carsched: 'Charging schedule', music: 'Music', ehist: 'Energy history', water: 'Water',
+const CARD_NAMES = { glance: 'At a glance', agenda: 'Today & tomorrow', calendar: 'Calendar', todo: 'To-do', modes: 'Modes', security: 'Security', cams: 'Cameras', climate: 'Climate', energy: 'Energy', car: 'Charge', vehicle: 'Car', cartrip: 'Since last charge', carsched: 'Charging schedule', music: 'Music', ehist: 'Energy history', water: 'Water',
   irrigation: 'Irrigation', media: 'Media', mserver: 'Media Server', tvlight: 'TV light & speakers', alerts: 'Needs Attention', devlog: 'Online / offline timeline', zigbee: 'Zigbee', zblist: 'Zigbee Devices', zbmap: 'Zigbee Network', lab: 'Home Lab', devices: 'Devices' };
 // View only → Lock whole cards: each tab's cards, the Home tab's 3D view first ('stage': the 3D house and the rooms' pop-ups)
 const LOCK_CARDS = () => TAB_KEYS.flatMap(([tab, tabName]) => (tab === 'home' ? ['stage', ...CARD_ORDER.home] : CARD_ORDER[tab] || [tab]).map(c => {
@@ -2642,7 +2642,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const top = form(n => TOP.includes(n)); if (top) det.appendChild(top);
     for (const [key, title, icon, names, hint] of [
       ['vehicle_card', 'Car', 'mdi:car', n => !TOP.includes(n) && !CHARGE.includes(n) && !TRIP.includes(n), 'The car’s picture, lock, doors, tyres, location and buttons; Climate & comfort opens from it.'],
-      ['charging_card', 'Charging', 'mdi:ev-station', n => CHARGE.includes(n), 'The charger’s power, the battery, Start / Stop, charge limit and current, and the energy and cost of each charge, month and year.'],
+      ['charging_card', 'Charge', 'mdi:ev-station', n => CHARGE.includes(n), 'The charger’s power, the battery, Start / Stop, charge limit and current, and the energy and cost of each charge, month and year.'],
       ['trip_card', 'Since last charge', 'mdi:battery-clock-outline', n => TRIP.includes(n), 'Battery used, distance driven and consumption since the car was last charged (from the battery, charging and odometer entities).']]) {
       const on = cur[key] !== false, box = document.createElement('div'); box.className = 'sh-calg sh-carg';
       box.innerHTML = `<div class="sh-calg-h"><ha-icon icon="${icon}"></ha-icon><span style="flex:1">${esc(t(title))}</span></div><div class="sh-hint">${esc(t(hint))}</div>`;

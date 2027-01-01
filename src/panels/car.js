@@ -255,7 +255,7 @@ export class CarPanels {
     const soc = this.n(C.battery), rng = C.range && this.ok(C.range) ? this.f(C.range, 0) : '';
     this._ccFresh(ch);
     const kpis = this._ccKpis(ch), front = C.drawing ? null : CAR_PICS[C.modelKey]?.front;
-    return `<div class="ch">${ic('mdi:ev-station')}<h3>${tr('Charging')}</h3><span class="pill" style="--c:${ch ? '#34d399' : '#94a3b8'}" ${C.parking ? `data-act="more" data-id="${C.parking}"` : ''}>${ch ? tr('Charging') : esc(tr(pretty(this.v(C.parking) || 'Idle')))}</span></div>
+    return `<div class="ch">${ic('mdi:ev-station')}<h3>${tr('Charge')}</h3><span class="pill" style="--c:${ch ? '#34d399' : '#94a3b8'}" ${C.parking ? `data-act="more" data-id="${C.parking}"` : ''}>${ch ? tr('Charging') : esc(tr(pretty(this.v(C.parking) || 'Idle')))}</span></div>
       <div class="car ${ch ? 'charging' : ''}">
         <div class="carviz" data-act="more" data-id="${C.power || C.charging || C.battery}"${C.time ? ` data-id2="${C.time}"` : ''}>
           ${C.sideImage ? `<div class="cphoto"><img src="${esc(C.sideImage)}" alt="${esc(C.name || tr('Car'))}"><i></i></div>` : front ? carFront(this._carM(), front, ch) : carSide(this._carM(), ch)}
@@ -449,7 +449,8 @@ export class CarPanels {
     if (!R) return head + `<div class="vsub2">${tr('No charge in the last 30 days')}</div>`;
     if (R.charging) return head + `<div class="vsub2">${esc(tr('Charging since {0}', when))}</div><div class="vtrip"><div><span>${tr('Added')}</span><b>${R.added != null ? bidi(`+${Math.round(R.added)}<small>%</small>`) : '—'}</b></div><div><span>${tr('Battery')}</span><b>${bidi(`${Math.round(R.level)}<small>%</small>`)}</b></div></div>`;
     const stat = (label, val, sub = '') => `<div><span>${esc(tr(label))}</span><b>${val}</b>${sub ? `<em>${esc(sub)}</em>` : ''}</div>`;
-    const use = R.per100 != null ? stat('Use', bidi(`${R.per100.toFixed(1)}<small>kWh/100 ${esc(du)}</small>`), R.kwh != null ? tr('{0} kWh used', R.kwh.toFixed(1)) : '')
+    // (a car with fuel: part of its km are not the battery's, so they say nothing of what it uses)
+    const use = C.fuel ? '' : R.per100 != null ? stat('Use', bidi(`${R.per100.toFixed(1)}<small>kWh/100 ${esc(du)}</small>`), R.kwh != null ? tr('{0} kWh used', R.kwh.toFixed(1)) : '')
       : R.perFull != null ? stat('Use', bidi(`${Math.round(R.perFull)}<small>${esc(du)}</small>`), tr('on a full battery at this rate')) : '';
     return head + `<div class="vsub2">${esc(tr('Charged to {0}% · {1}', Math.round(R.level), when))}</div>
       <div class="vtrip">${stat('Battery', bidi(`−${Math.round(R.used)}<small>%</small>`), tr('{0}% → {1}%', Math.round(R.level), Math.round(R.now)))}

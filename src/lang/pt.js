@@ -1861,6 +1861,7 @@ export default {
   'Found on {0}: {1} entities. Pick one only to use another.': 'Encontradas em {0}: {1} entidades. Escolha uma apenas para usar outra.',
   'Pick the car’s device (or its battery sensor) and the rest is found on it.': 'Escolha o dispositivo do carro (ou o sensor da bateria) e o resto é encontrado nele.',
   'Picture: {0}.': 'Imagem: {0}.',
+  'Charge': 'Carregamento',
   'Electric range': 'Autonomia elétrica',
   'Fuel range': 'Autonomia do combustível',
   'Fuel': 'Combustível',
