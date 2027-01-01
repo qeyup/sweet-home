@@ -313,6 +313,8 @@ export class SweetHomeCard extends HTMLElement {
   // a number; of a weather entity (its state is a word) what it measures now, `at`: temperature or humidity
   n(id, at = 'temperature') { const w = typeof id === 'string' && /^(weather|climate)\./.exec(id), x = parseFloat(w ? this.s(id)?.attributes?.[(w[1] === 'climate' ? 'current_' : '') + at] : this.v(id)); return isNaN(x) ? null : x; }
   roomTemp(r) { return (r.temp ? this.n(r.temp) : null) ?? (r.temp2 ? this.n(r.temp2) : null); }
+  // dates, times and numbers: the card's own language when one is set (`language`), else Home Assistant's
+  _lang() { return this._config?.language || this._hass?.locale?.language || 'en'; }
   f(id, d = 1, unit = true) {
     const st = this.s(id); if (!st || BAD.includes(st.state)) return '—';
     const x = parseFloat(st.state); if (isNaN(x)) return esc(st.state);
@@ -1111,7 +1113,7 @@ export class SweetHomeCard extends HTMLElement {
     if (this._tab === 'water') this.shadowRoot?.querySelectorAll('.ptime[data-since]').forEach(el => { const t = pumpTime(Date.now() - Number(el.dataset.since)); if (el.textContent !== t) el.textContent = t; });
     if (!this.$) return;
     const d = new Date();
-    const lang = this._hass?.locale?.language || 'en';
+    const lang = this._lang();
     const put = (id, txt) => { const el = this.$(id); if (el && el.textContent !== txt) el.textContent = txt; };
     put('time', d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }));
     put('date', d.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' }));

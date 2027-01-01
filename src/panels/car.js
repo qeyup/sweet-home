@@ -70,13 +70,15 @@ export class CarPanels {
     const lockV = this.v(C.lock), locked = lockV === 'locked', charging = this.carCharging();
     const stamp = [C.battery, C.location, C.lock, C.odometer, C.range].map(id => this.s(id)?.last_updated).filter(Boolean).sort().pop();
     const where = this._carWhere();
-    const sub = [where ? (where === tr('Home') ? tr('At home') : where) : null, stamp ? tr('updated {0}', ago(stamp, this._hass?.locale?.language)) : null].filter(Boolean).join(' · ');
+    const sub = [where ? (where === tr('Home') ? tr('At home') : where) : null, stamp ? tr('updated {0}', ago(stamp, this._lang())) : null].filter(Boolean).join(' · ');
     const chip = (id, icon, label, val, cls = '', act = 'more') => (id && this.s(id) ? `<button class="vchip ${cls}" data-act="${act}" data-id="${id}">${ic(icon)}<span>${esc(tr(label))}</span><b>${val}</b></button>` : '');
     const onOff = id => (CAR_ON(this.v(id)) ? tr('On') : tr('Off'));
+    // the realistic picture shows the sunroof itself, open or closed: no chip for it, and no lock over it (it is at the picture's side)
+    const real = C.drawing ? null : CAR_PICS[C.modelKey], onRoof = !!(real && !C.image && C.sunroof && this.ok(C.sunroof));
     const chips = [
       chip(C.outside, 'mdi:thermometer', 'Outside', this.f(C.outside, 0)),
       chip(C.pm25, 'mdi:blur', 'PM2.5', this.f(C.pm25, 0)),
-      chip(C.sunroof, 'mdi:car-select', 'Sunroof', this._carOpenOf(C.sunroof) ? tr('Open') : tr('Closed'), this._carOpenOf(C.sunroof) ? 'warn' : 'ok'),
+      onRoof ? '' : chip(C.sunroof, 'mdi:car-select', 'Sunroof', this._carOpenOf(C.sunroof) ? tr('Open') : tr('Closed'), this._carOpenOf(C.sunroof) ? 'warn' : 'ok'),
       chip(C.powerState, 'mdi:power', 'Car', C.powerState?.startsWith('sensor.') && !/^(on|off)$/i.test(this.v(C.powerState) || '') && this.ok(C.powerState) ? esc(tc(pretty(this.v(C.powerState)))) : onOff(C.powerState)),
       chip(C.sentry, 'mdi:cctv', 'Sentry', this.on(C.sentry) ? tr('On') : tr('Off'), this.on(C.sentry) ? 'on' : '', 'toggle'),
     ].join('');
@@ -85,22 +87,23 @@ export class CarPanels {
     const tire = ([c, id]) => {
       const x = this.n(id), u = String(this.s(id)?.attributes.unit_of_measurement || '').toLowerCase();
       const low = x != null && ((u === 'bar' && x < 2) || (u === 'psi' && x < 29) || (u === 'kpa' && x < 200) || (top && x < top * 0.85));
-      return `<button class="vtire ${c} ${low ? 'low' : ''}" data-act="more" data-id="${id}" aria-label="${esc(tr('Tyre pressure'))}">${x == null ? '—' : bidi(x.toFixed(u === 'bar' ? 1 : 0))}</button>`;
+      return `<button class="vtire ${c} ${low ? 'low' : ''}" data-act="more" data-id="${id}" aria-label="${esc(tr('Tyre pressure'))}">${x == null ? '—' : bidi(x.toLocaleString(this._lang(), { minimumFractionDigits: u === 'bar' ? 1 : 0, maximumFractionDigits: u === 'bar' ? 1 : 0 }))}</button>`;
     };
-    const art = { uid: 'v', open: o, charging, port: C.port_side, flash: this._carFlash && Date.now() - this._carFlash < 2600 }, real = C.drawing ? null : CAR_PICS[C.modelKey];
+    const art = { uid: 'v', sunroof: onRoof, open: o, charging, port: C.port_side, flash: this._carFlash && Date.now() - this._carFlash < 2600 };
     const pic = C.image ? `<img class="vimg" src="${esc(C.image)}" alt="${esc(m.name)}">`
       : real ? carPhoto(m, real, art) : carTop(m, art);
-    const lockBtn = C.lock && this.s(C.lock) ? `<button class="vlock ${locked ? 'ok' : 'warn'}" data-act="lock" data-id="${C.lock}" aria-label="${esc(locked ? tr('Unlock') : tr('Lock'))}">${ic(locked ? 'mdi:lock' : 'mdi:lock-open-variant')}</button>` : '';
+    const roofOpen = onRoof && this._carOpenOf(C.sunroof), roofBtn = onRoof ? `<button class="vroof ${roofOpen ? 'warn' : 'ok'}" data-act="more" data-id="${C.sunroof}" title="${esc(tr('Sunroof'))}" aria-label="${esc(`${tr('Sunroof')}: ${tr(roofOpen ? 'Open' : 'Closed')}`)}"><span>${esc(tr(roofOpen ? 'Open' : 'Closed'))}</span></button>` : '';
+    const lockBtn = !onRoof && C.lock && this.s(C.lock) ? `<button class="vlock ${locked ? 'ok' : 'warn'}" data-act="lock" data-id="${C.lock}" aria-label="${esc(locked ? tr('Unlock') : tr('Lock'))}">${ic(locked ? 'mdi:lock' : 'mdi:lock-open-variant')}</button>` : '';
     const stat = (id, icon, big, small, cls = '', act = 'more') => (id && this.s(id) ? `<button class="vstat ${cls}" data-act="${act}" data-id="${id}">${ic(icon)}<b>${big}</b><em>${small}</em></button>` : '<span></span>');
     const allClosed = !list.length;
     const lockStat = C.lock ? stat(C.lock, locked ? 'mdi:lock' : 'mdi:lock-open-variant', esc(locked ? tr('Locked') : BAD.includes(lockV) ? '—' : tr(tc(pretty(lockV)))), esc(allClosed ? tr('All closed') : list.join(' · ')), locked && allClosed ? 'ok' : 'warn')
       : list.length ? `<span class="vstat warn">${ic('mdi:car-door')}<b>${esc(list[0])}</b><em></em></span>` : '<span></span>';
     const since = this.s(C.location)?.last_changed;
-    const locStat = stat(C.location, 'mdi:map-marker', esc(where || '—'), esc([since ? tr('since {0}', new Date(since).toLocaleTimeString(this._hass?.locale?.language || 'en', { hour: '2-digit', minute: '2-digit' })) : '', tr('Map')].filter(Boolean).join(' · ')), 'loc');
+    const locStat = stat(C.location, 'mdi:map-marker', esc(where || '—'), esc([since ? tr('since {0}', new Date(since).toLocaleTimeString(this._lang(), { hour: '2-digit', minute: '2-digit' })) : '', tr('Map')].filter(Boolean).join(' · ')), 'loc');
     const inT = this.n(C.inside), outT = this.n(C.outside);
     const cabStat = stat(C.inside, 'mdi:thermometer', inT != null ? bidi(`${inT.toFixed(1)}°`) : '—', esc([tr('Cabin'), outT != null ? tr('{0}° out', Math.round(outT)) : ''].filter(Boolean).join(' · ')), 'temp', this._carHasClim() ? 'info" data-kind="carclim' : 'more');
     const odo = this.n(C.odometer), odoU = this.s(C.odometer)?.attributes.unit_of_measurement || '';
-    const odoStat = stat(C.odometer, 'mdi:speedometer', odo != null ? bidi(Math.round(odo).toLocaleString(this._hass?.locale?.language || 'en')) : '—', esc(odoU));
+    const odoStat = stat(C.odometer, 'mdi:speedometer', odo != null ? bidi(Math.round(odo).toLocaleString(this._lang())) : '—', esc(odoU));
     // the battery: % with a bar of 25 segments, the range beside it; a car with fuel (hybrid, petrol, diesel): a fuel
     // bar under it, or in its place when there is no battery
     const soc = this.n(C.battery), rng = C.range && this.ok(C.range) ? this.f(C.range, 0) : '';
@@ -142,7 +145,7 @@ export class CarPanels {
       ${chips ? `<div class="vchips">${chips}</div>` : ''}
       <div class="vstage">
         <div class="vcol">${lockStat}${cabStat}</div>
-        <div class="vcar${C.image ? ' photo' : ''}">${pic}${tp.map(tire).join('')}${lockBtn}</div>
+        <div class="vcar${C.image ? ' photo' : ''}">${pic}${tp.map(tire).join('')}${roofBtn}${lockBtn}</div>
         <div class="vcol r">${locStat}${odoStat}</div>
       </div>
       ${bat}${health}
@@ -363,7 +366,7 @@ export class CarPanels {
         .map(p => ({ ...p, ...sumRows(X.rows, p.s, p.e, X.priceAt), n: X.charges.filter(c => c.s >= p.s && c.s < p.e).length }));
     })());
   }
-  _ccFrom(s) { return tr('from {0}', new Date(s).toLocaleDateString(this._hass?.locale?.language || 'en', { day: 'numeric', month: 'short' })); }
+  _ccFrom(s) { return tr('from {0}', new Date(s).toLocaleDateString(this._lang(), { day: 'numeric', month: 'short' })); }
   // This charge / This month / This year: the user's own sensors when picked, else worked out; a tap opens the history
   _ccKpis(ch) {
     const C = E.car, X = this._cc, has = X?.rows.length;
@@ -376,10 +379,10 @@ export class CarPanels {
       return `<div ${act}><span>${tr(label)}</span><b>${v}</b><em>${c}</em>${k === 'month' && !id && it && C.monthDay > 1 ? `<small class="efrom">${esc(this._ccFrom(it.s))}</small>` : ''}</div>`;
     }).filter(Boolean);
   }
-  _ccKwh(v, d = v >= 100 ? 0 : 1) { return bidi(`${v.toFixed(d)}<small>kWh</small>`); }
+  _ccKwh(v, d = v >= 100 ? 0 : 1) { return bidi(`${v.toLocaleString(this._lang(), { minimumFractionDigits: d, maximumFractionDigits: d })}<small>kWh</small>`); }
   // an item's name and what stands under it
   _ccName(k, it, i) {
-    const C = E.car, lang = this._hass?.locale?.language || 'en', D = (t, o) => new Date(t).toLocaleDateString(lang, o), T = t => new Date(t).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+    const C = E.car, lang = this._lang(), D = (t, o) => new Date(t).toLocaleDateString(lang, o), T = t => new Date(t).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
     const dm = { day: 'numeric', month: 'short' }, n = it.n === 1 ? tr('1 charge') : tr('{0} charges', it.n);
     if (k === 'charge') { const live = !i && this.carCharging() && Date.now() - it.e < 1.5 * HOUR;
       return [D(it.s, { weekday: 'short', ...dm, ...(new Date(it.s).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }), live ? `${T(it.s)} · ${tr('Charging now')}` : `${T(it.s)} – ${T(it.e)}${it.exact ? ` · ${fmtDur((it.e - it.s) / 1000, tr)}` : ''}`]; }
@@ -387,7 +390,7 @@ export class CarPanels {
     return C.monthDay > 1 ? [`${D(it.s, dm)} – ${D(it.e - 12 * HOUR, dm)}`, n] : [D(it.s, { month: 'long', year: 'numeric' }), n];
   }
   _ccSheet(head, k) {
-    const C = E.car, X = this._cc, L = this._ccItems(k), lang = this._hass?.locale?.language || 'en';
+    const C = E.car, X = this._cc, L = this._ccItems(k), lang = this._lang();
     const D = (t, o) => new Date(t).toLocaleDateString(lang, o);
     let html = head('mdi:ev-station', tr('Charging history'), C.name || tr('Car'))
       + `<div class="seg ehseg cchseg" role="tablist" aria-label="${tr('Charging history')}">${[['charge', 'Charges'], ['month', 'Months'], ['year', 'Years']].map(([x, l]) => `<button role="tab" class="${x === k ? 'on' : ''}" aria-selected="${x === k}" data-act="cchv" data-k="${x}">${tr(l)}</button>`).join('')}</div>`;
@@ -435,7 +438,7 @@ export class CarPanels {
   _rCarTrip() {
     const C = E.car, T = this._ctrip;
     if (!T || Date.now() - T.at > 10 * 60e3 || T.ch !== this.carCharging()) this._loadCarTrip();
-    const soc = this.n(C.battery), R = T?.res, lang = this._hass?.locale?.language || 'en';
+    const soc = this.n(C.battery), R = T?.res, lang = this._lang();
     const when = R?.at ? new Date(R.at).toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     const du = this.s(C.odometer)?.attributes.unit_of_measurement || 'km';
     const head = `<div class="ch">${ic('mdi:battery-clock-outline')}<h3>${tr('Since last charge')}</h3>${soc != null ? `<span class="pill" style="--c:#5eead4" data-act="more" data-id="${C.battery}">${ic('mdi:battery-outline')} ${tr('{0}% now', Math.round(soc))}</span>` : ''}</div>`;

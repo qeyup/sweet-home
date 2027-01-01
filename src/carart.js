@@ -134,15 +134,21 @@ export function carPhoto(m, p, o = {}) {
     OP.boot && P([[-0.56, -1.66], [0.56, -1.66], [0.68, -2.05], [0.6, -2.2], [0, -2.25], [-0.6, -2.2], [-0.68, -2.05]]),
     OP.doors && both([[0.77, 1.0], [0.9, 1.02], [0.9, -0.98], [0.8, -0.98]]),
     OP.windows && both([[0.78, 0.68], [0.8, 0], [0.78, -0.95], [0.7, -1.6], [0.65, 0.2]]),
-    OP.sunroof && P([[-0.46, 0.27], [0.46, 0.27], [0.46, -0.27], [-0.46, -0.27]]),
+    OP.sunroof && !o.sunroof && P([[-0.46, 0.27], [0.46, 0.27], [0.46, -0.27], [-0.46, -0.27]]),
   ].filter(Boolean).map(d => `<path class="open" d="${d}"/>`).join('');
+  // the sunroof (o.sunroof: the car has one with a sensor): its glass, closed; open, the glass slid back over the roof
+  const pane = (y0, y1, a) => `<rect x="${r1(W / 2 - 0.47 * S)}" y="${r1(H / 2 - y0 * S)}" width="${r1(0.94 * S)}" height="${r1((y0 - y1) * S)}" rx="7" ${a}/>`;
+  const gl = `<linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fb4cc"/><stop offset=".3" stop-color="#3a4a60"/><stop offset=".52" stop-color="#1a2331"/><stop offset=".56" stop-color="#4b5f79"/><stop offset=".7" stop-color="#1c2635"/><stop offset="1" stop-color="#0d131d"/></linearGradient>`;
+  const roof = !o.sunroof ? '' : OP.sunroof
+    ? `<g class="roofg open">${pane(0.27, -0.29, 'fill="#e8c992" fill-opacity=".2"')}${pane(-0.13, -0.66, `fill="url(#${id}g)" stroke="#c9d6e6" stroke-opacity=".7" stroke-width="1.6"`)}${pane(0.27, -0.13, `class="hole" fill="none" stroke="${amber}" stroke-width="3"`)}</g>`
+    : `<g class="roofg">${pane(0.27, -0.28, `fill="url(#${id}g)" fill-opacity=".78" stroke="#c9d6e6" stroke-opacity=".6" stroke-width="1.6"`)}</g>`;
   // the lamps are in the picture; drawn over it only while they flash
   const lamp = (k, cls, pts) => `<path class="${cls}" d="M${pts.map(([x, y]) => `${r1(W / 2 + k * x * S)} ${r1(H / 2 - y * S)}`).join(' L')}"/>`;
   const lights = o.flash ? `<g class="lights">${[1, -1].map(k => lamp(k, 'hl', [[0.52, 2.12], [0.7, 2.03], [0.84, 1.8]]) + lamp(k, 'tl', [[0.68, -2.12], [0.84, -1.98]])).join('')}</g>` : '';
   return `<svg class="cartop real${o.flash ? ' flash' : ''}${o.charging ? ' charging' : ''}" viewBox="-30 -16 ${W + 60} ${H + 32}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${(m?.name || 'Car').replace(/[<>&"]/g, '')}">
-  <defs><mask id="${id}m" maskUnits="userSpaceOnUse" x="${ix}" y="${iy}" width="${w}" height="${h}" style="mask-type:luminance">${img(p.paint)}</mask></defs>
+  <defs><mask id="${id}m" maskUnits="userSpaceOnUse" x="${ix}" y="${iy}" width="${w}" height="${h}" style="mask-type:luminance">${img(p.paint)}</mask>${roof ? gl : ''}</defs>
   <g style="isolation:isolate">${img(p.car)}${rect(`fill="${tint}" mask="url(#${id}m)" style="mix-blend-mode:multiply"`)}</g>
-  ${lights}
+  ${roof}${lights}
   ${o.charging ? `<circle class="cport" cx="${r1(o.port === 'rl' ? W / 2 - 0.9 * S : W / 2 + 0.9 * S)}" cy="${r1(H / 2 + 1.5 * S)}" r="5"/>` : ''}
   ${opened ? `<g class="opens" fill="${amber}" fill-opacity=".38" stroke="${amber}" stroke-width="2">${opened}</g>` : ''}
 </svg>`;

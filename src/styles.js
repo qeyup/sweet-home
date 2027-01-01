@@ -281,6 +281,8 @@ main{scroll-margin-top:84px}
 .card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:18px;backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);box-shadow:0 20px 50px -20px rgba(0,0,0,.6),inset 0 1px 0 rgba(var(--ink),.05);min-width:0}
 /* your own cards (`cards`): Home Assistant's card sits in this card's box, its own background, border and shadow cleared, and
    Home Assistant's theme variables point at this card's, so it follows the theme and the light / dark look picked here */
+/* a map's marker: solid, as the clear card background above left it see-through (white on a light map) */
+.card.own{--ha-marker-background:#2563eb;--ha-marker-color:#fff}:host([look=light]) .card.own{--ha-marker-background:#fff;--ha-marker-color:#2563eb}
 .card.own{padding:0;font-family:inherit;--ha-card-background:transparent;--card-background-color:transparent;--ha-card-border-width:0;--ha-card-border-color:transparent;--ha-card-box-shadow:none;--ha-card-backdrop-filter:none;--ha-card-border-radius:22px;
   --primary-text-color:var(--tx);--secondary-text-color:var(--mu);--disabled-text-color:var(--mu);--text-primary-color:var(--hi);--divider-color:var(--line);--primary-background-color:transparent;--secondary-background-color:var(--panel2);--mdc-theme-surface:var(--sheet);--md-menu-container-color:var(--sheet);--md-sys-color-surface-container:var(--sheet);
   --primary-color:var(--teal);--accent-color:var(--teal);--mdc-theme-primary:var(--teal);--switch-checked-color:var(--teal);--state-icon-color:var(--mu);--paper-item-icon-color:var(--mu);
@@ -1353,11 +1355,16 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .vlock{position:absolute;top:50%;left:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;display:grid;place-items:center;background:rgba(6,10,20,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:2px solid var(--line)}
 .vlock ha-icon{--mdc-icon-size:28px}.vlock.ok{border-color:color-mix(in srgb,var(--green) 70%,transparent);box-shadow:0 0 18px -4px var(--green)}.vlock.ok ha-icon{color:var(--green)}
 .vlock.warn{border-color:var(--amber);box-shadow:0 0 18px -4px var(--amber)}.vlock.warn ha-icon{color:var(--amber)}
+/* the sunroof on the realistic picture: a tap on its glass, its state under it */
+.vroof{position:absolute;top:42%;left:50%;width:36%;min-width:64px;height:27%;transform:translateX(-50%);display:flex;align-items:flex-end;justify-content:center;border-radius:12px}
+.vroof span{padding:3px 8px;border-radius:9px;font-size:12px;font-weight:700;line-height:1.3;white-space:nowrap;background:rgba(6,10,20,.82);border:1px solid var(--line);color:#34d399}
+.vroof.warn span{color:#1f1300;background:var(--amber);border-color:var(--amber)}.cartop .roofg .hole{animation:pendp 1.6s ease-in-out infinite}
 .vbat{display:flex;align-items:center;gap:14px;margin:10px 0 14px;cursor:pointer}
 .vbat>b{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.vbat>b small{font-size:16px;color:var(--mu);margin-inline-start:2px;font-weight:600}
 .vbat .segs{flex:1;display:flex;gap:3px;min-width:0}.vbat .segs i{flex:1;height:18px;border-radius:4px;background:rgba(var(--ink),.07)}.vbat .segs i.on{background:var(--bc);box-shadow:0 0 6px -1px var(--bc)}
 .vbat.charging .segs i.on:last-of-type{animation:pendp 1.2s ease-in-out infinite}
 .vbat>ha-icon{--mdc-icon-size:22px;color:var(--bc);flex:none}.vbat.fuel.small{margin:-4px 0 12px;gap:10px}.vbat.small>b{font-size:20px}.vbat.small>b small{font-size:12px}.vbat.small .segs i{height:9px;border-radius:3px}.vbat.small .vrng b{font-size:15px}
+.vbat.small .segs{flex:1 0 104px;gap:2px}.vbat.small .vrng{flex:0 1 auto;min-width:0}.vbat.small .vrng span{text-align:end;line-height:1.2} /* the bar keeps its width: a long label wraps */
 .vhealth{margin:0 0 14px}.vhealth .vchip{height:32px;font-size:12.5px}.vchip.on b{color:var(--teal)}
 .cctl{display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .cbtn{display:flex;align-items:center;justify-content:center;gap:8px;height:42px;border-radius:14px;background:color-mix(in srgb,var(--green) 14%,transparent);border:1px solid color-mix(in srgb,var(--green) 45%,transparent);color:var(--green);font-weight:700;font-size:14px}

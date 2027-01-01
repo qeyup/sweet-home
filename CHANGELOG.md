@@ -6,7 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Added
-- Car tab: the **Hyundai Tucson** is a realistic picture from above instead of a drawing, in the car's color, with its doors, windows, boot, bonnet and sunroof marked on it while they are open (`picture: drawing` goes back to the drawing). The Charging card shows it from the front, at an angle.
+- Car tab: the **Hyundai Tucson** is a realistic picture from above instead of a drawing, in the car's color, with its doors, windows, boot, bonnet and sunroof marked on it while they are open (`picture: drawing` goes back to the drawing). The Charging card shows it from the front, at an angle. Its sunroof shows on the roof, closed or slid open, with its state, in place of the lock.
 - Car tab: the Charging card can show a picture of your own instead of the drawing (`side_image`, or its field in the editor).
 - `home_tab: false`: a card without the Home tab and its 3D house, for a dashboard with only the car, the energy… With one tab left there is no tab bar.
 - 3D view: what is around the house follows the time of day and the weather (`environment`): dawn, day, dusk and a starry night, light and shadows from where the sun is (`house.facing`: the way the bottom of the plan faces), clouds, rain, snow that settles, fog and storms. Look & access → General turns it off.
@@ -27,6 +27,9 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - Sweet Home 3D: a room's ball opens the list of its devices, a row each, in the lower half of the window, with the camera on the room; tapping one takes the camera to it. The room's readings are under its name. `room_popup: full` brings back everything in the room with its controls.
 
 ### Fixed
+- Car tab: the fuel bar no longer shrinks to a few lines on phones when its label is long.
+- Your own cards: a map's marker is solid, so it stands out on the map.
+- The clock, the date and the Car tab's numbers are in the card's language (`language`) when it is not Home Assistant's.
 - Phones: a 3D view that Android dropped while the app was in the background no longer counts as a crash, which left the phone without shadows and with jagged edges for good; phones left so go back to full graphics once.
 - 3D view: walls and doors turned away from the sun are no longer one flat colour.
 - A device of a floor below, focused from an upper floor or the roof: the walls that hide it turn see-through there too.
