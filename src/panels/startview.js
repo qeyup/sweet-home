@@ -6,6 +6,7 @@
 // as My view). This device's own wins; "Back to automatic" forgets the chosen one. Read by the card's _defView /
 // _defFloor and by scene.js through _startAngle (the angle's zoom is against the fitted framing, so it suits any window).
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
+import { PHOTO_W, configMark, photoOk } from '../photo.js';
 import { t as tr } from '../i18n.js';
 import { devType, esc, ic, MODEL } from '../core.js';
 import { angleOk, myViewOk, lastViewOk, devGet, devSet, ownView, forgetOwn, loadUserViews, saveUserView } from '../myview.js';
@@ -57,6 +58,39 @@ export class StartViewPanels {
     const m = T.lastNow(); if (!m) return;
     const s = JSON.stringify({ ...m, floor: this._level, mode: this._mode, pick: this._pick || undefined, sig: this._lastSig() }); if (s === this._lastS) return;
     this._lastS = s; try { localStorage.setItem(k, s); } catch (e) { /* storage off or full */ }
+  }
+  // The picture of that view (photo.js), shown the next time at once while the house is built. Taken once the view has been still
+  // for a few seconds, and when it is left (`leaving`: the lights as they are then). Never with a room or a device open.
+  _photoTake(leaving) {
+    const T = this._three, k = T && this._lastKey(), v = this._lastS;
+    if (!k || !v || !T.renderer || T.lost || !T.cv?.width || !T.vp?.clientWidth && !leaving || this._sel || this._half || this._info || T._foc || T.spin || this._arrange) return;
+    const now = performance.now(), g = T.goal, o = T.orbit;
+    if (!leaving && (this._photoOf === v || now - T.lastInput < 3000 || now - (this._liveAt ?? now) < 3000)) return;
+    if (Math.abs(g.theta - o.theta) + Math.abs(g.phi - o.phi) > 0.01 || Math.abs(g.radius - o.radius) > 0.05 || g.target.distanceTo(o.target) > 0.05) return; // still moving
+    try {
+      T.renderer.render(T.scene, T.cam); // read in the same task as drawn
+      const c = document.createElement('canvas'), s = Math.min(1, PHOTO_W / T.cv.width), sky = T.sky?.on ? T.sky : null; c.width = Math.round(T.cv.width * s); c.height = Math.round(T.cv.height * s);
+      c.getContext('2d').drawImage(T.cv, 0, 0, c.width, c.height); this._photoOf = v;
+      const p = { mark: configMark(this._cfgJSON), view: v, shape: c.width / c.height, sky: sky ? sky.el.style.background : '', orb: sky ? [sky.orb.className, sky.orb.style.cssText] : null };
+      c.toBlob(b => { // a browser that can't write WebP (it gives a PNG, far larger) goes without
+        if (b?.type !== 'image/webp') return; const r = new FileReader();
+        r.onload = () => { try { localStorage.setItem(`${k}:photo`, JSON.stringify({ ...p, img: r.result })); } catch (e) { try { localStorage.removeItem(`${k}:photo`); } catch (e2) { /* storage off */ } } };
+        r.readAsDataURL(b);
+      }, 'image/webp', 0.8);
+    } catch (e) { /* no picture */ }
+  }
+  _photoShow() {
+    const k = this._lastKey(), L = this.$('loading'), vp = this.$('viewport'); if (!k || !L || !this._lastView()) return;
+    let p = null; try { p = photoOk(localStorage.getItem(`${k}:photo`), { mark: configMark(this._cfgJSON), view: localStorage.getItem(k), shape: vp.clientHeight ? vp.clientWidth / vp.clientHeight : 0 }); } catch (e) { /* storage off */ }
+    if (!p) return;
+    const d = document.createElement('div'), img = new Image(); d.className = 'photo'; d.setAttribute('aria-hidden', 'true'); d.style.background = p.sky || '';
+    if (Array.isArray(p.orb)) { const s = document.createElement('div'), o = document.createElement('i'); s.className = 'sky'; o.className = String(p.orb[0]); o.style.cssText = String(p.orb[1]); s.append(o); d.append(s); }
+    img.alt = ''; img.src = p.img; d.append(img); L.prepend(d); L.classList.add('pic');
+  }
+  // the house is there: the picture goes once the first image of it has been drawn
+  _photoOff() {
+    const L = this.$('loading'); this._liveAt = performance.now(); if (!L?.classList.contains('pic')) { L?.classList.add('gone'); return; }
+    requestAnimationFrame(() => requestAnimationFrame(() => { L.classList.add('gone'); setTimeout(() => { L.querySelector('.photo')?.remove(); L.classList.remove('pic'); }, 700); }));
   }
   // what the 3D view shows now, as a saved view
   _viewNow() {

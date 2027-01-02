@@ -710,6 +710,9 @@ main{scroll-margin-top:84px}
 .loading.noroom{padding:24px;text-align:center;gap:8px}.loading.noroom ha-icon{--mdc-icon-size:40px;color:var(--teal)}.loading.noroom b{color:var(--tx);font-size:16px}.loading.noroom span{max-width:420px;line-height:1.5}
 .loading{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;color:var(--mu);font-size:13px;transition:opacity .6s}
 .loading.gone,.hint.gone{opacity:0;pointer-events:none}.loading.gone .spinner{animation:none} /* faded out: it stops (spinning on unseen, it kept the page redrawing) */
+.loading .photo,.loading .photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.loading.pic{z-index:2;flex-direction:row;align-items:flex-end;gap:8px;padding-bottom:14px}.loading.pic>.spinner,.loading.pic>span{position:relative}.loading.pic>.spinner{width:16px;height:16px;border-width:2px}
+.loading.pic>span{color:var(--tx);text-shadow:0 1px 4px rgba(var(--s2),.9)}
 .spinner{width:34px;height:34px;border-radius:50%;border:3px solid rgba(var(--ink),.1);border-top-color:var(--teal);animation:spin 1s linear infinite}
 .drawer{position:absolute;top:12px;right:12px;bottom:12px;width:290px;max-width:calc(100% - 24px);padding:16px;border-radius:18px;background:rgba(var(--s2),.82);border:1px solid rgba(var(--ink),.12);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);transform:translateX(calc(100% + 20px));transition:transform .35s cubic-bezier(.2,.8,.2,1);overflow:auto;box-shadow:-20px 0 50px -20px rgba(0,0,0,.6)}
 .drawer{z-index:5} /* the open room panel stays above the 3D view's room labels (theirs is 1), on every screen size */

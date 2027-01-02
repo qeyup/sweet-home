@@ -59,7 +59,7 @@ function baked(T, list) {
 export function buildBelow(S, { rooms, walls, doors, furn, height, leans = [] }) {
   const T = S.T, levels = [...new Set(rooms.map(r => r.level ?? 0))].sort((a, b) => a - b), shells = {}, skirts = {}, copies = {}, SLAB = 0.3, brim = S.ghostOp != null ? -0.02 : 0; // under walls that turn clear its top shows: just below the floor's
   const wall = S.facade || new T.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.9 }), roof = new T.MeshStandardMaterial({ color: 0x9a948b, roughness: 0.95, side: T.DoubleSide });
-  const pane = new T.MeshPhysicalMaterial({ color: 0x9ad7ff, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.12, depthWrite: false }), frame = S.winMat, plaster = new T.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.9 });
+  const pane = new T.MeshStandardMaterial({ color: 0x9ad7ff, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.12, depthWrite: false }), frame = S.winMat, plaster = new T.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.9 });
   const wells = l => furn.filter(f => f.type === 'stairs' && f.well && (rooms.find(r => r.id === f.room)?.level ?? 0) === l).map(f => f.well);
   const put = (g, m, cast = true) => { m.castShadow = cast; m.receiveShadow = true; m.raycast = () => {}; g.add(m); return m; };
   const box = (g, mat, [x1, z1, x2, z2], y0, y1, t, over = 0, [ox, oz] = [0, 0], meets = null) => {

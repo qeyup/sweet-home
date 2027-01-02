@@ -50,6 +50,8 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 - `src/panels/startview.js`: My view: the Start view sheet (edit mode → 📷 in the 3D view's header) and "Save what I see" (view, floor,
   3D angle) for this device (`devGet('myview')`) or its kind (`my_view`); the card's `_defView` / `_defFloor` and scene.js
   (`_startAngle`) read it. `src/myview.js`: its stored values, checked (pure; also used by the editor).
+- `src/photo.js`: the picture of the 3D view shown while the house is built: what is kept and when it can be shown (pure, unit-tested);
+  `_photoTake` / `_photoShow` / `_photoOff` in `src/panels/startview.js`. `fewerPrograms` in `build.mjs` and `_fewKinds` in `src/scene.js`: fewer shader programs, a shorter wait.
 - `src/names.js`: names given on this dashboard, one per entity (`names`, a room's `names`, or a panel row's `name`): read with `dashNames`,
   changed only with `setDashName` (the pencil sheets, the editor's `_nameForm` fields and its Names list); pure, unit-tested.
 - `src/kiosk.js`: kiosk mode (Home Assistant's header / sidebar hidden): `kioskDecide` (pure, unit-tested) and the styles put into

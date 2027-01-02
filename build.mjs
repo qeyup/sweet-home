@@ -35,6 +35,23 @@ const sharedLangKeys = {
   },
 };
 
+// three.js makes a program for each kind of material, and two things split kinds that draw the same: a one-sided material (its back
+// is never drawn) against a two-sided one, and a solid one against a see-through one (a solid one's own alpha is 1). Fewer programs: a
+// shorter wait for the first image, and none when a wall turns see-through.
+const fewerPrograms = {
+  name: 'fewer-programs',
+  setup(b) {
+    b.onLoad({ filter: /three[\\/]build[\\/]three\.module\.js$/ }, args => {
+      let src = readFileSync(args.path, 'utf8');
+      for (const [a, c] of [['opaque: material.transparent === false &&', 'opaque: ( material.alphaTest > 0 || material.opacity < 1 ) && material.transparent === false &&'], ['doubleSided: material.side === DoubleSide,', 'doubleSided: material.side !== BackSide,']]) {
+        if (src.split(a).length !== 2) throw new Error(`three.js changed: "${a}" not found once`);
+        src = src.replace(a, c);
+      }
+      return { contents: src, loader: 'js' };
+    });
+  },
+};
+
 const common = {
   bundle: true,
   format: 'esm',
@@ -43,7 +60,7 @@ const common = {
   legalComments: 'eof',
   define: { __SH_VERSION__: JSON.stringify(version) },
   loader: { '.woff2': 'dataurl', '.webp': 'dataurl' }, // the Inter font and the cars' pictures are bundled (no request to an outside server)
-  plugins: [minifyCss, sharedLangKeys],
+  plugins: [minifyCss, sharedLangKeys, fewerPrograms],
   logLevel: 'info',
 };
 // the card: everything a dashboard needs to show it

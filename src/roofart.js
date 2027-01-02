@@ -123,7 +123,7 @@ export function buildRoof(T, R, w, color, facade = null, frames = 0x334155, belo
       for (const [a1, v1, a2, v2] of [...W].sort((p, q) => p[1] - q[1])) if (a > a1 - 0.05 && a < a2 + 0.05) { bar(a - 0.04, from, a + 0.04, v1, -0.08, 0.1, wood); from = v2; }
       bar(a - 0.04, from, a + 0.04, R.half / cos, -0.08, 0.1, wood);
     }
-    const glass = new T.MeshPhysicalMaterial({ color: 0x9ad7ff, transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.15, depthWrite: false, side: T.DoubleSide });
+    const glass = new T.MeshStandardMaterial({ color: 0x9ad7ff, transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.15, depthWrite: false, side: T.DoubleSide });
     for (const [a1, v1, a2, v2] of W) {
       const t = 0.06, o = R.thick - 0.06, am = (a1 + a2) / 2, vm = (v1 + v2) / 2;
       for (const q of [[a1, v1, a2, v1 + t], [a1, v2 - t, a2, v2], [a1, v1, a1 + t, v2], [a2 - t, v1, a2, v2], [am - t / 2, v1, am + t / 2, v2], [a1, vm - t / 2, a2, vm + t / 2]]) bar(...q, o, 0.09, dark, 0.9);

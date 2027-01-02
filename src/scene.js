@@ -40,6 +40,7 @@ export class HouseScene {
     // 2× so the edges stay soft (cheap at a phone's size)
     this._prMax = Math.min(window.devicePixelRatio || 1, lite === 2 ? 2 : matchMedia('(pointer: coarse)').matches ? 1.5 : 2);
     if (card.constructor.ALONE) this._prMax = Math.min(window.devicePixelRatio || 1, 3); // a small picture of one device: all the detail there is
+    if (r.debug) r.debug.checkShaderErrors = false; // asking for errors makes the page wait for the graphics card
     r.setPixelRatio(this._prMax); // and at most ~2.4 million pixels drawn (a large view on a PC): see _resize
     r.shadowMap.enabled = !lite; r.shadowMap.type = T.PCFSoftShadowMap;
     // battery: the sun and the furniture never move, so shadows are drawn once and only redrawn while a door moves
@@ -71,7 +72,7 @@ export class HouseScene {
     const breathe = () => new Promise(res => setTimeout(res, 0));
     const steps = MODEL.gltf ? ['_lights', '_ground', '_buildRooms', '_buildGltf', '_buildDoors', '_buildACs', '_labels', '_input'] : ['_lights', '_ground', '_buildRooms', '_buildWalls', '_buildFurniture', '_buildDoors', '_waysInit', '_buildBelow', '_buildACs', '_labels', '_input'];
     for (const step of steps) { await this[step](); await breathe(); }
-    this._rlInit();
+    this._rlInit(); this._fewKinds();
     this.ro = new ResizeObserver(() => { this._resize(); if (this._openM && this.defTheta !== undefined) this.openLast(this._openM); }); this.ro.observe(this.vp);
     this._resize();
     try { await this.renderer.compileAsync(this.scene, this.cam); } catch (e) { /* compiled on the first frame instead */ }
@@ -302,6 +303,12 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         m.needsUpdate = true;
       }
     });
+  }
+  // Every kind of material (with a picture or without, glass…) is a program the graphics card prepares before the first image: most of
+  // the wait when the card opens. Plain ones get a white picture, so they share the program of those with one (see also build.mjs).
+  _fewKinds() {
+    const T = this.T, plain = this._plain ||= (() => { const t = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return t; })();
+    this.scene.traverse(o => { for (const m of [o.material].flat()) if (m?.isMeshStandardMaterial && !m.map) { m.map = plain; m.needsUpdate = true; } });
   }
   // before each frame: the lights that are on (on the shown floor) and where each one reaches
   _rlUpdate() {
@@ -716,7 +723,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const facade = this.facade = MODEL.facade && facadeMaterial(T, MODEL.facade, toColor);
     // with a facade the walls are cut clean: the section shows what they are made of (brick), level with their sides (and the skin of the outer ones), no top laid over them
     const brickCap = facade ? facade.clone() : null, CUT = facade ? 0.004 : 0.04;
-    const glassMat = new T.MeshPhysicalMaterial({ color: 0x9ad7ff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.15 });
+    const glassMat = new T.MeshStandardMaterial({ color: 0x9ad7ff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.15 });
     const frameMat = new T.MeshStandardMaterial({ color: 0x5b6472, roughness: 0.5, metalness: 0.4 });
     const winMat = this.winMat = MODEL.frames != null ? new T.MeshStandardMaterial({ color: toColor(MODEL.frames, 0xffffff), roughness: 0.55 }) : frameMat; // the windows' frames
     // a wall piece in any direction (slanted and bent walls too: a bent one is many short pieces that overlap a little)
@@ -744,7 +751,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const inside = inOne(ROOMS), indoor = inOne(MODEL.allRooms || ROOMS), housed = inOne((MODEL.allRooms || ROOMS).filter(r => !r.outdoor)); // one room shown alone: its walls stay as they are in the whole house
     const fenceMat = new T.MeshStandardMaterial({ color: 0x6b4f35, roughness: 0.85 }), boardMat = new T.MeshStandardMaterial({ color: 0x9a7552, roughness: 0.9 });
     const kerbMat = new T.MeshStandardMaterial({ color: 0xaeb6c0, roughness: 0.95 });
-    const glassWall = new T.MeshPhysicalMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.08, depthWrite: false });
+    const glassWall = new T.MeshStandardMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.08, depthWrite: false });
     const isOuter = ([x1, z1, x2, z2, type, lvl, opt]) => { const l = Math.hypot(x2 - x1, z2 - z1) || 1, nx = -(z2 - z1) / l * 0.3, nz = (x2 - x1) / l * 0.3, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2; return !(opt && type !== 'win') && (!indoor(mx + nx, mz + nz, lvl ?? 0) || !indoor(mx - nx, mz - nz, lvl ?? 0)); };
     const joins = new Map(); let join = null; // the walls and windows that meet at their ends, floor by floor
     for (const l of new Set(WALLS.map(q => q[5] ?? 0))) {
@@ -1887,7 +1894,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   _glassLeaf(d) {
     const T = this.T, g = new T.Group(), w = d.w - 0.02, h = Math.max(0.5, WALL_H - 0.08);
     const mat = this._doorMat(d, 0.4, d.color != null ? 0.15 : 0.6);
-    const glass = new T.MeshPhysicalMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.3, roughness: 0.04, metalness: 0.1, emissive: 0x60a5fa, emissiveIntensity: 0.06, depthWrite: false, side: T.DoubleSide });
+    const glass = new T.MeshStandardMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.3, roughness: 0.04, metalness: 0.1, emissive: 0x60a5fa, emissiveIntensity: 0.06, depthWrite: false, side: T.DoubleSide });
     const box = (par, mt, x, y, z, bw, bh, bd, cast = true) => { const m = new T.Mesh(mt === glass ? new T.BoxGeometry(bw, bh, bd) : this._doorBox(d, bw, bh, bd, null, x, y), mt); m.position.set(x, y, z); m.castShadow = cast && mt !== glass; par.add(m); return m; };
     const pane = (par, x0, pw, z) => { // a framed pane from x0, pw wide
       const f = 0.045; box(par, mat, x0 + pw / 2, f / 2 + 0.02, z, pw, f, 0.045); box(par, mat, x0 + pw / 2, h - f / 2, z, pw, f, 0.045);

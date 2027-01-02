@@ -276,7 +276,7 @@ export class SweetHomeCard extends HTMLElement {
     this._camT = setInterval(() => this._refreshCams(), 4000);
     if (!this._visH) {
       this._visH = () => {
-        if (document.hidden) { this._lastSave(); this._hiddenAt = Date.now(); this._unmountCams(); return; }
+        if (document.hidden) { this._lastSave(); this._photoTake(true); this._hiddenAt = Date.now(); this._unmountCams(); return; }
         if (this._hiddenAt && Date.now() - this._hiddenAt > 60e3 && this._tab !== 'home') { this._select?.(null); this._setTab(this._firstTab()); }
         this._hiddenAt = 0; this._refreshCams(true);
         this._glCheck(); // back from the background: the 3D view may have lost its WebGL context on the way
@@ -291,7 +291,7 @@ export class SweetHomeCard extends HTMLElement {
     else if (this._gaveAway && this._built) { this._gaveAway = false; this._rebuild(false); } // its 3D view was handed over and is gone: build it again
   }
   disconnectedCallback() {
-    this._lastSave(); this._camWin?.close(); this._kioskOff(); // another view or dashboard: Home Assistant's bars come back
+    this._lastSave(); this._photoTake(true); this._camWin?.close(); this._kioskOff(); // another view or dashboard: Home Assistant's bars come back
     if (this._edH) window.removeEventListener('sweet-home-editor', this._edH);
     this._three?.hold?.(false);
     if (this._popKey) { window.removeEventListener('keydown', this._popKey); this._popKey = null; }
@@ -644,7 +644,7 @@ export class SweetHomeCard extends HTMLElement {
       try { this._three.renderer.render(this._three.scene, this._three.cam); } catch (e) { /* next frame */ }
       this._three._wake?.();
       if (this._mode && this._mode !== 'lights') this._setMode(this._mode); // the mode buttons of the new page
-    } else if (this._tab === 'home' || !this._homeOff()) this._init3d(); // without the Home tab the 3D house isn't loaded (_setTab does, if the editor opens it)
+    } else if (this._tab === 'home' || !this._homeOff()) { if (!this._view && !SHARED) this._photoShow(); this._init3d(); } // without the Home tab the 3D house isn't loaded (_setTab does, if the editor opens it)
     this._defsJSON = defsNow;
     this._hintShow();
     this._renderLevels();
@@ -1115,7 +1115,7 @@ export class SweetHomeCard extends HTMLElement {
     if (!(this._apTk = ((this._apTk || 0) + 1) % 20)) { if (/^(ap|dev|apps):/.test(this._info || '')) this._renderInfo(); if (this._sel && MODEL?.deviceCards) this._rerender('drawer'); } // the time an appliance has left
     if (this._tab === 'water') this.shadowRoot?.querySelectorAll('.ptime[data-since]').forEach(el => { const t = pumpTime(Date.now() - Number(el.dataset.since)); if (el.textContent !== t) el.textContent = t; });
     if (!this.$) return;
-    this._lastSave();
+    this._lastSave(); this._photoTake();
     const d = new Date();
     const lang = this._lang();
     const put = (id, txt) => { const el = this.$(id); if (el && el.textContent !== txt) el.textContent = txt; };
@@ -1717,7 +1717,7 @@ export class SweetHomeCard extends HTMLElement {
     THREE = this._THREE || THREE_LIB; // tests swap in a renderer stub
     let scene;
     try { scene = new HouseScene(THREE, this); scene.arrange = !!this._arrange; await scene.ready; if (n !== this._initN) { scene.pause(); scene.renderer?.dispose(); scene.ro?.disconnect(); scene.io?.disconnect(); return; } }
-    catch (e) { console.warn('sweet-home: 3D view', e); setLiteGL(); /* the GPU may have crashed: light graphics next time */ this.$('loading').innerHTML = `<span>${tr("The 3D view needs WebGL, which this browser could not start. The other tabs work as usual.")} ${tr('Close and reopen the app (or reload the page) to try again.')}</span>`; return; }
+    catch (e) { console.warn('sweet-home: 3D view', e); setLiteGL(); /* the GPU may have crashed: light graphics next time */ this.$('loading').classList.remove('pic'); this.$('loading').innerHTML = `<span>${tr("The 3D view needs WebGL, which this browser could not start. The other tabs work as usual.")} ${tr('Close and reopen the app (or reload the page) to try again.')}</span>`; return; }
     this._three = scene; scene._fitWas = this._startSig(); scene._key = this._houseKey(); scene._only = this._only ?? null; // the house it shows
     scene.setXmas(xmasOn(this._config)); // Christmas decorations
     scene.setAccent(this._ha?.accent); // the Home Assistant theme's accent (`theme: home-assistant`)
@@ -1728,7 +1728,7 @@ export class SweetHomeCard extends HTMLElement {
     if (V && this._focus && !MODEL.only) scene._goFocus(true); // zoomed on one room: framed again after the house changed
     if (!this.isConnected) scene.pause();
     this._syncHold();
-    this.$('loading').classList.add('gone');
+    this._photoOff();
     this._noRoomsMsg();
     this._renderLegend();
     if (this._mode && this._mode !== 'lights') this._setMode(this._mode); // the view mode (Lights / Climate / Presence) stays as it was

@@ -1,3 +1,4 @@
+import { configMark, photoOk } from '../src/photo.js';
 import { lastViewOk } from '../src/myview.js';
 import { moodOf, dirOf, WEATHER } from '../src/skyart.js';
 import { ownRooms } from '../src/ownrooms.js';
@@ -2570,4 +2571,11 @@ test('a switch on or off later: what Scheduler is sent, in Home Assistant\u2019s
   assert.deepEqual([R({ mode: 'in', on: true }), R({ mode: 'at', on: true }), R({ mode: 'week', on: true }), replacedBy(null, id, addData(id, { mode: 'in', on: true, min: 5 }, now, tz), {}, now)], [['switch.schedule_g'], ['switch.schedule_g'], [], []], 'one pending order, the weekly ones add up');
   const D = state => reached(L2, { [id]: { state } }, now); assert.deepEqual([D('on'), D('off'), D('unavailable'), reached(L2, { [id]: { state: 'on' } }, Date.parse('2027-01-02T00:10:30+01:00'))], [[['switch.schedule_g', id]], [], [], []], 'already on: its order goes, unless it is the one being done; nothing set elsewhere goes');
   assert.equal(pendingKinds(list.slice(2, 3), {}, now).size, 0);
+});
+
+test('the picture the 3D view opens with: only of this house, of the view it opens on, and for about this shape of window', () => {
+  const mark = configMark('{"house":1}'), img = 'data:image/webp;base64,UklGRg==', T = (o = {}) => JSON.stringify({ mark, view: 'v', shape: 1.6, img, ...o }), at = { mark, view: 'v', shape: 1.6 };
+  assert.equal(photoOk(T(), at).img, img); assert.ok(photoOk(T(), { ...at, shape: 0 })); assert.ok(photoOk(T(), { ...at, shape: 1.7 }));
+  for (const bad of [null, '', '{', T({ mark: configMark('{"house":2}') }), T({ view: 'w' }), T({ img: 'https://x.org/a.webp' }), T({ shape: 0.6 }), T({ shape: null })]) assert.equal(photoOk(bad, at), null);
+  assert.equal(photoOk(T({ view: undefined }), { ...at, view: undefined }), null, 'no view kept: no picture');
 });
