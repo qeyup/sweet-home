@@ -116,8 +116,9 @@ export class HouseScene {
   set _dirty(v) { this.__dirty = v; if (v) this._wake?.(); }
   get lastInput() { return this.__lastInput || 0; }
   set lastInput(v) { this.__lastInput = v; this._wake?.(); }
-  pause() { this.running = false; }
-  resume() { this.running = true; this._wake?.(); }
+  // paused, nothing on the page holds it: a 3D view that is not shown again is freed
+  pause() { this.running = false; document.removeEventListener('visibilitychange', this._visW); }
+  resume() { this.running = true; if (this._visW) document.addEventListener('visibilitychange', this._visW); this._wake?.(); }
   // held: a card on the dashboard behind Home Assistant's card editor popup stops drawing (the popup's preview draws)
   hold(v) { v = !!v; if (v === !!this.held) return; this.held = v; if (!v) { this.__dirty = true; this._wake?.(); } }
 

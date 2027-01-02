@@ -257,6 +257,11 @@ export { devType, devKey, devGet, devSet } from './myview.js';
 // the new card takes it instead of building the house again. Not taken within a few seconds: it is thrown away.
 export let SHARED = null;
 export const dropShared = () => { const S = SHARED; SHARED = null; if (!S) return; clearTimeout(S.timer); try { S.scene.pause(); S.scene.renderer?.dispose(); S.scene.ro?.disconnect(); S.scene.io?.disconnect(); } catch (e) { /* gone */ } };
+// The 3D view of a card that left the page, on a PC: Home Assistant makes a dashboard's cards anew each time it is opened, and the
+// same house is then shown with the 3D view it had, not built again. Kept for 10 minutes; its card still has it, for when Home
+// Assistant brings that very card back.
+export let PARKED = null;
+export const park = v => { clearTimeout(PARKED?.timer); PARKED = v; if (v) v.timer = setTimeout(() => { if (PARKED === v) PARKED = null; }, 600e3); };
 export let SMART = true; // `smart_icons` (Look): icons picked from names; off: the icon set in Home Assistant
 export const nameIcon = (id, name) => { const t = `${name || ''} ${String(id).split('.')[1] || ''}`.toLowerCase().replace(/_/g, ' '); return (NAME_ICONS.find(([re]) => re.test(t)) || [])[1] || null; };
 // plugs: only a charger (its icon, id or name says so) means a phone charging; any other plug (a fan, a heater…) shows its own icon

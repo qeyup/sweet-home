@@ -12,7 +12,7 @@ import MARCELLUS_EXT from './fonts/marcellus-latin-ext-400-normal.woff2';
 import MARCELLUS from './fonts/marcellus-latin-400-normal.woff2'; // Marcellus, the Frieren theme's titles and clock (SIL Open Font License 1.1, see src/fonts/OFL-Marcellus.txt)
 import { buildModel, PLACED_TYPE, cleanConfig, movePiece, tabLabels, tabBadge, ownCardIds, tabCards, cardsOff } from './model.js';
 import { t as tr, setLang, isRTL, uiLang, fix } from './i18n.js';
-import { VERSION, furnName, furnIcon, setLiteGL, backJustNow, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
+import { VERSION, furnName, furnIcon, setLiteGL, backJustNow, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, PARKED, park, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
 import './twincard.js';
 import { scheduleKey, pendingKinds, canSchedule } from './schedules.js';
 import { twinsOf, twinSensors, focusOf, cardOfTwin, withExprs, hasExpr, isMade } from './twins.js';
@@ -286,6 +286,7 @@ export class SweetHomeCard extends HTMLElement {
     this._histT = setInterval(() => { this._loadHistory(); this._loadETotals(); if (this._eh?.off === 0 && (this._eh.p !== 'custom' || this._ehRange('custom', 0).e > new Date())) { this._ehCache = {}; this._rerender('ehist'); } }, 5 * 60 * 1000);
     if (!this._edH) this._edH = () => this._syncHold();
     window.addEventListener('sweet-home-editor', this._edH); this._syncHold();
+    if (PARKED?.owner === this) park(null);
     if (this._three) { this._three.resume(); this._glCheck(); }
     else if (this._gaveAway && SHARED?.owner === this) { this._gaveAway = false; this._adoptShared(); }
     else if (this._gaveAway && this._built) { this._gaveAway = false; this._rebuild(false); } // its 3D view was handed over and is gone: build it again
@@ -305,7 +306,7 @@ export class SweetHomeCard extends HTMLElement {
       if (SHARED && SHARED.scene !== this._three) dropShared();
       setShared({ scene: this._three, vp: this.$('viewport'), owner: this, mode: this._mode, level: this._level, sel: this._sel, tab: this._tab, timer: setTimeout(dropShared, 5000) });
       this._three = null; this._gaveAway = true;
-    }
+    } else if (this._three && !COARSE && !this.constructor.ALONE && !this._only && !this._three.lost && this.$('viewport')) park({ scene: this._three, owner: this }); // the same house opened again soon: see PARKED
   }
 
   /* ---------- state helpers ---------- */
@@ -1702,6 +1703,27 @@ export class SweetHomeCard extends HTMLElement {
     if (sc._key !== this._houseKey()) { clearTimeout(this._rbT); this._rbT = setTimeout(() => { this._rbT = null; if (this.isConnected && this._three === sc) this._rebuild(false); }, 600); }
     return true;
   }
+  // what the 3D view was made from: the whole config and the model (its devices can come from Home Assistant)
+  _parkSig() { try { return `${this._cfgJSON}|${JSON.stringify(this._model)}`; } catch (e) { return null; } }
+  // the 3D view this house had when its dashboard was left (PARKED): shown at once, as a new one would open
+  _takeParked() {
+    const P = PARKED, O = P?.owner, sc = P?.scene, vp = this.$('viewport'); if (!P || !vp || this._view || this._only || this._isEditing()) return false;
+    if (O === this || O.isConnected || O._three !== sc || O.constructor !== this.constructor || !O.$('viewport')) return false;
+    const sig = this._parkSig(); if (!sig || sig !== O._parkSig()) return false;
+    let lost = sc.lost; try { lost ||= sc.renderer.getContext()?.isContextLost?.(); } catch (e) { lost = true; }
+    park(null); if (lost) return false;
+    O._halfOff(true); sc.unfocus?.(); sc.select(null); // a device or a room left open
+    const old = O.$('viewport'); O._three = null; O._gaveAway = true; // that card builds its own again, if it ever comes back
+    this._moveViewport(vp, old); this._three = sc; sc.card = this; sc._focusWas = this._focus;
+    sc.setXmas(xmasOn(this._config)); sc.setAccent(this._ha?.accent);
+    if (sc.level !== this._level) sc.setLevel(this._level);
+    sc._resize(); const last = this._lastView(); if (last) sc.openLast(last); else { this._startReframe(); Object.assign(sc.orbit, { theta: sc.goal.theta, phi: sc.goal.phi, radius: sc.goal.radius }); sc.orbit.target.copy(sc.goal.target); }
+    sc._fitWas = this._startSig();
+    this._syncHold(); this._noRoomsMsg(); this._renderLegend(); this._setMode(this._mode);
+    if (this.isConnected) sc.resume(); sc.sync(); sc._dirty = true;
+    try { sc.renderer.render(sc.scene, sc.cam); } catch (e) { /* next frame */ }
+    return true;
+  }
   // no rooms yet: say how to get them instead of an empty 3D view (a new view, or one handed over by the card this one replaces)
   _noRoomsMsg() {
     const L = this.$('loading'); if (!L) return;
@@ -1712,7 +1734,7 @@ export class SweetHomeCard extends HTMLElement {
   async _init3d() {
     const n = this._initN = (this._initN || 0) + 1; // built again meanwhile (another room picked quickly): the older one stops
     await new Promise(r => setTimeout(r, 0)); // the card this one replaces is removed just after: its 3D view may be handed over
-    if (n !== this._initN || this._three || this._adoptShared()) return;
+    if (n !== this._initN || this._three || this._adoptShared() || this._takeParked()) return;
     let THREE;
     THREE = this._THREE || THREE_LIB; // tests swap in a renderer stub
     let scene;

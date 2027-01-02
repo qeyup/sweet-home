@@ -1634,6 +1634,20 @@ try {
     const later = !!el._three && el._three !== sc && el.shadowRoot.contains(el._three.cv) && el.shadowRoot.getElementById('loading').classList.contains('gone');
     el.editMode = false; return quick && later || JSON.stringify({ quick, later });
   }) === true);
+  check('PC: the dashboard opened again (a new card, same house) shows the 3D view it had, as it was left and with today\'s states; another house gets its own', await p.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), first = window.card, parent = first.parentNode, out = {}, h = window.hassObj; first._closeSheet?.(); first._select(null);
+    const open = async (cfg, hass = h) => { const el = new first.constructor(); el.setConfig(cfg); el.hass = hass; parent.appendChild(el); window.card = el; await wait(60); return el; };
+    const cfg = () => JSON.parse(first._cfgJSON), sc = first._three, L = 'light.living_room', was = h.states[L].state;
+    first._select(ROOM_ID()); function ROOM_ID() { return first._model.rooms.find(r => (r.lights || []).includes(L)).id; }
+    first.remove(); const b = await open(cfg(), { ...h, states: { ...h.states, [L]: { ...h.states[L], state: was === 'on' ? 'off' : 'on' } } });
+    out.same = b._three === sc && sc.card === b && b.shadowRoot.contains(sc.cv) && sc.running && b.shadowRoot.getElementById('loading').classList.contains('gone');
+    out.closed = !sc.sel && !b._sel && !b.shadowRoot.querySelector('.drawer.open') && b.shadowRoot.querySelectorAll('#drawer').length === 1;
+    out.moved = first._three === null; b._select(ROOM_ID()); await wait(50); out.tap = sc.sel === ROOM_ID() && !!b.shadowRoot.querySelector('.drawer.open'); b._select(null);
+    b.remove(); parent.appendChild(b); await wait(60); out.back = b._three === sc && sc.running; // that very card again
+    b.remove(); const c2 = cfg(); c2.house.wall_height = 1.3; const c = await open(c2); await settle(); out.other = !!c._three && c._three !== sc;
+    c.remove(); parent.appendChild(first); first.hass = h; window.card = first; await settle(); await wait(300); out.first = !!first._three && first._three !== sc && first.shadowRoot.contains(first._three.cv);
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }) === true);
   check('nothing is loaded from outside (fonts are bundled)', !p.outside.length, p.outside.join(' '));
   check('a °F home: 72 °F is the color of 22 °C (comfortable), not of a heat wave', await p.evaluate(async () => {
     const h = window.hassObj, col = async (t, unit) => { card.hass = { ...h, config: { ...(h.config || {}), unit_system: { temperature: unit } }, states: { ...h.states, 'sensor.living_room_temperature': { ...h.states['sensor.living_room_temperature'], state: String(t) } } }; await new Promise(r => setTimeout(r, 200)); card._select('living_room'); await new Promise(r => setTimeout(r, 200)); return card.shadowRoot.querySelector('#drawer .dstats b')?.style.color; };
