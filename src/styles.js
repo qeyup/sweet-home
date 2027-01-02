@@ -795,7 +795,7 @@ main{scroll-margin-top:84px}
 .vsb button{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);font-size:13.5px;font-weight:600;cursor:pointer}
 .vsb button.on{background:var(--teal);border-color:var(--teal);color:#042f2a}.vsb ha-icon{--mdc-icon-size:18px;color:inherit}
 :host([viewset]:not([viewadj])) :is(.viewport,.pickrow,.stage-top .tools,.navb){pointer-events:none}
-:host([viewset]:not([viewadj])) :is(.pickrow,.stage-top .tools,.navb,.zoomb){opacity:.45}
+:host([viewset]:not([viewadj])) :is(.pickrow>*,.stage-top .tools>*,.navb,.zoomb){opacity:.45}
 :host([viewset]:not([viewadj])) .viewport canvas{touch-action:auto!important}
 :host([viewadj]) .viewport{outline:2px solid var(--teal);outline-offset:2px}
 .svnow{margin-top:10px;font-size:12px;color:var(--mu);text-align:center}
@@ -1163,17 +1163,22 @@ ha-icon.pulse{animation:none;color:var(--teal)}
    doesn't goes on to the next, in as many rows as it takes, and each row is filled */
 :host([solo][bare]) .stage-top{gap:8px}
 :host([solo][bare]) .stage-top .title{display:none}
-:host([solo][bare]) .stage-top .tools{order:-1;flex:3 0 auto;gap:4px}
 :host([solo][bare]) .stage-top .seg{flex:3 0 auto;padding:2px;border-radius:12px;margin:0}
 :host([solo][bare]) .stage-top .navb{flex-grow:2}
 :host([solo][bare]) .stage-top .tools .ibtn{flex:1 0 38px;width:auto;height:42px}
 :host([solo][bare]) .stage-top .seg button{flex:1 0 36px;height:36px;padding:0;justify-content:center}
 :host([solo][bare]) .stage-top ha-icon{--mdc-icon-size:20px}:host([solo][bare]) .pickrow>label>ha-icon{--mdc-icon-size:18px}
-:host([solo][bare]) .pickrow{flex:4 1 300px}
+:host([solo][bare]) .stage-top .tools,:host([solo][bare]) .pickrow{display:contents} /* each button and list goes to the next line on its own, and only when it does not fit */
+:host([solo][bare]) .stage-top .tools .ibtn{order:-1}:host([solo][bare]) .pickrow label{flex:4 1 126px}:host([solo][bare]) .pickrow select{padding-inline:34px 24px}:host([solo][bare]) .pickrow label>ha-icon{inset-inline-start:10px}:host([solo][bare]) .pickrow label::after{inset-inline-end:11px}
 @media (max-height:440px){:host([solo]) .zoomb{flex-direction:row}} /* a phone on its side: the two pairs of buttons side by side, not one over the other */
 @container app (min-width:660px){ /* wide enough for more than the buttons: they keep their size and the lists take what is left */
-  :host([solo][bare]) .stage-top .tools,:host([solo][bare]) .stage-top .seg{flex-grow:0}
+  :host([solo][bare]) .stage-top .tools .ibtn,:host([solo][bare]) .stage-top .seg{flex-grow:0}
   :host([solo][bare]) .stage-top .tools .ibtn,:host([solo][bare]) .stage-top .seg button{flex-basis:42px}
+}
+@container app (min-width:640px) and (max-width:800px){ /* a phone on its side: all of it in one line, so the 3D view is taller */
+  :host([solo][bare]) .stage-top{gap:6px}:host([solo][bare]) .pickrow label{flex-basis:104px}
+  :host([solo][bare]) .pickrow select{padding-inline:31px 18px}:host([solo][bare]) .pickrow label>ha-icon{inset-inline-start:9px}:host([solo][bare]) .pickrow label::after{inset-inline-end:9px}
+  :host([solo][bare]) .stage-top .tools .ibtn,:host([solo][bare]) .stage-top .seg button{flex-basis:36px}
 }
 @container app (max-width:999px){:host([solo][bare]) #modeSeg button span{display:none}}
 @container app (min-width:1000px){:host([solo][bare]) #modeSeg button{padding:0 12px;white-space:nowrap}}
@@ -1182,15 +1187,15 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .zoomb{position:absolute;inset-inline-end:12px;bottom:12px;display:flex;flex-direction:column;gap:4px;padding:4px;border-radius:14px;background:rgba(var(--s1),.72);border:1px solid rgba(var(--ink),.1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:1}
 .zoomb.floorb{top:12px;bottom:auto}.zoomb[hidden]{display:none}.zoomb [aria-disabled=true]{opacity:.35;cursor:default}
 .zoomb button{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;color:var(--tx);touch-action:manipulation}.zoomb button:active{background:rgba(var(--ink),.12)}.zoomb ha-icon{--mdc-icon-size:22px}
-.pickrow{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%;min-width:0}
+.pickrow{display:flex;gap:8px;flex:1 1 100%;min-width:0} /* one line always: the lists give way to the button beside them */
 .pickrow label{position:relative;flex:1 1 140px;min-width:0;max-width:280px;display:flex;align-items:center}
 .pickrow label>ha-icon{position:absolute;inset-inline-start:12px;--mdc-icon-size:18px;color:var(--mu);pointer-events:none}
 .pickrow label::after{content:'';position:absolute;inset-inline-end:15px;width:7px;height:7px;margin-top:-4px;border:solid var(--mu);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
 .pickrow select{-webkit-appearance:none;appearance:none;width:100%;height:42px;padding-block:0;padding-inline:38px 32px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font:inherit;font-size:13px;font-weight:600;text-overflow:ellipsis;cursor:pointer}
 .pickrow select:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
-:host([iconpick]) .stage-top .pickrow{flex:2 0 auto;flex-wrap:nowrap}:host([iconpick]) .pickrow label{flex:1 0 42px;max-width:none}
-:host([iconpick]) .pickrow label::after{display:none}:host([iconpick]) .pickrow label>ha-icon{inset-inline:0;margin:auto;color:var(--tx)}
-:host([iconpick]) .pickrow select{padding:0;color:transparent;text-indent:-99em;width:0;min-width:100%}
+:host([solo][iconpick]) .stage-top .pickrow label{flex:1 0 42px;max-width:none}
+:host([iconpick]) .pickrow label::after{display:none}:host([solo][iconpick]) .stage-top .pickrow label>ha-icon{inset-inline:0;margin:auto;color:var(--tx)}
+:host([solo][iconpick]) .stage-top .pickrow select{padding:0;color:transparent;text-indent:-99em;width:0;min-width:100%}
 .pickrow .seeb{flex:0 0 42px;height:42px;padding:0;border-radius:12px;border:1px solid var(--line);background:none;color:var(--mu);cursor:pointer;display:grid;place-items:center}.pickrow .seeb.on{background:var(--panel2);color:var(--tx)}.pickrow .seeb:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
 .pickrow option{text-indent:0;background:var(--card-background-color,var(--sheet));color:var(--tx)}
 @media (max-width:600px){

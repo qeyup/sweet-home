@@ -1774,9 +1774,9 @@ export class SweetHome3DCard extends SweetHomeCard {
   // the bar's rows: when the floor and room lists would take a third one, they are shown as icons, if that saves a row
   _fitBar() {
     const st = this.shadowRoot?.querySelector('.stage-top'), cw = st?.clientWidth; if (!cw) return;
-    const rows = () => { const m = []; for (const e of st.children) { const r = e.getBoundingClientRect(); if (r.width) { const y = r.top + r.height / 2; if (!m.some(v => Math.abs(v - y) < 12)) m.push(y); } } return m.length; };
+    const rows = () => { const m = []; for (const e of [...st.children].flatMap(e => (getComputedStyle(e).display === 'contents' ? [...e.children] : [e]))) { const r = e.getBoundingClientRect(); if (r.width) { const y = r.top + r.height / 2; if (!m.some(v => Math.abs(v - y) < 12)) m.push(y); } } return m.length; };
     this.removeAttribute('iconpick'); if (!this.hasAttribute('bare') || !this.hasAttribute('flmenu')) return;
-    const n = rows(); if (n < 3) return;
+    const n = rows(); if (n < (window.innerHeight <= 440 ? 2 : 3)) return; // a phone on its side: one row where the lists' icons make it fit
     this.setAttribute('iconpick', ''); if (rows() >= n) this.removeAttribute('iconpick');
   }
   _fill() {
