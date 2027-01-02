@@ -7,6 +7,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 - Sweet Home 3D filling the window: each button and list of the bar over the 3D view goes to the next line on its own, and only when it does not fit. On a phone on its side the bar is one line, so the view is taller.
+- Sweet Home 3D filling the window, in Firefox: the buttons of the bar are no longer one over another.
+- Sweet Home 3D by day: stronger colours and more contrast, green land round the house with a clear horizon, and fog stays round the house instead of over it. At night only that land changes.
 - Editor: furniture and digital twins are placed in a window of their own, over the whole screen, with the plan and the controls of the piece; Save keeps what was done in it and Cancel takes it back. Pieces go anywhere, in steps of 5 cm, and are no longer pulled to the walls; the piece to move is picked in a list there (digital twins and furniture), only that one moves, from wherever the drag starts, and the arrow keys move it too.
 - Editor: a security camera is a button on the plan with the slice of floor it sees and a dot for where it looks and how far; on the wall or the ceiling, height, tilt (`tilt`, new), how wide and how far it sees are set beside it.
 - Editor: the type of a new digital twin is found by typing its name, as an entity is.

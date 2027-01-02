@@ -24,8 +24,8 @@ export function moodOf(el, state) {
   const grey = [mix(hex(0x0b0f19), hex(0x66758a), day), mix(hex(0x141a28), hex(0x8f9dae), day), mix(hex(0x1e2636), hex(0xb4bfca), day)].map(c => c.map(v => v * dark));
   const [top, mid, low3] = a[1].map((c, n) => mix(mix(c, b[1][n], k), grey[n], cloud * (0.35 + 0.6 * cloud)));
   return { top, mid, low: low3, day, night: el < -3 ? 1 : 0,
-    sun: up * 3.1 * (1 - 0.86 * cloud) + moon * 0.75 * (1 - 0.75 * cloud), sunC: moon > up ? [0.56, 0.68, 1] : mix([1, 0.96, 0.89], [1, 0.6, 0.34], low * 0.9),
-    hemi: 0.62 + 0.75 * day + 0.45 * cloud * day - 0.2 * storm, hemiC: mix(mix([0.5, 0.6, 0.95], [0.78, 0.87, 1], day), [0.85, 0.89, 0.95], cloud * day), earthC: mix([0.08, 0.1, 0.18], [0.36, 0.34, 0.31], day),
+    sun: up * (3.1 + 0.8 * day) * (1 - 0.86 * cloud) + moon * 0.75 * (1 - 0.75 * cloud), sunC: moon > up ? [0.56, 0.68, 1] : mix([1, 0.96, 0.89], [1, 0.6, 0.34], low * 0.9),
+    hemi: 0.62 + 0.12 * day + 0.45 * cloud * day - 0.2 * storm, hemiC: mix(mix([0.5, 0.6, 0.95], [0.78, 0.87, 1], day), [0.85, 0.89, 0.95], cloud * day), earthC: mix([0.08, 0.1, 0.18], [0.36, 0.34, 0.31], day),
     exp: 0.92 + 0.13 * day, shadow: 1 - 0.8 * cloud, stars: step(-5, -12, el) * (1 - Math.min(1, cloud * 1.25)), orb: 1 - step(0.35, 0.85, cloud),
     cloud, white: snow, wet: Math.max(rain, storm * 0.3), rain, snow, fog, storm, wind };
 }
@@ -79,10 +79,10 @@ export class Sky {
     [this.st, this.orb, this.cl, this.bolt, this.fl] = el.children; this.st.style.backgroundImage = starPicture(); this.cl.style.backgroundImage = cloudPicture();
     S.vp.insertBefore(el, S.vp.firstChild);
     // the ground: a round piece of land that melts into the sky
-    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), q = g.createRadialGradient(128, 128, 40, 128, 128, 128);
-    q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.55, 'rgba(255,255,255,.72)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256);
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), q = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.72, 'rgba(255,255,255,1)'); q.addColorStop(0.88, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256);
     const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; const w = Math.max(...this.size) * 3.4;
-    const land = this.land = new T.Mesh(new T.PlaneGeometry(w, w), new T.MeshStandardMaterial({ map, color: 0x7c8474, roughness: 1, transparent: true, depthWrite: false }));
+    const land = this.land = new T.Mesh(new T.PlaneGeometry(w, w), new T.MeshStandardMaterial({ map, color: 0x6f8a55, roughness: 1, transparent: true, depthWrite: false }));
     land.material.userData.sky = true; land.rotation.x = -Math.PI / 2; land.position.y = land.userData.y = -0.24; land.renderOrder = -3; land.receiveShadow = true; land.raycast = () => {};
     land.position.y += S.under[0].position.y - S.under[0].userData.y; S.scene.add(land); S.under.push(land);
   }
@@ -109,7 +109,7 @@ export class Sky {
   _off() {
     const S = this.S; this.on = false; this.m = null; this.el.hidden = true; S.vp.classList.remove('sky-on'); S.under[0].visible = S.under[2].visible = true; S.under[1].material.color.setHex(0x1b2337); this.land.visible = false;
     for (const o of [this.rainO, this.snowO]) if (o) o.visible = false;
-    S.scene.fog = null; S.sun.position.copy(this.was.pos); S.sun.shadow.intensity = 1; S.hemi.color.copy(this.was.hemi); S.hemi.groundColor.copy(this.was.earth); S.skyU.value.set(0, 0); S.renderer.shadowMap.needsUpdate = true; S._dirty = true;
+    S.sun.position.copy(this.was.pos); S.sun.shadow.intensity = 1; S.hemi.color.copy(this.was.hemi); S.hemi.groundColor.copy(this.was.earth); S.skyU.value.set(0, 0); S.renderer.shadowMap.needsUpdate = true; S._dirty = true;
   }
   // each frame: how much is still changing, and whether something keeps moving (`fast`: rain, a flash; `slow`: snow)
   step(dt, tt) {
@@ -126,10 +126,10 @@ export class Sky {
     const lit = f !== this.flash; this.flash = f;
     if (lit) { this.bolt.style.opacity = f > 0.5 ? 1 : 0; this.fl.style.opacity = f * 0.4; }
     const c = (o, [r, g, b]) => o.setRGB(r, g, b);
-    S.hemi.intensity = m.hemi * 0.9 + f * 1.3; S.fill.intensity = 0.3 + 0.5 * m.day; c(S.hemi.color, m.hemiC); c(S.hemi.groundColor, m.earthC); S.sun.intensity = m.sun; c(S.sun.color, m.sunC); S.sun.shadow.intensity = m.shadow; S.renderer.toneMappingExposure = m.exp;
+    S.hemi.intensity = m.hemi * 0.9 + f * 1.3; S.fill.intensity = 0.3 + 0.18 * m.day; c(S.hemi.color, m.hemiC); c(S.hemi.groundColor, m.earthC); S.sun.intensity = m.sun; c(S.sun.color, m.sunC); S.sun.shadow.intensity = m.shadow; S.renderer.toneMappingExposure = m.exp;
     S.skyU.value.set(Math.min(1, m.white), m.wet);
-    // fog lies between the camera and the house, as thick from near as from afar
-    if (m.fog > 0.01) { S.scene.fog ||= new T.FogExp2(0, 0); S.scene.fog.density = m.fog * 0.72 / Math.max(6, S.orbit.radius); S.scene.fog.color.setRGB(...mix(m.mid, m.low, 0.4), T.SRGBColorSpace); } else if (S.scene.fog) S.scene.fog = null;
+    // fog takes the land around the house, never the house itself: that stays as clear as on any other day
+    this.land.material.opacity = 1 - 0.65 * Math.min(1, m.fog);
     for (const [n, o] of [['rain', 'rainO'], ['snow', 'snowO']]) {
       if (m[n] > 0.01) this[o] ||= this._falling(n); const O = this[o]; if (!O) continue; O.visible = m[n] > 0.01; if (!O.visible) continue; const u = O.material.uniforms;
       u.t.value = this.calm ? 7 : tt % 3600; u.amt.value = m[n]; u.wind.value = m.wind; u.k.value = 0.45 + 0.55 * m.day + f * 0.4; u.inn.value = S._base() === S.level ? 1 : 0; u.top.value = 13 + (S.deep || 0);

@@ -4008,7 +4008,7 @@ try {
     const cfg = card._config, h = card._hass, S = card._three, out = {}, sky = (el, az, w, more = {}) => { card._config = { ...cfg, weather: 'weather.zz', ...more }; card._hass = { ...h, states: { ...h.states, 'sun.sun': { entity_id: 'sun.sun', state: 'x', attributes: { elevation: el, azimuth: az } }, 'weather.zz': { entity_id: 'weather.zz', state: w, attributes: {} } } }; S._skySet(card, { sun: 'sun.sun', weather: 'weather.zz' }); for (let i = 0; i < 60; i++) S._frame(0.1); };
     sky(30, 90, 'sunny'); out.east = S.sky.on && S.sun.position.x > 0 && Math.abs(S.sun.position.z) < 0.01 && S.sun.intensity > 2 && !S.sky.rainO?.visible && S.vp.classList.contains('sky-on');
     sky(30, 90, 'sunny', { house: { ...cfg.house, facing: 90 } }); out.facing = Math.abs(S.sun.position.x) < 0.01 && S.sun.position.z > 0;
-    sky(-30, 0, 'pouring'); out.rain = S.sky.rainO.visible && S.sun.intensity < 0.5 && S.skyU.value.y > 0.9 && !!S.scene.fog;
+    sky(-30, 0, 'pouring'); out.rain = S.sky.rainO.visible && S.sun.intensity < 0.5 && S.skyU.value.y > 0.9 && S.sky.land.material.opacity < 0.9 && !S.scene.fog;
     sky(30, 90, 'snowy'); out.snow = S.sky.snowO.visible && !S.sky.rainO.visible && S.skyU.value.x > 0.9;
     sky(30, 90, 'snowy', { environment: false }); out.off = !S.sky.on && S.sky.el.hidden && !S.sky.snowO.visible && !S.scene.fog && S.skyU.value.x === 0 && S.sun.position.x < 0 && S.under[0].visible && !S.sky.land.visible && !S.vp.classList.contains('sky-on');
     card._config = cfg; card._hass = h; S.sync(); return Object.values(out).every(Boolean) || JSON.stringify(out);
