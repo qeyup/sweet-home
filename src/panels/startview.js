@@ -6,6 +6,7 @@
 // as My view). This device's own wins; "Back to automatic" forgets the chosen one. Read by the card's _defView /
 // _defFloor and by scene.js through _startAngle (the angle's zoom is against the fitted framing, so it suits any window).
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
+import { keepSky, showSky } from '../skyart.js';
 import { PHOTO_W, configMark, photoOk } from '../photo.js';
 import { t as tr } from '../i18n.js';
 import { devType, esc, ic, MODEL } from '../core.js';
@@ -69,9 +70,9 @@ export class StartViewPanels {
     if (Math.abs(g.theta - o.theta) + Math.abs(g.phi - o.phi) > 0.01 || Math.abs(g.radius - o.radius) > 0.05 || g.target.distanceTo(o.target) > 0.05) return; // still moving
     try {
       T.renderer.render(T.scene, T.cam); // read in the same task as drawn
-      const c = document.createElement('canvas'), s = Math.min(1, PHOTO_W / T.cv.width), sky = T.sky?.on ? T.sky : null; c.width = Math.round(T.cv.width * s); c.height = Math.round(T.cv.height * s);
+      const c = document.createElement('canvas'), s = Math.min(1, PHOTO_W / T.cv.width), sky = keepSky(T.sky); c.width = Math.round(T.cv.width * s); c.height = Math.round(T.cv.height * s);
       c.getContext('2d').drawImage(T.cv, 0, 0, c.width, c.height); this._photoOf = v;
-      const p = { mark: configMark(this._cfgJSON), view: v, shape: c.width / c.height, sky: sky ? sky.el.style.background : '', orb: sky ? [sky.orb.className, sky.orb.style.cssText] : null };
+      const p = { mark: configMark(this._cfgJSON), view: v, shape: c.width / c.height, sky: sky && structuredClone(sky) };
       c.toBlob(b => { // a browser that can't write WebP (it gives a PNG, far larger) goes without
         if (b?.type !== 'image/webp') return; const r = new FileReader();
         r.onload = () => { try { localStorage.setItem(`${k}:photo`, JSON.stringify({ ...p, img: r.result })); } catch (e) { try { localStorage.removeItem(`${k}:photo`); } catch (e2) { /* storage off */ } } };
@@ -83,13 +84,16 @@ export class StartViewPanels {
     const k = this._lastKey(), L = this.$('loading'), vp = this.$('viewport'); if (!k || !L || !this._lastView()) return;
     let p = null; try { p = photoOk(localStorage.getItem(`${k}:photo`), { mark: configMark(this._cfgJSON), view: localStorage.getItem(k), shape: vp.clientHeight ? vp.clientWidth / vp.clientHeight : 0 }); } catch (e) { /* storage off */ }
     if (!p) return;
-    const d = document.createElement('div'), img = new Image(); d.className = 'photo'; d.setAttribute('aria-hidden', 'true'); d.style.background = p.sky || '';
-    if (Array.isArray(p.orb)) { const s = document.createElement('div'), o = document.createElement('i'); s.className = 'sky'; o.className = String(p.orb[0]); o.style.cssText = String(p.orb[1]); s.append(o); d.append(s); }
+    const d = document.createElement('div'), img = new Image(); d.className = 'photo'; d.setAttribute('aria-hidden', 'true'); showSky(vp, p.sky);
     img.alt = ''; img.src = p.img; d.append(img); L.prepend(d); L.classList.add('pic');
   }
-  // the house is there: the picture goes once the first image of it has been drawn
+  // the house is there: the picture goes once the first image of it has been drawn, with its lights and walls already as they are now
+  // (they don't come up from dark), under the sky of the picture, which turns into today's from there
   _photoOff() {
     const L = this.$('loading'); this._liveAt = performance.now(); if (!L?.classList.contains('pic')) { L?.classList.add('gone'); return; }
+    const T = this._three, S = T?.sky?.on ? T.sky : null, goal = S?.goal;
+    try { if (S) S.goal = S.m; T._frame(1); } catch (e) { /* the next frame */ } finally { if (S) { S.goal = goal; S.tt = null; } if (T) T._dirty = true; }
+    const vp = this.$('viewport'); if (vp?._sky) { vp._sky.el.remove(); vp._sky = null; } // no sky today
     requestAnimationFrame(() => requestAnimationFrame(() => { L.classList.add('gone'); setTimeout(() => { L.querySelector('.photo')?.remove(); L.classList.remove('pic'); }, 700); }));
   }
   // what the 3D view shows now, as a saved view

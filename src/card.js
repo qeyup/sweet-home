@@ -1728,11 +1728,11 @@ export class SweetHomeCard extends HTMLElement {
     if (V && this._focus && !MODEL.only) scene._goFocus(true); // zoomed on one room: framed again after the house changed
     if (!this.isConnected) scene.pause();
     this._syncHold();
-    this._photoOff();
     this._noRoomsMsg();
     this._renderLegend();
     if (this._mode && this._mode !== 'lights') this._setMode(this._mode); // the view mode (Lights / Climate / Presence) stays as it was
     this._three.sync();
+    this._photoOff();
   }
 }
 

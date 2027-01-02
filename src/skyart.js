@@ -68,6 +68,22 @@ void main() {
   if (gone < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
+// the sky's own layer, under the 3D view: stars, the sun or the moon, clouds, a lightning bolt and its flash
+const skyLayer = () => {
+  const el = document.createElement('div'); el.className = 'sky'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = '<i class="st"></i><i class="orb"></i><i class="cl"></i><svg viewBox="0 0 100 150" preserveAspectRatio="none"><path/></svg><i class="fl"></i>';
+  el.children[0].style.backgroundImage = starPicture(); el.children[2].style.backgroundImage = cloudPicture(); return el;
+};
+const KEPT = ['background', 'opacity', 'filter', 'backgroundPositionX', 'left', 'top'];
+// the sky as it looks now, for the picture a card opens with (photo.js); and that sky again in the view `vp`, which the real one goes
+// on from (Sky.set): the same clouds where they were, and the light of then turning into today's
+export const keepSky = sky => (sky?.on && sky.m ? { m: sky.m, x: sky.x || 0, moon: sky.orb.className, css: [sky.el, sky.st, sky.orb, sky.cl].map(e => KEPT.map(k => e.style[k] || '')) } : null);
+export const showSky = (vp, k) => {
+  if (!k?.m || !Array.isArray(k.css)) return; const el = skyLayer(), [st, orb, cl] = el.children;
+  [el, st, orb, cl].forEach((e, i) => KEPT.forEach((n, j) => { const v = k.css[i]?.[j]; if (v) e.style[n] = String(v); })); orb.className = String(k.moon);
+  vp.insertBefore(el, vp.firstChild); vp._sky = { el, m: k.m, x: Number(k.x) || 0 };
+};
+
 export class Sky {
   // `house(x, z)`: is that spot of the scene under a roof? `size`: [width, depth] of the plan; `few`: a phone
   constructor(T, S, { size, house, few, calm }) {
@@ -75,10 +91,8 @@ export class Sky {
     this.was = { pos: S.sun.position.clone(), hemi: S.hemi.color.clone(), earth: S.hemi.groundColor.clone() };
   }
   _make() { // built the first time it is needed
-    if (this.el) return; const T = this.T, S = this.S, el = this.el = document.createElement('div'); el.className = 'sky'; el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = '<i class="st"></i><i class="orb"></i><i class="cl"></i><svg viewBox="0 0 100 150" preserveAspectRatio="none"><path/></svg><i class="fl"></i>';
-    [this.st, this.orb, this.cl, this.bolt, this.fl] = el.children; this.st.style.backgroundImage = starPicture(); this.cl.style.backgroundImage = cloudPicture();
-    S.vp.insertBefore(el, S.vp.firstChild);
+    if (this.el) return; const T = this.T, S = this.S, K = S.vp._sky, el = this.el = K?.el || skyLayer(); S.vp._sky = null; this.from = K?.m; this.x = K?.x || 0;
+    [this.st, this.orb, this.cl, this.bolt, this.fl] = el.children; if (!K) S.vp.insertBefore(el, S.vp.firstChild);
     // the ground: a round piece of land that melts into the sky
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), q = g.createRadialGradient(128, 128, 0, 128, 128, 128);
     q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.72, 'rgba(255,255,255,1)'); q.addColorStop(0.88, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256);
@@ -102,7 +116,7 @@ export class Sky {
     if (el == null) on = false;
     const key = on ? [Math.round(el * 5), Math.round((az ?? 180) * 2), weather, facing].join() : ''; if (key === this.key) return; this.key = key;
     if (!on) { if (this.on) this._off(); return; }
-    this._make(); const S = this.S, first = !this.on; this.on = true; this.el.hidden = false; S.vp.classList.add('sky-on'); this.goal = moodOf(el, weather); if (first || !this.m) this.m = structuredClone(this.goal);
+    this._make(); const S = this.S, first = !this.on; this.on = true; this.el.hidden = false; S.vp.classList.add('sky-on'); this.goal = moodOf(el, weather); if (first || !this.m) { const g = structuredClone(this.goal), f = this.from; this.from = null; this.m = f && Object.keys(g).every(n => typeof f[n] === typeof g[n]) ? { ...g, ...f } : g; }
     for (const o of S.under.slice(0, 3)) o.visible = false; this.land.visible = true;
     az ??= 180; this.sunAt = { az: el < -3 ? (az + 180) % 360 : az, el: el < -3 ? 48 : el }; this.facing = facing;
     const d = dirOf(this.sunAt.az, Math.max(12, this.sunAt.el), facing), l = this.was.pos.length(); S.sun.position.set(d[0] * l, d[1] * l, d[2] * l); S.renderer.shadowMap.needsUpdate = true; S._dirty = true; this.set3 = false;
@@ -140,7 +154,8 @@ export class Sky {
     const o = S.orbit, put = (e, n, v) => { const K = e._sk ||= {}; if (K[n] !== v) { K[n] = v; e.style[n] = v; } };
     put(this.el, 'background', `linear-gradient(${css(m.top)},${css(m.mid)} 45%,${css(m.low)})`); put(this.st, 'opacity', m.stars.toFixed(2)); put(this.cl, 'opacity', (Math.min(1, m.cloud * 1.5) * (0.35 + 0.55 * m.day) * (1 - 0.6 * m.fog)).toFixed(2));
     put(this.cl, 'filter', `brightness(${(1 - 0.32 * Math.max(0, m.cloud * 1.4 - 0.4)).toFixed(2)})`);
-    const turn = o.theta * 180 / Math.PI, px = -turn * 6; put(this.st, 'backgroundPositionX', `${px.toFixed(0)}px`); put(this.cl, 'backgroundPositionX', `${(px + (this.calm ? 0 : tt * (3 + 9 * m.wind)) % 1024).toFixed(0)}px`);
+    this.x = (this.x + (this.calm ? 0 : Math.min(1, tt - (this.tt ?? tt)) * (3 + 9 * m.wind))) % 1024; this.tt = tt; // the clouds go on from where they are
+    const turn = o.theta * 180 / Math.PI, px = -turn * 6; put(this.st, 'backgroundPositionX', `${px.toFixed(0)}px`); put(this.cl, 'backgroundPositionX', `${(px + this.x).toFixed(0)}px`);
     // the sun or the moon, when the view looks its way (not from straight above)
     const [dx, , dz] = dirOf(this.sunAt.az, 0, this.facing); let rel = Math.atan2(dx, dz) - (o.theta + Math.PI); rel = -Math.atan2(Math.sin(rel), Math.cos(rel)) * 180 / Math.PI;
     const seen = Math.abs(rel) < 50 && this.sunAt.el > -2 ? m.orb * step(0.98, 1.15, o.phi) : 0; put(this.orb, 'opacity', seen.toFixed(2)); put(this.orb, 'left', `${(50 + rel * 1.1).toFixed(1)}%`); put(this.orb, 'top', `${(30 - Math.min(50, this.sunAt.el) * 0.42).toFixed(1)}%`); const moon = G.night ? 'orb moon' : 'orb'; if (this.orb.className !== moon) this.orb.className = moon;

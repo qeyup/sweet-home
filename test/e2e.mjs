@@ -4012,7 +4012,7 @@ try {
     out.none = !pic(a); a._lastSave(); Object.assign(a._three.orbit, { theta: a._three.goal.theta, phi: a._three.goal.phi, radius: a._three.goal.radius }); a._three.orbit.target.copy(a._three.goal.target);
     a._sel = 'x'; a._photoTake(true); await wait(200); out.notOpen = !localStorage.getItem(k + ':photo'); a._sel = null;
     a.remove(); await wait(400); out.kept = !!localStorage.getItem(k + ':photo');
-    const b = mk(C); out.shown = pic(b) && !b._three; await live(b); await wait(1000); out.gone = !pic(b) && !b.shadowRoot.querySelector('.photo') && b.shadowRoot.getElementById('loading').classList.contains('gone'); b._lastSave = b._photoTake = () => {}; b.remove();
+    const b = mk(C); out.shown = pic(b) && !b._three; out.one = getComputedStyle(b.shadowRoot.getElementById('cv')).opacity === '0'; await live(b); await wait(1000); out.gone = getComputedStyle(b.shadowRoot.getElementById('cv')).opacity === '1' && b.shadowRoot.querySelectorAll('.viewport>.sky').length < 2 && !pic(b) && !b.shadowRoot.querySelector('.photo') && b.shadowRoot.getElementById('loading').classList.contains('gone'); b._lastSave = b._photoTake = () => {}; b.remove();
     const c = mk({ ...C, house: { ...C.house, wall_height: 1.31 } }); out.other = !pic(c); await live(c); c._lastSave = c._photoTake = () => {}; c.remove();
     localStorage.removeItem(k); localStorage.removeItem(k + ':photo'); delete card._lastSave; delete card._photoTake; card._lastS = null; window.__sweetHomeEditor = ed0;
     return Object.values(out).every(Boolean) || JSON.stringify(out);

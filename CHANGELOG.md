@@ -6,7 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Added
-- 3D view: it opens at once with a picture of the house as it was left on that device, while the house itself is built under it (`remember_view: false` turns it off too). The house is ready sooner: fewer kinds of material for the graphics card to prepare.
+- 3D view: it opens at once with a picture of the house as it was left on that device, while the house itself is built under it, with the sky and the clouds as they were, which go on from there (`remember_view: false` turns it off too). The house is ready sooner: fewer kinds of material for the graphics card to prepare.
 - Sweet Home 3D filling the window: each button and list of the bar over the 3D view goes to the next line on its own, and only when it does not fit. On a phone on its side the bar is one line, so the view is taller.
 - Sweet Home 3D filling the window, in Firefox: the buttons of the bar are no longer one over another.
 - Sweet Home 3D by day: stronger colours and more contrast, green land round the house with a clear horizon, and fog stays round the house instead of over it. At night only that land changes.
