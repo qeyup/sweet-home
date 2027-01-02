@@ -35,6 +35,7 @@ export function dirOf(az, el, facing = 180) {
   return [-Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)];
 }
 const rnd = seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const LAND = [0.159, 0.254, 0.091], PALE = [0.36, 0.4, 0.38]; // the land round the house (linear), and in fog
 const css = c => `rgb(${c.map(v => Math.round(Math.min(1, Math.max(0, v)) * 255)).join()})`;
 
 // a strip of clouds that can be repeated sideways, drawn once
@@ -82,8 +83,8 @@ export class Sky {
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), q = g.createRadialGradient(128, 128, 0, 128, 128, 128);
     q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.72, 'rgba(255,255,255,1)'); q.addColorStop(0.88, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256);
     const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; const w = Math.max(...this.size) * 3.4;
-    const land = this.land = new T.Mesh(new T.PlaneGeometry(w, w), new T.MeshStandardMaterial({ map, color: 0x6f8a55, roughness: 1, transparent: true, depthWrite: false }));
-    land.material.userData.sky = true; land.rotation.x = -Math.PI / 2; land.position.y = land.userData.y = -0.24; land.renderOrder = -3; land.receiveShadow = true; land.raycast = () => {};
+    const land = this.land = new T.Mesh(new T.PlaneGeometry(w, w), new T.MeshStandardMaterial({ map,  roughness: 1, transparent: true, depthWrite: false }));
+    land.material.userData.sky = true; land.rotation.x = -Math.PI / 2; land.position.y = land.userData.y = -0.04; /* up to the floors: the house stands on the land, not on a slab over it */ land.renderOrder = -3; land.receiveShadow = true; land.raycast = () => {};
     land.position.y += S.under[0].position.y - S.under[0].userData.y; S.scene.add(land); S.under.push(land);
   }
   _falling(kind) { // rain (short lines) or snow (soft dots) over the plan and a little around it
@@ -102,12 +103,12 @@ export class Sky {
     const key = on ? [Math.round(el * 5), Math.round((az ?? 180) * 2), weather, facing].join() : ''; if (key === this.key) return; this.key = key;
     if (!on) { if (this.on) this._off(); return; }
     this._make(); const S = this.S, first = !this.on; this.on = true; this.el.hidden = false; S.vp.classList.add('sky-on'); this.goal = moodOf(el, weather); if (first || !this.m) this.m = structuredClone(this.goal);
-    S.under[0].visible = S.under[2].visible = false; S.under[1].material.color.setHex(0x5b5f66); this.land.visible = true;
+    for (const o of S.under.slice(0, 3)) o.visible = false; this.land.visible = true;
     az ??= 180; this.sunAt = { az: el < -3 ? (az + 180) % 360 : az, el: el < -3 ? 48 : el }; this.facing = facing;
     const d = dirOf(this.sunAt.az, Math.max(12, this.sunAt.el), facing), l = this.was.pos.length(); S.sun.position.set(d[0] * l, d[1] * l, d[2] * l); S.renderer.shadowMap.needsUpdate = true; S._dirty = true; this.set3 = false;
   }
   _off() {
-    const S = this.S; this.on = false; this.m = null; this.el.hidden = true; S.vp.classList.remove('sky-on'); S.under[0].visible = S.under[2].visible = true; S.under[1].material.color.setHex(0x1b2337); this.land.visible = false;
+    const S = this.S; this.on = false; this.m = null; this.el.hidden = true; S.vp.classList.remove('sky-on'); for (const o of S.under.slice(0, 3)) o.visible = true; this.land.visible = false;
     for (const o of [this.rainO, this.snowO]) if (o) o.visible = false;
     S.sun.position.copy(this.was.pos); S.sun.shadow.intensity = 1; S.hemi.color.copy(this.was.hemi); S.hemi.groundColor.copy(this.was.earth); S.skyU.value.set(0, 0); S.renderer.shadowMap.needsUpdate = true; S._dirty = true;
   }
@@ -129,7 +130,7 @@ export class Sky {
     S.hemi.intensity = m.hemi * 0.9 + f * 1.3; S.fill.intensity = 0.3 + 0.18 * m.day; c(S.hemi.color, m.hemiC); c(S.hemi.groundColor, m.earthC); S.sun.intensity = m.sun; c(S.sun.color, m.sunC); S.sun.shadow.intensity = m.shadow; S.renderer.toneMappingExposure = m.exp;
     S.skyU.value.set(Math.min(1, m.white), m.wet);
     // fog takes the land around the house, never the house itself: that stays as clear as on any other day
-    this.land.material.opacity = 1 - 0.65 * Math.min(1, m.fog);
+    { const k = Math.min(1, m.fog); this.land.material.opacity = 1 - 0.3 * k; c(this.land.material.color, mix(LAND, PALE, 0.6 * k)); }
     for (const [n, o] of [['rain', 'rainO'], ['snow', 'snowO']]) {
       if (m[n] > 0.01) this[o] ||= this._falling(n); const O = this[o]; if (!O) continue; O.visible = m[n] > 0.01; if (!O.visible) continue; const u = O.material.uniforms;
       u.t.value = this.calm ? 7 : tt % 3600; u.amt.value = m[n]; u.wind.value = m.wind; u.k.value = 0.45 + 0.55 * m.day + f * 0.4; u.inn.value = S._base() === S.level ? 1 : 0; u.top.value = 13 + (S.deep || 0);
